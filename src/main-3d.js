@@ -14,8 +14,8 @@ document.body.style.cssText = `
   width:100%;height:100%;touch-action:none;
 `;
 
-const renderer = new THREE.WebGLRenderer({ antialias:true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+const renderer = new THREE.WebGLRenderer({ antialias:false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25));
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -37,7 +37,7 @@ scene.add(new THREE.HemisphereLight(0x9bcfff,0x182338,2));
 const mainLight = new THREE.DirectionalLight(0xffffff,3);
 mainLight.position.set(-10,25,12);
 mainLight.castShadow = true;
-mainLight.shadow.mapSize.set(2048,2048);
+mainLight.shadow.mapSize.set(1024,1024);
 mainLight.shadow.bias = -0.0002;
 mainLight.shadow.normalBias = 0.04;
 mainLight.shadow.radius = 4;
@@ -50,7 +50,7 @@ mainLight.shadow.camera.far = 60;
 mainLight.shadow.camera.updateProjectionMatrix();
 scene.add(mainLight);
 
-const blueLight = new THREE.PointLight(0x168cff,35,35);
+const blueLight = new THREE.PointLight(0x168cff,18,25);
 blueLight.position.set(0,5,0);
 scene.add(blueLight);
 
@@ -69,7 +69,7 @@ function box(w,h,d,x,y,z,material,cast=true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
   mesh.position.set(x,y,z);
   mesh.castShadow = cast;
-  mesh.receiveShadow = true;
+  mesh.receiveShadow = false;
   scene.add(mesh);
   return mesh;
 }
@@ -93,10 +93,10 @@ function makeLabel(text,x,z) {
 function room(x,z,w,d,name) {
   const floor = new THREE.Mesh(new THREE.BoxGeometry(w,0.25,d),materials.floor);
   floor.position.set(x,0,z);
-  floor.receiveShadow = true;
+  floor.receiveShadow = false;
   scene.add(floor);
   const roomColors = {"КАФЕТЕРИЙ":0xffa64d,"РЕАКТОР":0xff334d,"МЕДБЛОК":0x42ff9b,"СКЛАД":0xb56bff};
-  const roomLight = new THREE.PointLight(roomColors[name] || 0x168cff,18,13);
+  const roomLight = new THREE.PointLight(roomColors[name] || 0x168cff,8,10);
   roomLight.position.set(x,2.5,z);
   scene.add(roomLight);
 
