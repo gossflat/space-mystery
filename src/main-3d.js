@@ -38,6 +38,16 @@ const mainLight = new THREE.DirectionalLight(0xffffff,3);
 mainLight.position.set(-10,25,12);
 mainLight.castShadow = true;
 mainLight.shadow.mapSize.set(2048,2048);
+mainLight.shadow.bias = -0.0002;
+mainLight.shadow.normalBias = 0.04;
+mainLight.shadow.radius = 4;
+mainLight.shadow.camera.left = -22;
+mainLight.shadow.camera.right = 22;
+mainLight.shadow.camera.top = 18;
+mainLight.shadow.camera.bottom = -18;
+mainLight.shadow.camera.near = 0.1;
+mainLight.shadow.camera.far = 60;
+mainLight.shadow.camera.updateProjectionMatrix();
 scene.add(mainLight);
 
 const blueLight = new THREE.PointLight(0x168cff,35,35);
@@ -132,7 +142,7 @@ function buildShip() {
   box(10,0.18,3,0,0.08,-5,materials.blue,false);
   box(10,0.18,3,0,0.08,6,materials.blue,false);
   box(3,0.18,9,0,0.08,0.5,materials.blue,false);
-  box(8,0.18,3,0,0.08,0.5,materials.floor,false);
+
 
   // Декоративные панели коридоров
   for(let x=-15;x<=15;x+=3) {
@@ -156,6 +166,22 @@ function buildShip() {
   for(const p of [[-11,-5],[11,-5],[-11,6],[11,6]]) {
     box(1.3,1.5,0.35,p[0],0.85,p[1]-2.2,materials.dark);
     box(0.9,0.65,0.08,p[0],1.15,p[1]-1.98,materials.blue,false);
+
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16,16,12),
+      new THREE.MeshStandardMaterial({
+        color:0x62dfff,
+        emissive:0x159bd0,
+        emissiveIntensity:3
+      })
+    );
+    beacon.position.set(p[0],1.85,p[1]-2.2);
+    beacon.castShadow=false;
+    scene.add(beacon);
+
+    const beaconLight = new THREE.PointLight(0x159bd0,5,4);
+    beaconLight.position.set(p[0],2,p[1]-2.2);
+    scene.add(beaconLight);
   }
 
   // Звёзды за пределами корабля
@@ -249,11 +275,11 @@ document.body.appendChild(menu);
 const hud=document.createElement('div');
 hud.style.cssText='position:fixed;inset:0;pointer-events:none;display:none;z-index:5;font-family:Arial;color:white;';
 hud.innerHTML=`
-  <div id="roomInfo" style="position:absolute;top:12px;left:15px;color:#62dfff;font-weight:bold">SPACE MYSTERY 3D</div>
-  <div id="joyBase" style="position:absolute;bottom:22px;left:24px;width:110px;height:110px;border-radius:50%;background:#ffffff30;border:2px solid #8bdfff80;pointer-events:auto;touch-action:none">
+  <div id="roomInfo" style="position:absolute;top:calc(env(safe-area-inset-top, 0px) + 12px);left:calc(env(safe-area-inset-left, 0px) + 15px);color:#62dfff;font-weight:bold">SPACE MYSTERY 3D</div>
+  <div id="joyBase" style="position:absolute;bottom:calc(env(safe-area-inset-bottom, 0px) + 22px);left:calc(env(safe-area-inset-left, 0px) + 24px);width:110px;height:110px;border-radius:50%;background:#ffffff30;border:2px solid #8bdfff80;pointer-events:auto;touch-action:none">
     <div id="joyKnob" style="position:absolute;left:31px;top:31px;width:48px;height:48px;border-radius:50%;background:#62dfff;box-shadow:0 0 15px #62dfff"></div>
   </div>
-  <button id="actionButton" style="position:absolute;bottom:28px;right:28px;width:82px;height:82px;border-radius:50%;background:#147eae;border:2px solid #62dfff;color:white;font-size:12px;font-weight:bold;pointer-events:auto;touch-action:manipulation;box-shadow:0 0 18px #168cff80">⚡<br>ДЕЙСТВИЕ</button>
+  <button id="actionButton" style="position:absolute;bottom:calc(env(safe-area-inset-bottom, 0px) + 28px);right:calc(env(safe-area-inset-right, 0px) + 28px);width:82px;height:82px;border-radius:50%;background:#147eae;border:2px solid #62dfff;color:white;font-size:12px;font-weight:bold;pointer-events:auto;touch-action:manipulation;box-shadow:0 0 18px #168cff80">⚡<br>ДЕЙСТВИЕ</button>
 `;
 document.body.appendChild(hud);
 
@@ -271,20 +297,30 @@ actionButton.addEventListener('click',()=>{
     return;
   }
   info.textContent='ТЕРМИНАЛ АКТИВИРОВАН';
+  if (window.roomInfoTimer) clearTimeout(window.roomInfoTimer);
+  window.roomInfoTimer=setTimeout(()=>{
+    info.textContent='SPACE MYSTERY 3D';
+  },2000);
   actionReady=false;
   actionButton.disabled=true;
+  const cooldownStart=performance.now();
+  const cooldownDuration=3000;
   actionButton.textContent='⏳ 3';
-  let seconds=3;
   const cooldown=setInterval(()=>{
-    seconds--;
-    if(seconds>0)actionButton.textContent='⏳ '+seconds;
-    else{
+    const elapsed=performance.now()-cooldownStart;
+    const progress=Math.min(elapsed/cooldownDuration,1);
+    const remaining=Math.ceil((cooldownDuration-elapsed)/1000);
+    actionButton.textContent=progress<1?'⏳ '+remaining:'⚡';
+    actionButton.style.background=
+      `radial-gradient(circle,#147eae 62%,transparent 64%),conic-gradient(#62dfff ${progress*360}deg,#12344d 0deg)`;
+    if(progress>=1){
       clearInterval(cooldown);
       actionReady=true;
       actionButton.disabled=false;
+      actionButton.style.background='#147eae';
       actionButton.innerHTML='⚡<br>ДЕЙСТВИЕ';
     }
-  },1000);
+  },50);
 });
 
 
@@ -421,10 +457,14 @@ function animate() {
   player.children[3].rotation.x=Math.sin(t*12)*0.35*(Math.abs(x)+Math.abs(z));
   player.children[4].rotation.x=-Math.sin(t*12)*0.35*(Math.abs(x)+Math.abs(z));
 
-  cameraTarget.set(player.position.x,0,player.position.z);
-  camera.position.lerp(
-    new THREE.Vector3(player.position.x,12,player.position.z+15),0.055
+  cameraTarget.set(
+    THREE.MathUtils.clamp(player.position.x,-5,5),
+    0,
+    THREE.MathUtils.clamp(player.position.z,-3,3)
   );
+  camera.position.x += (player.position.x-camera.position.x)*0.055;
+  camera.position.y = 12;
+  camera.position.z = 15;
   camera.lookAt(cameraTarget);
 
   if(connected&&socket?.connected&&performance.now()-lastSent>50){
