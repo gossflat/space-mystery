@@ -85,18 +85,38 @@ function room(x,z,w,d,name) {
   floor.position.set(x,0,z);
   floor.receiveShadow = true;
   scene.add(floor);
+  const roomColors = {"КАФЕТЕРИЙ":0xffa64d,"РЕАКТОР":0xff334d,"МЕДБЛОК":0x42ff9b,"СКЛАД":0xb56bff};
+  const roomLight = new THREE.PointLight(roomColors[name] || 0x168cff,18,13);
+  roomLight.position.set(x,2.5,z);
+  scene.add(roomLight);
 
   const h = 2.8;
   const t = 0.35;
+  const doorWidth = 2.8;
+  const sideX = x < 0 ? x+w/2 : x-w/2;
+
+  // Верхняя и нижняя стены комнаты
   box(w,h,t,x,h/2,z-d/2,materials.wall);
   box(w,h,t,x,h/2,z+d/2,materials.wall);
-  box(t,h,d,x-w/2,h/2,z,materials.wall);
-  box(t,h,d,x+w/2,h/2,z,materials.wall);
 
+  // Наружная боковая стена
+  box(t,h,d,x < 0 ? x-w/2 : x+w/2,h/2,z,materials.wall);
+
+  // Внутренняя стена с широким дверным проёмом
+  const segment = (d-doorWidth)/2;
+  box(t,h,segment,sideX,h/2,z-(doorWidth+segment)/2,materials.wall);
+  box(t,h,segment,sideX,h/2,z+(doorWidth+segment)/2,materials.wall);
+
+  // Светящаяся дверная рама
+  const frameX = sideX;
+  box(0.18,h,0.16,frameX,h/2,z-doorWidth/2,materials.blue,false);
+  box(0.18,h,0.16,frameX,h/2,z+doorWidth/2,materials.blue,false);
+  box(0.2,0.16,doorWidth,frameX,h-0.08,z,materials.blue,false);
+
+  // Контрастная внутренняя площадка
   box(w-0.8,0.12,d-0.8,x,0.2,z,materials.dark,false);
   makeLabel(name,x,z);
 }
-
 function buildShip() {
   // Основание корабля
   box(34,0.6,23,0,-0.45,0,materials.dark);
@@ -195,6 +215,7 @@ function createCharacter(color=0xd9233e) {
   }
 
   group.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  group.scale.setScalar(1.25);
   scene.add(group);
   return group;
 }
@@ -232,9 +253,40 @@ hud.innerHTML=`
   <div id="joyBase" style="position:absolute;bottom:22px;left:24px;width:110px;height:110px;border-radius:50%;background:#ffffff30;border:2px solid #8bdfff80;pointer-events:auto;touch-action:none">
     <div id="joyKnob" style="position:absolute;left:31px;top:31px;width:48px;height:48px;border-radius:50%;background:#62dfff;box-shadow:0 0 15px #62dfff"></div>
   </div>
-  <div style="position:absolute;bottom:28px;right:28px;width:76px;height:76px;border-radius:50%;background:#147eaeaa;border:2px solid #62dfff;display:grid;place-items:center;font-weight:bold">ДЕЙСТВИЕ</div>
+  <button id="actionButton" style="position:absolute;bottom:28px;right:28px;width:82px;height:82px;border-radius:50%;background:#147eae;border:2px solid #62dfff;color:white;font-size:12px;font-weight:bold;pointer-events:auto;touch-action:manipulation;box-shadow:0 0 18px #168cff80">⚡<br>ДЕЙСТВИЕ</button>
 `;
 document.body.appendChild(hud);
+
+const actionButton=document.getElementById('actionButton');
+let actionReady=true;
+actionButton.addEventListener('click',()=>{
+  if(!actionReady)return;
+  const terminals=[[-11,-7.2],[11,-7.2],[-11,3.8],[11,3.8]];
+  const nearby=terminals.some(([x,z])=>
+    Math.hypot(player.position.x-x,player.position.z-z)<2.5
+  );
+  const info=document.getElementById('roomInfo');
+  if(!nearby){
+    info.textContent='НЕТ ОБЪЕКТОВ РЯДОМ';
+    return;
+  }
+  info.textContent='ТЕРМИНАЛ АКТИВИРОВАН';
+  actionReady=false;
+  actionButton.disabled=true;
+  actionButton.textContent='⏳ 3';
+  let seconds=3;
+  const cooldown=setInterval(()=>{
+    seconds--;
+    if(seconds>0)actionButton.textContent='⏳ '+seconds;
+    else{
+      clearInterval(cooldown);
+      actionReady=true;
+      actionButton.disabled=false;
+      actionButton.innerHTML='⚡<br>ДЕЙСТВИЕ';
+    }
+  },1000);
+});
+
 
 let joyX=0,joyY=0,joyActive=false;
 const base=document.getElementById('joyBase');
@@ -371,7 +423,7 @@ function animate() {
 
   cameraTarget.set(player.position.x,0,player.position.z);
   camera.position.lerp(
-    new THREE.Vector3(player.position.x,22,player.position.z+25),0.055
+    new THREE.Vector3(player.position.x,12,player.position.z+15),0.055
   );
   camera.lookAt(cameraTarget);
 
