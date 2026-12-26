@@ -14,8 +14,8 @@ document.body.style.cssText = `
   width:100%;height:100%;touch-action:none;
 `;
 
-const renderer = new THREE.WebGLRenderer({ antialias:false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25));
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.75));
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -65,8 +65,11 @@ const materials = {
   black: new THREE.MeshStandardMaterial({color:0x101722,metalness:0.3,roughness:0.7})
 };
 
+const wallColliders = [];
+
 function box(w,h,d,x,y,z,material,cast=true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+  if(material === materials.wall) wallColliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
   mesh.position.set(x,y,z);
   mesh.castShadow = cast;
   mesh.receiveShadow = false;
@@ -283,46 +286,91 @@ hud.innerHTML=`
 `;
 document.body.appendChild(hud);
 
-const actionButton=document.getElementById('actionButton');
-let actionReady=true;
-actionButton.addEventListener('click',()=>{
-  if(!actionReady)return;
-  const terminals=[[-11,-7.2],[11,-7.2],[-11,3.8],[11,3.8]];
-  const nearby=terminals.some(([x,z])=>
-    Math.hypot(player.position.x-x,player.position.z-z)<2.5
-  );
-  const info=document.getElementById('roomInfo');
-  if(!nearby){
-    info.textContent='НЕТ ОБЪЕКТОВ РЯДОМ';
-    return;
+
+
+const completedTasks = new Set();
+let currentTask = -1;
+let wireStep = 0;
+
+const taskPanel = document.createElement('div');
+taskPanel.style.cssText = 'position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;background:#000b;padding:20px;box-sizing:border-box;';
+taskPanel.innerHTML = `
+ <div style="width:min(340px,100%);background:#10263b;border:2px solid #35caff;border-radius:18px;padding:22px;text-align:center;color:white;box-shadow:0 0 30px #168cff66">
+  <div style="font-size:20px;font-weight:bold;margin-bottom:12px">РЕМОНТ ЭЛЕКТРИЧЕСТВА</div>
+  <div id="taskStatus" style="margin-bottom:20px;color:#9eeaff">Нажимай контакты по порядку</div>
+  <div style="display:flex;justify-content:center;gap:14px">
+   <button data-wire="0" style="width:65px;height:65px;border:0;border-radius:14px;background:#ed4545;color:white;font-size:25px">●</button>
+   <button data-wire="1" style="width:65px;height:65px;border:0;border-radius:14px;background:#258bff;color:white;font-size:25px">●</button>
+   <button data-wire="2" style="width:65px;height:65px;border:0;border-radius:14px;background:#f2d52e;color:#222;font-size:25px">●</button>
+  </div>
+  <button id="closeTaskPanel" style="margin-top:20px;padding:10px 24px;border:1px solid #62dfff;border-radius:10px;background:#173c58;color:white">ЗАКРЫТЬ</button>
+ </div>
+`;
+document.body.appendChild(taskPanel);
+
+const taskStatus = taskPanel.querySelector('#taskStatus');
+
+function closeTaskPanel() {
+ taskPanel.style.display = 'none';
+ currentTask = -1;
+}
+
+taskPanel.querySelector('#closeTaskPanel').addEventListener('click', closeTaskPanel);
+
+taskPanel.querySelectorAll('[data-wire]').forEach(button => {
+ button.addEventListener('click', () => {
+  if(currentTask < 0) return;
+  if(Number(button.dataset.wire) !== wireStep) {
+   wireStep = 0;
+   taskStatus.textContent = 'Ошибка! Начни сначала.';
+   return;
   }
-  info.textContent='ТЕРМИНАЛ АКТИВИРОВАН';
-  if (window.roomInfoTimer) clearTimeout(window.roomInfoTimer);
-  window.roomInfoTimer=setTimeout(()=>{
-    info.textContent='SPACE MYSTERY 3D';
-  },2000);
-  actionReady=false;
-  actionButton.disabled=true;
-  const cooldownStart=performance.now();
-  const cooldownDuration=3000;
-  actionButton.textContent='⏳ 3';
-  const cooldown=setInterval(()=>{
-    const elapsed=performance.now()-cooldownStart;
-    const progress=Math.min(elapsed/cooldownDuration,1);
-    const remaining=Math.ceil((cooldownDuration-elapsed)/1000);
-    actionButton.textContent=progress<1?'⏳ '+remaining:'⚡';
-    actionButton.style.background=
-      `radial-gradient(circle,#147eae 62%,transparent 64%),conic-gradient(#62dfff ${progress*360}deg,#12344d 0deg)`;
-    if(progress>=1){
-      clearInterval(cooldown);
-      actionReady=true;
-      actionButton.disabled=false;
-      actionButton.style.background='#147eae';
-      actionButton.innerHTML='⚡<br>ДЕЙСТВИЕ';
-    }
-  },50);
+  wireStep++;
+  if(wireStep === 3) {
+   completedTasks.add(currentTask);
+   taskStatus.textContent = 'ЦЕПЬ ВОССТАНОВЛЕНА!';
+   document.getElementById('roomInfo').textContent = 'ЗАДАНИЯ: ' + completedTasks.size + '/4';
+   setTimeout(closeTaskPanel, 900);
+  } else {
+   taskStatus.textContent = 'Верно! Осталось: ' + (3 - wireStep);
+  }
+ });
 });
 
+const actionButton = document.getElementById('actionButton');
+const terminals = [[-11,-7.2],[11,-7.2],[-11,3.8],[11,3.8]];
+
+actionButton.addEventListener('click', () => {
+ if(taskPanel.style.display === 'flex') return;
+
+ let nearest = -1;
+ let distance = Infinity;
+
+ terminals.forEach(([x,z],i) => {
+  const d = Math.hypot(player.position.x-x, player.position.z-z);
+  if(d < distance) {
+   distance = d;
+   nearest = i;
+  }
+ });
+
+ const info = document.getElementById('roomInfo');
+
+ if(distance >= 2.5) {
+  info.textContent = 'ПОДОЙДИ К ТЕРМИНАЛУ';
+  return;
+ }
+
+ if(completedTasks.has(nearest)) {
+  info.textContent = 'ЗАДАНИЕ УЖЕ ВЫПОЛНЕНО';
+  return;
+ }
+
+ currentTask = nearest;
+ wireStep = 0;
+ taskStatus.textContent = 'Нажимай контакты по порядку';
+ taskPanel.style.display = 'flex';
+});
 
 let joyX=0,joyY=0,joyActive=false;
 const base=document.getElementById('joyBase');
@@ -356,6 +404,16 @@ base.addEventListener('pointerup',stopJoy);
 base.addEventListener('pointercancel',stopJoy);
 
 const keys={};
+const PLAYER_RADIUS = 0.55;
+function collidesAt(x,z) {
+  for(const wall of wallColliders) {
+    const nearestX = THREE.MathUtils.clamp(x,wall.minX,wall.maxX);
+    const nearestZ = THREE.MathUtils.clamp(z,wall.minZ,wall.maxZ);
+    const dx=x-nearestX, dz=z-nearestZ;
+    if(dx*dx+dz*dz < PLAYER_RADIUS*PLAYER_RADIUS) return true;
+  }
+  return false;
+}
 window.addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
@@ -442,11 +500,10 @@ function animate() {
   const length=Math.hypot(x,z);
   if(length>1){x/=length;z/=length;}
 
-  player.position.x+=x*7*dt;
-  player.position.z+=z*7*dt;
-
-  player.position.x=THREE.MathUtils.clamp(player.position.x,-15.5,15.5);
-  player.position.z=THREE.MathUtils.clamp(player.position.z,-10,10);
+  const nextX=THREE.MathUtils.clamp(player.position.x+x*7*dt,-15.5,15.5);
+  const nextZ=THREE.MathUtils.clamp(player.position.z+z*7*dt,-10,10);
+  if(!collidesAt(nextX,player.position.z)) player.position.x=nextX;
+  if(!collidesAt(player.position.x,nextZ)) player.position.z=nextZ;
 
   if(x||z){
     player.rotation.y=Math.atan2(x,z);
