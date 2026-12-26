@@ -1,0 +1,394 @@
+import * as THREE from 'three';
+import { io } from 'socket.io-client';
+
+let socket = null;
+let myId = null;
+let connected = false;
+let lastSent = 0;
+const remotePlayers = new Map();
+
+document.body.innerHTML = '';
+
+document.body.style.cssText = `
+  margin:0;overflow:hidden;background:#050b18;
+  width:100%;height:100%;touch-action:none;
+`;
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050b18);
+scene.fog = new THREE.Fog(0x050b18,35,75);
+
+const camera = new THREE.PerspectiveCamera(
+  48,window.innerWidth/window.innerHeight,0.1,150
+);
+
+scene.add(new THREE.HemisphereLight(0x9bcfff,0x182338,2));
+
+const mainLight = new THREE.DirectionalLight(0xffffff,3);
+mainLight.position.set(-10,25,12);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.set(2048,2048);
+scene.add(mainLight);
+
+const blueLight = new THREE.PointLight(0x168cff,35,35);
+blueLight.position.set(0,5,0);
+scene.add(blueLight);
+
+const materials = {
+  floor: new THREE.MeshStandardMaterial({color:0x26384c,metalness:0.65,roughness:0.55}),
+  wall: new THREE.MeshStandardMaterial({color:0x526b83,metalness:0.7,roughness:0.35}),
+  dark: new THREE.MeshStandardMaterial({color:0x101d30,metalness:0.7,roughness:0.4}),
+  blue: new THREE.MeshStandardMaterial({color:0x159bd0,metalness:0.6,roughness:0.25,emissive:0x06334c}),
+  white: new THREE.MeshStandardMaterial({color:0xc9e5f5,metalness:0.5,roughness:0.3}),
+  red: new THREE.MeshStandardMaterial({color:0xd9233e,metalness:0.35,roughness:0.3}),
+  visor: new THREE.MeshStandardMaterial({color:0x55dfff,metalness:0.8,roughness:0.12,emissive:0x087ca5}),
+  black: new THREE.MeshStandardMaterial({color:0x101722,metalness:0.3,roughness:0.7})
+};
+
+function box(w,h,d,x,y,z,material,cast=true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+  mesh.position.set(x,y,z);
+  mesh.castShadow = cast;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+function makeLabel(text,x,z) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#d7f4ff';
+  ctx.font = 'bold 52px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText(text,256,78);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true}));
+  sprite.position.set(x,2.7,z);
+  sprite.scale.set(5,1.25,1);
+  scene.add(sprite);
+}
+
+function room(x,z,w,d,name) {
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(w,0.25,d),materials.floor);
+  floor.position.set(x,0,z);
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const h = 2.8;
+  const t = 0.35;
+  box(w,h,t,x,h/2,z-d/2,materials.wall);
+  box(w,h,t,x,h/2,z+d/2,materials.wall);
+  box(t,h,d,x-w/2,h/2,z,materials.wall);
+  box(t,h,d,x+w/2,h/2,z,materials.wall);
+
+  box(w-0.8,0.12,d-0.8,x,0.2,z,materials.dark,false);
+  makeLabel(name,x,z);
+}
+
+function buildShip() {
+  // Основание корабля
+  box(34,0.6,23,0,-0.45,0,materials.dark);
+  box(33,0.15,22,0,-0.08,0,materials.floor,false);
+
+  // Комнаты
+  room(-9,-5,8,7,'КАФЕТЕРИЙ');
+  room(9,-5,8,7,'РЕАКТОР');
+  room(-9,6,8,7,'МЕДБЛОК');
+  room(9,6,8,7,'СКЛАД');
+
+  // Центральные коридоры
+  box(10,0.18,3,0,0.08,-5,materials.blue,false);
+  box(10,0.18,3,0,0.08,6,materials.blue,false);
+  box(3,0.18,9,0,0.08,0.5,materials.blue,false);
+  box(8,0.18,3,0,0.08,0.5,materials.floor,false);
+
+  // Декоративные панели коридоров
+  for(let x=-15;x<=15;x+=3) {
+    box(0.08,0.08,0.5,x,0.12,0,materials.blue,false);
+  }
+
+  // Наружные стены
+  const h=3.5;
+  box(34,h,0.55,0,h/2,-11.5,materials.wall);
+  box(34,h,0.55,0,h/2,11.5,materials.wall);
+  box(0.55,h,23,-17,h/2,0,materials.wall);
+  box(0.55,h,23,17,h/2,0,materials.wall);
+
+  // Светящиеся полосы по периметру
+  for(let x=-15;x<=15;x+=2) {
+    box(0.12,0.06,0.12,x,0.05,-10.9,materials.blue,false);
+    box(0.12,0.06,0.12,x,0.05,10.9,materials.blue,false);
+  }
+
+  // Панели и оборудование
+  for(const p of [[-11,-5],[11,-5],[-11,6],[11,6]]) {
+    box(1.3,1.5,0.35,p[0],0.85,p[1]-2.2,materials.dark);
+    box(0.9,0.65,0.08,p[0],1.15,p[1]-1.98,materials.blue,false);
+  }
+
+  // Звёзды за пределами корабля
+  const starGeo = new THREE.BufferGeometry();
+  const positions=[];
+  for(let i=0;i<500;i++) {
+    positions.push(
+      (Math.random()-0.5)*100,
+      Math.random()*35+5,
+      (Math.random()-0.5)*100
+    );
+  }
+  starGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  const stars = new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({color:0xffffff,size:0.16})
+  );
+  scene.add(stars);
+}
+
+buildShip();
+
+function createCharacter(color=0xd9233e) {
+  const group = new THREE.Group();
+  const suit = new THREE.MeshStandardMaterial({
+    color,metalness:0.3,roughness:0.3
+  });
+
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.62,0.8,5,12),suit
+  );
+  body.position.y=1.15;
+  body.castShadow=true;
+  group.add(body);
+
+  const visor = new THREE.Mesh(
+    new THREE.SphereGeometry(0.43,24,16,0,Math.PI*2,0,Math.PI/2),
+    materials.visor
+  );
+  visor.scale.set(1.2,0.65,0.55);
+  visor.position.set(0,1.55,0.48);
+  group.add(visor);
+
+  const backpack = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55,0.85,0.38),materials.dark
+  );
+  backpack.position.set(0,1.05,-0.55);
+  group.add(backpack);
+
+  for(const side of [-1,1]) {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19,0.23,0.48,12),suit
+    );
+    leg.position.set(side*0.3,0.25,0);
+    leg.castShadow=true;
+    group.add(leg);
+  }
+
+  group.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  scene.add(group);
+  return group;
+}
+
+const player = createCharacter();
+player.position.set(0,0,0);
+
+const menu = document.createElement('div');
+menu.style.cssText = `
+  position:fixed;inset:0;z-index:10;
+  display:flex;flex-direction:column;justify-content:center;
+  align-items:center;gap:9px;padding:12px;
+  background:linear-gradient(135deg,#061326ee,#101e38ee);
+  color:white;font-family:Arial;text-align:center;
+`;
+menu.innerHTML = `
+  <h1 style="color:#62dfff;margin:0;font-size:clamp(25px,5vw,42px)">SPACE MYSTERY</h1>
+  <div style="color:#8cb9d8">3D ONLINE</div>
+  <input id="playerName" placeholder="Твоё имя" value="Игрок"
+    style="padding:11px;width:210px;border-radius:8px;border:1px solid #47708f;background:#142b45;color:white">
+  <input id="serverUrl" placeholder="Адрес сервера" value="http://127.0.0.1:3000"
+    style="padding:11px;width:210px;border-radius:8px;border:1px solid #47708f;background:#142b45;color:white">
+  <input id="roomCode" placeholder="Код комнаты"
+    style="padding:11px;width:210px;border-radius:8px;border:1px solid #47708f;background:#142b45;color:white;text-transform:uppercase">
+  <button id="createRoom" style="padding:12px;width:235px;border:0;border-radius:8px;background:#087eae;color:white;font-weight:bold">СОЗДАТЬ КОМНАТУ</button>
+  <button id="joinRoom" style="padding:12px;width:235px;border:0;border-radius:8px;background:#087eae;color:white;font-weight:bold">ВОЙТИ В КОМНАТУ</button>
+  <p id="status" style="color:#62dfff;margin:4px">Введи данные для подключения</p>
+`;
+document.body.appendChild(menu);
+
+const hud=document.createElement('div');
+hud.style.cssText='position:fixed;inset:0;pointer-events:none;display:none;z-index:5;font-family:Arial;color:white;';
+hud.innerHTML=`
+  <div id="roomInfo" style="position:absolute;top:12px;left:15px;color:#62dfff;font-weight:bold">SPACE MYSTERY 3D</div>
+  <div id="joyBase" style="position:absolute;bottom:22px;left:24px;width:110px;height:110px;border-radius:50%;background:#ffffff30;border:2px solid #8bdfff80;pointer-events:auto;touch-action:none">
+    <div id="joyKnob" style="position:absolute;left:31px;top:31px;width:48px;height:48px;border-radius:50%;background:#62dfff;box-shadow:0 0 15px #62dfff"></div>
+  </div>
+  <div style="position:absolute;bottom:28px;right:28px;width:76px;height:76px;border-radius:50%;background:#147eaeaa;border:2px solid #62dfff;display:grid;place-items:center;font-weight:bold">ДЕЙСТВИЕ</div>
+`;
+document.body.appendChild(hud);
+
+let joyX=0,joyY=0,joyActive=false;
+const base=document.getElementById('joyBase');
+const knob=document.getElementById('joyKnob');
+
+function moveJoy(e) {
+  const r=base.getBoundingClientRect();
+  const dx=e.clientX-(r.left+r.width/2);
+  const dy=e.clientY-(r.top+r.height/2);
+  const len=Math.hypot(dx,dy);
+  const scale=len>38?38/len:1;
+  joyX=dx/Math.max(len,1);
+  joyY=dy/Math.max(len,1);
+  knob.style.left=(31+dx*scale)+'px';
+  knob.style.top=(31+dy*scale)+'px';
+}
+
+base.addEventListener('pointerdown',e=>{
+  joyActive=true;
+  base.setPointerCapture(e.pointerId);
+  moveJoy(e);
+});
+base.addEventListener('pointermove',e=>{
+  if(joyActive)moveJoy(e);
+});
+function stopJoy(){
+  joyActive=false;joyX=0;joyY=0;
+  knob.style.left='31px';knob.style.top='31px';
+}
+base.addEventListener('pointerup',stopJoy);
+base.addEventListener('pointercancel',stopJoy);
+
+const keys={};
+window.addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+function worldPosition(x,y) {
+  return {x:(x-900)/50,z:(y-600)/50};
+}
+
+function addRemote(p) {
+  if(p.id===myId||remotePlayers.has(p.id))return;
+  const remote=createCharacter(0x20bde8);
+  const pos=worldPosition(p.x,p.y);
+  remote.position.set(pos.x,0,pos.z);
+  remotePlayers.set(p.id,remote);
+}
+
+function connect(action) {
+  const name=document.getElementById('playerName').value.trim()||'Игрок';
+  const url=document.getElementById('serverUrl').value.trim();
+  const code=document.getElementById('roomCode').value.trim().toUpperCase();
+  const status=document.getElementById('status');
+
+  if(!url){status.textContent='Введи адрес сервера';return;}
+  if(action==='join'&&!code){status.textContent='Введи код комнаты';return;}
+
+  status.textContent='Подключение...';
+  if(socket)socket.disconnect();
+  socket=io(url,{transports:['websocket','polling']});
+
+  socket.once('connect',()=>{
+    if(action==='create')socket.emit('createRoom',{name});
+    else socket.emit('joinRoom',{code,name});
+  });
+
+  socket.on('connect_error',()=>{
+    status.textContent='Не удалось подключиться к серверу';
+  });
+  socket.on('roomError',message=>status.textContent=message);
+
+  socket.on('roomJoined',data=>{
+    myId=socket.id;
+    connected=true;
+    document.getElementById('roomCode').value=data.code;
+    document.getElementById('roomInfo').textContent='КОМНАТА: '+data.code;
+    status.textContent='Комната: '+data.code;
+    data.players.forEach(addRemote);
+    menu.style.display='none';
+    hud.style.display='block';
+  });
+
+  socket.on('playerJoined',addRemote);
+  socket.on('playerMoved',data=>{
+    const remote=remotePlayers.get(data.id);
+    if(remote){
+      const pos=worldPosition(data.x,data.y);
+      remote.position.x=pos.x;
+      remote.position.z=pos.z;
+    }
+  });
+  socket.on('playerLeft',id=>{
+    const remote=remotePlayers.get(id);
+    if(remote)scene.remove(remote);
+    remotePlayers.delete(id);
+  });
+}
+
+document.getElementById('createRoom').onclick=()=>connect('create');
+document.getElementById('joinRoom').onclick=()=>connect('join');
+
+const clock=new THREE.Clock();
+const cameraTarget=new THREE.Vector3();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+
+  let x=0,z=0;
+  if(keys.a||keys.arrowleft)x=-1;
+  if(keys.d||keys.arrowright)x=1;
+  if(keys.w||keys.arrowup)z=-1;
+  if(keys.s||keys.arrowdown)z=1;
+
+  if(joyActive){x=joyX;z=joyY;}
+
+  const length=Math.hypot(x,z);
+  if(length>1){x/=length;z/=length;}
+
+  player.position.x+=x*7*dt;
+  player.position.z+=z*7*dt;
+
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-15.5,15.5);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-10,10);
+
+  if(x||z){
+    player.rotation.y=Math.atan2(x,z);
+  }
+
+  // Анимация ног
+  const t=clock.elapsedTime;
+  player.children[3].rotation.x=Math.sin(t*12)*0.35*(Math.abs(x)+Math.abs(z));
+  player.children[4].rotation.x=-Math.sin(t*12)*0.35*(Math.abs(x)+Math.abs(z));
+
+  cameraTarget.set(player.position.x,0,player.position.z);
+  camera.position.lerp(
+    new THREE.Vector3(player.position.x,22,player.position.z+25),0.055
+  );
+  camera.lookAt(cameraTarget);
+
+  if(connected&&socket?.connected&&performance.now()-lastSent>50){
+    lastSent=performance.now();
+    socket.emit('move',{
+      x:900+player.position.x*50,
+      y:600+player.position.z*50
+    });
+  }
+
+  renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
