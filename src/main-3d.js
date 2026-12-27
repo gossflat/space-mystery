@@ -131,70 +131,85 @@ function room(x,z,w,d,name) {
   makeLabel(name,x,z);
 }
 function buildShip() {
-  // Основание корабля
-  box(34,0.6,23,0,-0.45,0,materials.dark);
-  box(33,0.15,22,0,-0.08,0,materials.floor,false);
+  // Увеличенное основание корабля
+  box(34,0.6,56,0,-0.45,0,materials.dark);
+  box(33,0.15,55,0,-0.08,0,materials.floor,false);
 
-  // Комнаты
+  // Двенадцать отсеков корабля
+  room(-9,-22,8,7,'ДВИГАТЕЛЬ 1');
+  room(9,-22,8,7,'ДВИГАТЕЛЬ 2');
+
+  room(-9,-13,8,7,'ОРУЖЕЙНАЯ');
+  room(9,-13,8,7,'НАВИГАЦИЯ');
+
+  // Существующие комнаты сохраняют координаты
   room(-9,-5,8,7,'КАФЕТЕРИЙ');
   room(9,-5,8,7,'РЕАКТОР');
+
   room(-9,6,8,7,'МЕДБЛОК');
   room(9,6,8,7,'СКЛАД');
 
-  // Центральные коридоры
-  box(10,0.18,3,0,0.08,-5,materials.blue,false);
-  box(10,0.18,3,0,0.08,6,materials.blue,false);
-  box(3,0.18,9,0,0.08,0.5,materials.blue,false);
+  room(-9,14,8,7,'ЭЛЕКТРИКА');
+  room(9,14,8,7,'СВЯЗЬ');
 
+  room(-9,23,8,7,'АДМИНИСТРАЦИЯ');
+  room(9,23,8,7,'ЩИТЫ');
 
-  // Декоративные панели коридоров
-  for(let x=-15;x<=15;x+=3) {
-    box(0.08,0.08,0.5,x,0.12,0,materials.blue,false);
+  // Главный продольный коридор
+  box(3,0.18,54,0,0.08,0,materials.blue,false);
+
+  // Поперечные проходы к дверям всех отсеков
+  for(const z of [-22,-13,-5,6,14,23]) {
+    box(10,0.18,3,0,0.08,z,materials.blue,false);
   }
 
-  // Наружные стены
+  // Световые направляющие центрального коридора
+  for(let z=-25;z<=25;z+=2) {
+    box(0.08,0.08,0.5,-1.25,0.16,z,materials.blue,false);
+    box(0.08,0.08,0.5,1.25,0.16,z,materials.blue,false);
+  }
+
+  // Наружный корпус
   const h=3.5;
-  box(34,h,0.55,0,h/2,-11.5,materials.wall);
-  box(34,h,0.55,0,h/2,11.5,materials.wall);
-  box(0.55,h,23,-17,h/2,0,materials.wall);
-  box(0.55,h,23,17,h/2,0,materials.wall);
+  box(34,h,0.55,0,h/2,-28.5,materials.wall);
+  box(34,h,0.55,0,h/2,28.5,materials.wall);
+  box(0.55,h,57,-17,h/2,0,materials.wall);
+  box(0.55,h,57,17,h/2,0,materials.wall);
 
   // Светящиеся полосы по периметру
   for(let x=-15;x<=15;x+=2) {
-    box(0.12,0.06,0.12,x,0.05,-10.9,materials.blue,false);
-    box(0.12,0.06,0.12,x,0.05,10.9,materials.blue,false);
+    box(0.12,0.06,0.12,x,0.05,-27.9,materials.blue,false);
+    box(0.12,0.06,0.12,x,0.05,27.9,materials.blue,false);
   }
 
-  // Панели и оборудование
-  for(const p of [[-11,-5],[11,-5],[-11,6],[11,6]]) {
-    box(1.3,1.5,0.35,p[0],0.85,p[1]-2.2,materials.dark);
-    box(0.9,0.65,0.08,p[0],1.15,p[1]-1.98,materials.blue,false);
+  // Навигационные панели и оборудование в коридоре
+  for(const z of [-22,-13,-5,6,14,23]) {
+    for(const x of [-2.15,2.15]) {
+      box(0.35,1.5,0.7,x,0.85,z,materials.dark);
+      box(0.38,0.8,0.08,x,1.05,z,materials.blue,false);
 
-    const beacon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16,16,12),
-      new THREE.MeshStandardMaterial({
-        color:0x62dfff,
-        emissive:0x159bd0,
-        emissiveIntensity:3
-      })
-    );
-    beacon.position.set(p[0],1.85,p[1]-2.2);
-    beacon.castShadow=false;
-    scene.add(beacon);
-
-    const beaconLight = new THREE.PointLight(0x159bd0,5,4);
-    beaconLight.position.set(p[0],2,p[1]-2.2);
-    scene.add(beaconLight);
+      const lamp = new THREE.PointLight(0x159bd0,2,3);
+      lamp.position.set(x,1.8,z);
+      scene.add(lamp);
+    }
   }
 
-  // Звёзды за пределами корабля
+  // Декоративные технические блоки у корпуса
+  for(const z of [-24,-16,-8,0,8,16,24]) {
+    box(0.5,0.65,1.1,-15.8,0.35,z,materials.dark);
+    box(0.5,0.65,1.1,15.8,0.35,z,materials.dark);
+    box(0.12,0.25,0.45,-15.5,0.55,z,materials.blue,false);
+    box(0.12,0.25,0.45,15.5,0.55,z,materials.blue,false);
+  }
+
+  // Звёздное пространство вокруг корабля
   const starGeo = new THREE.BufferGeometry();
   const positions=[];
-  for(let i=0;i<500;i++) {
+  for(let i=0;i<800;i++) {
     positions.push(
-      (Math.random()-0.5)*100,
-      Math.random()*35+5,
-      (Math.random()-0.5)*100
+      (Math.random()-0.5)*130,
+      Math.random()*45+5,
+      (Math.random()-0.5)*120
     );
   }
   starGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
@@ -204,7 +219,6 @@ function buildShip() {
   );
   scene.add(stars);
 }
-
 buildShip();
 
 function createCharacter(color=0xd9233e) {
@@ -279,6 +293,8 @@ const hud=document.createElement('div');
 hud.style.cssText='position:fixed;inset:0;pointer-events:none;display:none;z-index:5;font-family:Arial;color:white;';
 hud.innerHTML=`
   <div id="roomInfo" style="position:absolute;top:calc(env(safe-area-inset-top, 0px) + 12px);left:calc(env(safe-area-inset-left, 0px) + 15px);color:#62dfff;font-weight:bold">SPACE MYSTERY 3D</div>
+  <div id="gameInfo" style="position:absolute;top:42px;left:15px;color:#ffffff;font-size:13px;font-weight:bold">ОЖИДАНИЕ ИГРЫ</div>
+  <button id="startGameButton" style="position:absolute;top:12px;right:15px;padding:12px 18px;border:1px solid #62dfff;border-radius:10px;background:#087eae;color:white;font-weight:bold;pointer-events:auto;display:none">НАЧАТЬ ИГРУ</button>
   <div id="joyBase" style="position:absolute;bottom:calc(env(safe-area-inset-bottom, 0px) + 22px);left:calc(env(safe-area-inset-left, 0px) + 24px);width:110px;height:110px;border-radius:50%;background:#ffffff30;border:2px solid #8bdfff80;pointer-events:auto;touch-action:none">
     <div id="joyKnob" style="position:absolute;left:31px;top:31px;width:48px;height:48px;border-radius:50%;background:#62dfff;box-shadow:0 0 15px #62dfff"></div>
   </div>
@@ -289,6 +305,10 @@ document.body.appendChild(hud);
 
 
 const completedTasks = new Set();
+let assignedRole = null;
+let matchStarted = false;
+let taskPending = false;
+const taskIds = ['wires', 'reactor', 'medbay', 'storage'];
 let currentTask = -1;
 let wireStep = 0;
 
@@ -327,10 +347,14 @@ taskPanel.querySelectorAll('[data-wire]').forEach(button => {
   }
   wireStep++;
   if(wireStep === 3) {
-   completedTasks.add(currentTask);
-   taskStatus.textContent = 'ЦЕПЬ ВОССТАНОВЛЕНА!';
-   document.getElementById('roomInfo').textContent = 'ЗАДАНИЯ: ' + completedTasks.size + '/4';
-   setTimeout(closeTaskPanel, 900);
+   if(!socket?.connected || !matchStarted || assignedRole !== 'crew') {
+    taskStatus.textContent = 'НЕТ ПОДКЛЮЧЕНИЯ К МАТЧУ';
+    return;
+   }
+   taskPending = true;
+   taskStatus.textContent = 'ПРОВЕРКА СЕРВЕРОМ...';
+   taskPanel.querySelectorAll('[data-wire]').forEach(b=>b.disabled=true);
+   socket.emit('completeTask', taskIds[currentTask]);
   } else {
    taskStatus.textContent = 'Верно! Осталось: ' + (3 - wireStep);
   }
@@ -361,6 +385,14 @@ actionButton.addEventListener('click', () => {
   return;
  }
 
+ if(!matchStarted) {
+  info.textContent = 'СНАЧАЛА НАЧНИ МАТЧ';
+  return;
+ }
+ if(assignedRole !== 'crew') {
+  info.textContent = 'ЗАДАНИЯ ДОСТУПНЫ ТОЛЬКО ЭКИПАЖУ';
+  return;
+ }
  if(completedTasks.has(nearest)) {
   info.textContent = 'ЗАДАНИЕ УЖЕ ВЫПОЛНЕНО';
   return;
@@ -368,6 +400,8 @@ actionButton.addEventListener('click', () => {
 
  currentTask = nearest;
  wireStep = 0;
+ taskPending = false;
+ taskPanel.querySelectorAll('[data-wire]').forEach(b=>b.disabled=false);
  taskStatus.textContent = 'Нажимай контакты по порядку';
  taskPanel.style.display = 'flex';
 });
@@ -459,11 +493,68 @@ function connect(action) {
     document.getElementById('roomInfo').textContent='КОМНАТА: '+data.code;
     status.textContent='Комната: '+data.code;
     data.players.forEach(addRemote);
+    document.getElementById('startGameButton').style.display =
+      data.players[0]?.id === myId ? 'block' : 'none';
+    document.getElementById('gameInfo').textContent =
+      'ИГРОКОВ: ' + data.players.length + ' • ОЖИДАНИЕ';
     menu.style.display='none';
     hud.style.display='block';
   });
 
-  socket.on('playerJoined',addRemote);
+  socket.on('roleAssigned',data=>{
+    assignedRole = data.role;
+    const role = data.role === 'impostor' ? 'ПРЕДАТЕЛЬ' : 'ЧЛЕН ЭКИПАЖА';
+    const tasks = data.tasks?.length || 0;
+    document.getElementById('gameInfo').textContent =
+      role + (data.role === 'crew' ? ' • ЗАДАНИЙ: ' + tasks : ' • УСТРАНЯЙ И САБОТИРУЙ');
+    document.getElementById('startGameButton').style.display='none';
+  });
+
+  socket.on('gameStarted',data=>{
+    matchStarted = true;
+    document.getElementById('gameInfo').textContent =
+      'МАТЧ НАЧАЛСЯ • ЗАДАНИЯ: ' + data.completedTasks + '/' + data.totalTasks;
+    document.getElementById('startGameButton').style.display='none';
+  });
+
+  socket.on('taskCompleted',data=>{
+    const index = taskIds.indexOf(data.taskId);
+    if(index !== -1) completedTasks.add(index);
+    taskPending = false;
+    taskPanel.querySelectorAll('[data-wire]').forEach(b=>b.disabled=false);
+    taskStatus.textContent = 'ЦЕПЬ ВОССТАНОВЛЕНА! ЗАДАНИЕ ЗАСЧИТАНО';
+    document.getElementById('roomInfo').textContent = 'ЗАДАНИЯ: ' + completedTasks.size + '/4';
+    setTimeout(closeTaskPanel, 900);
+  });
+
+  socket.on('taskProgress',data=>{
+    document.getElementById('gameInfo').textContent =
+      'ПРОГРЕСС ЗАДАНИЙ: ' + data.completed + '/' + data.total;
+  });
+
+  socket.on('gameError',message=>{
+    document.getElementById('gameInfo').textContent=message;
+    if(taskPending) {
+      taskPending = false;
+      taskPanel.querySelectorAll('[data-wire]').forEach(b=>b.disabled=false);
+      taskStatus.textContent = message;
+    }
+  });
+
+  socket.on('gameEnded',data=>{
+    matchStarted = false;
+    document.getElementById('gameInfo').textContent =
+      (data.winner === 'crew' ? 'ПОБЕДА ЭКИПАЖА' : 'ПОБЕДА ПРЕДАТЕЛЕЙ') +
+      ' • ' + data.reason;
+  });
+
+  socket.on('playerJoined',p=>{
+    addRemote(p);
+    if(document.getElementById('startGameButton').style.display !== 'none') {
+      document.getElementById('gameInfo').textContent =
+        'ИГРОКОВ В КОМНАТЕ: ' + remotePlayers.size + 1;
+    }
+  });
   socket.on('playerMoved',data=>{
     const remote=remotePlayers.get(data.id);
     if(remote){
@@ -481,6 +572,10 @@ function connect(action) {
 
 document.getElementById('createRoom').onclick=()=>connect('create');
 document.getElementById('joinRoom').onclick=()=>connect('join');
+
+document.getElementById('startGameButton').addEventListener('click',()=>{
+  if(socket?.connected) socket.emit('startGame');
+});
 
 const clock=new THREE.Clock();
 const cameraTarget=new THREE.Vector3();
@@ -501,7 +596,7 @@ function animate() {
   if(length>1){x/=length;z/=length;}
 
   const nextX=THREE.MathUtils.clamp(player.position.x+x*7*dt,-15.5,15.5);
-  const nextZ=THREE.MathUtils.clamp(player.position.z+z*7*dt,-10,10);
+  const nextZ=THREE.MathUtils.clamp(player.position.z+z*7*dt,-27,27);
   if(!collidesAt(nextX,player.position.z)) player.position.x=nextX;
   if(!collidesAt(player.position.x,nextZ)) player.position.z=nextZ;
 
@@ -515,13 +610,13 @@ function animate() {
   player.children[4].rotation.x=-Math.sin(t*12)*0.35*(Math.abs(x)+Math.abs(z));
 
   cameraTarget.set(
-    THREE.MathUtils.clamp(player.position.x,-5,5),
+    player.position.x,
     0,
-    THREE.MathUtils.clamp(player.position.z,-3,3)
+    player.position.z
   );
-  camera.position.x += (player.position.x-camera.position.x)*0.055;
-  camera.position.y = 12;
-  camera.position.z = 15;
+  camera.position.x += (player.position.x-camera.position.x)*0.075;
+  camera.position.y += (15-camera.position.y)*0.075;
+  camera.position.z += (player.position.z+17-camera.position.z)*0.075;
   camera.lookAt(cameraTarget);
 
   if(connected&&socket?.connected&&performance.now()-lastSent>50){

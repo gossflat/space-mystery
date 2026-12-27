@@ -10,6 +10,8 @@ const io = new Server(server, {
 });
 
 const rooms = new Map();
+const { createGameSystem } = require('./game');
+const gameSystem = createGameSystem(io, rooms);
 
 function makeCode() {
   let code;
@@ -20,6 +22,8 @@ function makeCode() {
 }
 
 io.on('connection', socket => {
+  gameSystem.attach(socket);
+
   socket.on('createRoom', ({ name }) => {
     const code = makeCode();
     rooms.set(code, new Map());
@@ -72,8 +76,9 @@ io.on('connection', socket => {
     if (!player) return;
 
     player.x = Math.max(100, Math.min(1700, Number(position.x) || player.x));
-    player.y = Math.max(100, Math.min(1100, Number(position.y) || player.y));
+    player.y = Math.max(-800, Math.min(1950, Number(position.y) || player.y));
 
+    gameSystem.updatePosition(socket, player);
     socket.to(code).emit('playerMoved', {
       id: socket.id,
       x: player.x,
@@ -82,6 +87,7 @@ io.on('connection', socket => {
   });
 
   socket.on('disconnect', () => {
+    gameSystem.removePlayer(socket);
     const code = socket.data.roomCode;
     if (!code || !rooms.has(code)) return;
 

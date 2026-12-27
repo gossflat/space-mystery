@@ -3,3 +3,15 @@ dist/
 android/.gradle/
 android/local.properties
 android/app/build/
+
+# APK build folders
+apk/
+apk-new/
+apk-http/
+apk-3d/
+apk-3d-v*/
+*.apk
+
+# Backup files
+*.backup-*
+*.before-*
