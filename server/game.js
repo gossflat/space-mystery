@@ -1,18 +1,16 @@
 const TASKS = [
-  { id: 'wires', name: 'Починить проводку', room: 'Электрика', x: 450, y: 1300 },
-  { id: 'reactor', name: 'Запустить реактор', room: 'Реактор', x: 1350, y: 350 },
-  { id: 'medbay', name: 'Медицинское сканирование', room: 'Медблок', x: 450, y: 900 },
-  { id: 'storage', name: 'Разложить припасы', room: 'Склад', x: 1350, y: 900 },
-  { id: 'card', name: 'Провести карту', room: 'Администрация', x: 450, y: 1750 },
-  { id: 'navigation', name: 'Проложить курс', room: 'Навигация', x: 1350, y: -50 },
-  { id: 'weapons', name: 'Настроить оружие', room: 'Оружейная', x: 450, y: -50 },
-  { id: 'shields', name: 'Настроить щиты', room: 'Щиты', x: 1350, y: 1750 },
-  { id: 'comms', name: 'Настроить связь', room: 'Связь', x: 1350, y: 1300 },
-  { id: 'engine1', name: 'Запустить нижний двигатель', room: 'Нижний двигатель', x: 450, y: -500 },
-  { id: 'engine2', name: 'Запустить верхний двигатель', room: 'Верхний двигатель', x: 1350, y: -500 },
-  { id: 'oxygen', name: 'Очистить кислород', room: 'Кислород', x: 450, y: 350 },
-  { id: 'security', name: 'Проверить камеры', room: 'Охрана', x: 450, y: 1100 },
-  { id: 'navigation2', name: 'Стабилизировать навигацию', room: 'Навигация', x: 1350, y: -100 }
+  { id: 'wires', name: 'Починить проводку', room: 'Электрика', x: -36, y: 12 },
+  { id: 'reactor', name: 'Запустить реактор', room: 'Реактор', x: -36, y: -4 },
+  { id: 'engine_lower', name: 'Запустить нижний двигатель', room: 'Нижний двигатель', x: -27, y: 25 },
+  { id: 'engine_upper', name: 'Запустить верхний двигатель', room: 'Верхний двигатель', x: -27, y: -24.5 },
+  { id: 'medbay', name: 'Пройти сканирование', room: 'Медблок', x: -16, y: -17 },
+  { id: 'card', name: 'Провести карту', room: 'Администрация', x: -7.5, y: 1 },
+  { id: 'cargo', name: 'Разложить припасы', room: 'Склад', x: 0, y: 14 },
+  { id: 'navigation', name: 'Настроить навигацию', room: 'Навигация', x: 23, y: -4 },
+  { id: 'weapons', name: 'Проверить оружейную', room: 'Оружейная', x: 16, y: -24 },
+  { id: 'shields', name: 'Включить щиты', room: 'Щиты', x: 17, y: 23 },
+  { id: 'comms', name: 'Настроить связь', room: 'Связь', x: 22, y: 10 },
+  { id: 'cafeteria', name: 'Пополнить запасы еды', room: 'Кафетерий', x: 0, y: -25 }
 ];
 
 const VENTS = [
@@ -140,12 +138,14 @@ function createGameSystem(io, rooms) {
     if (solo) {
       const usedColors = new Set(players.map(p => Number(p.color)));
       const palette = [0xff6b6b, 0x4ecdc4, 0xffe66d, 0xa29bfe, 0xfd79a8, 0x55efc4, 0x74b9ff, 0xffa502];
+      const spawns = [[-6, -25], [6, -25], [-16, -17], [16, -24], [-27, -24.5]];
       let bi = 0;
       while (players.length < 5) {
         const col = palette.find(c => !usedColors.has(c)) || 0xcccccc;
         usedColors.add(col);
         bi++;
-        players.push({ id: 'bot_' + bi, name: 'Бот ' + bi, color: col, x: (Math.random() - .5) * 12, y: (Math.random() - .5) * 20 });
+        const sp = spawns[bi] || [0, -25];
+        players.push({ id: 'bot_' + bi, name: 'Бот ' + bi, color: col, x: sp[0], y: sp[1] });
       }
     }
     const impostorCount = players.length >= 7 ? 2 : 1;
@@ -169,12 +169,14 @@ function createGameSystem(io, rooms) {
       meeting: null,
       bodies: new Map(),
       lastSabotage: 0,
-      lastMeeting: 0
+      lastMeeting: 0,
+      botTaskClock: 0
     };
 
     for (const p of players) {
       const role = impostors.has(p.id) ? 'impostor' : 'crew';
       const tasks = role === 'crew' ? shuffled(TASKS).slice(0, 5) : [];
+      const isBot = String(p.id).startsWith('bot_');
 
       const player = {
         id: p.id,
@@ -185,49 +187,72 @@ function createGameSystem(io, rooms) {
         inVent: false,
         tasks: tasks.map(t => t.id),
         completed: new Set(),
-        x: p.x,
-        y: p.y,
-        lastKill: 0
+        x: isBot ? p.x : 0,
+        y: isBot ? p.y : -25,
+        lastKill: 0,
+        botTarget: null
       };
 
       match.players.set(p.id, player);
       match.totalTasks += tasks.length;
 
-      io.to(p.id).emit('roleAssigned', {
-        role,
-        tasks: tasks.map(t => ({ ...t }))
-      });
+      if (!isBot) {
+        io.to(p.id).emit('roleAssigned', {
+          role,
+          tasks: tasks.map(t => ({ ...t }))
+        });
+      }
     }
 
     matches.set(code, match);
-    if (solo && players.some(p => String(p.id).startsWith('bot_'))) {
+
+    if (solo) {
+      const WP = [
+        [0, -25], [-16, -17], [-27, -24.5], [16, -24], [23, -4], [-36, -4],
+        [-17, 1], [-7.5, 1], [0, 14], [-36, 12], [-27, 25], [17, 23], [22, 10],
+        [0, -5], [16, 0], [-27, 0], [-5, 23], [0, -12], [16, 12], [-27, 12]
+      ];
+      const pickTarget = () => WP[Math.floor(Math.random() * WP.length)];
+      let botTick = 0;
       match.botTimer = setInterval(() => {
         if (match.phase !== 'playing') return;
-        let changed = false;
+        botTick++;
+        let moved = false;
         for (const p of match.players.values()) {
           if (!String(p.id).startsWith('bot_') || !p.alive) continue;
-          p.x += (Math.random() - .5) * 0.9;
-          p.y += (Math.random() - .5) * 0.9;
-          p.x = Math.max(-14, Math.min(14, p.x));
-          p.y = Math.max(-26, Math.min(26, p.y));
-          changed = true;
-          if (p.role === 'crew' && p.tasks.length && p.completed.size < p.tasks.length) {
-            if (Math.random() < 0.3) {
-              const nextId = p.tasks.find(t => !p.completed.has(t));
-              if (nextId) {
-                p.completed.add(nextId);
-                match.completedTasks++;
-                io.to(code).emit('taskProgress', { completed: match.completedTasks, total: match.totalTasks });
-              }
+          if (!p.botTarget) p.botTarget = pickTarget();
+          const tx = p.botTarget[0], ty = p.botTarget[1];
+          const dx = tx - p.x, dy = ty - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.7) {
+            p.botTarget = pickTarget();
+          } else {
+            const step = 0.42;
+            p.x += (dx / dist) * step;
+            p.y += (dy / dist) * step;
+          }
+          moved = true;
+        }
+        // Slow task progress: one bot task every ~8 seconds
+        if (botTick % 32 === 0) {
+          const crewBots = [...match.players.values()].filter(p => String(p.id).startsWith('bot_') && p.alive && p.role === 'crew' && p.completed.size < p.tasks.length);
+          if (crewBots.length) {
+            const bot = crewBots[Math.floor(Math.random() * crewBots.length)];
+            const nextId = bot.tasks.find(t => !bot.completed.has(t));
+            if (nextId) {
+              bot.completed.add(nextId);
+              match.completedTasks++;
+              io.to(code).emit('taskProgress', { completed: match.completedTasks, total: match.totalTasks });
             }
           }
         }
-        if (changed) {
+        if (moved) {
           io.to(code).emit('gameState', publicState(match));
           checkWin(code, match);
         }
-      }, 1500);
+      }, 250);
     }
+
     io.to(code).emit('gameStarted', publicState(match));
     broadcast(code, match);
   }

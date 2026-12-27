@@ -204,104 +204,184 @@ function crate(x, z) {
 }
 
 const ROOM_DEFS = [
-  [-9, -22, 14, 9, 'НИЖНИЙ ДВИГАТЕЛЬ'],
-  [9, -22, 14, 9, 'ВЕРХНИЙ ДВИГАТЕЛЬ'],
-  [-9, -13, 14, 9, 'ОРУЖЕЙНАЯ'],
-  [9, -13, 14, 9, 'НАВИГАЦИЯ'],
-  [-9, -5, 14, 9, 'КАФЕТЕРИЙ'],
-  [9, -5, 14, 9, 'РЕАКТОР'],
-  [-9, 6, 14, 12, 'МЕДБЛОК'],
-  [9, 6, 14, 12, 'СКЛАД'],
-  [-9, 14, 14, 8, 'ЭЛЕКТРИКА'],
-  [9, 14, 14, 8, 'СВЯЗЬ'],
-  [-9, 23, 14, 8, 'АДМИНИСТРАЦИЯ'],
-  [9, 23, 14, 8, 'ЩИТЫ']
+  { x: 0, z: -25, w: 18, d: 14, name: 'КАФЕТЕРИЙ', accent: 0x243f52, doors: ['S','W','E'] },
+  { x: -16, z: -17, w: 9, d: 10, name: 'МЕДБЛОК', accent: 0x1c5144, doors: ['N','S'] },
+  { x: -27, z: -24.5, w: 10, d: 11, name: 'ВЕРХНИЙ ДВИГАТЕЛЬ', accent: 0x4a3320, doors: ['E','S'] },
+  { x: 16, z: -24, w: 10, d: 8, name: 'ОРУЖЕЙНАЯ', accent: 0x45262c, doors: ['W','S'] },
+  { x: 23, z: -4, w: 10, d: 10, name: 'НАВИГАЦИЯ', accent: 0x1c3b54, doors: ['W'] },
+  { x: -36, z: -4, w: 10, d: 14, name: 'РЕАКТОР', accent: 0x562121, doors: ['N','S'] },
+  { x: -17, z: 1, w: 8, d: 7, name: 'БЕЗОПАСНОСТЬ', accent: 0x1b424d, doors: ['E','N'] },
+  { x: -7.5, z: 1, w: 11, d: 8, name: 'АДМИНИСТРАЦИЯ', accent: 0x1b424d, doors: ['W','E','S'] },
+  { x: 0, z: 14, w: 14, d: 14, name: 'СКЛАД', accent: 0x423427, doors: ['N','W','S'] },
+  { x: -36, z: 12, w: 10, d: 10, name: 'ЭЛЕКТРИКА', accent: 0x46411c, doors: ['E'] },
+  { x: -27, z: 25, w: 10, d: 10, name: 'НИЖНИЙ ДВИГАТЕЛЬ', accent: 0x4a3320, doors: ['N','E'] },
+  { x: 17, z: 23, w: 10, d: 9, name: 'ЩИТЫ', accent: 0x332754, doors: ['N','W'] },
+  { x: 22, z: 10, w: 8, d: 7, name: 'СВЯЗЬ', accent: 0x1a3054, doors: ['W'] }
+];
+const HALL_DEFS = [
+  { x: -15.5, z: -24.5, w: 13, d: 5 },
+  { x: 10, z: -24.5, w: 2, d: 4 },
+  { x: 0, z: -5.5, w: 4, d: 25 },
+  { x: -16, z: -7.25, w: 4, d: 9.5 },
+  { x: -9, z: 9.5, w: 4, d: 9 },
+  { x: 16, z: -0.75, w: 4, d: 38.5 },
+  { x: -27, z: 0.5, w: 4, d: 39 },
+  { x: -32.5, z: -11, w: 7, d: 4 },
+  { x: -32.5, z: 3, w: 7, d: 4 },
+  { x: -30, z: 12, w: 2, d: 4 },
+  { x: -5, z: 23, w: 34, d: 4 }
 ];
 
-function buildShip() {
-  box(0, -.65, 0, 35, .3, 59, material(0x0d1b28));
-  box(0, -.25, 0, 3.8, .35, 57, floorMat);
+function wallSeg(x, z, w, d, h = 3) {
+  box(x, h / 2, z, w, h, d, wallMat, true);
+}
 
-  for (let z = -27; z <= 27; z += 3) {
-    box(0, -.04, z, 3.7, .025, .045, material(0x4c7188));
-  }
-  box(0, -.03, 0, .12, .02, 56, new THREE.MeshBasicMaterial({ color: 0x1d6f92 }));
-
-  const ceil = new THREE.MeshBasicMaterial({ color: 0x8fdcff });
-  for (let z = -24; z <= 24; z += 8) {
-    box(0, 3.05, z, 1.6, .08, 2.4, ceil);
-  }
-  for (let z = -26; z <= 26; z += 6.5) {
-    box(0, 2.96, z, 3.6, .12, .22, material(0x35506a));
+function roomBox(r) {
+  const { x, z, w, d, name, accent, doors } = r;
+  box(x, -.28, z, w, .5, d, material(accent));
+  box(x, -.25, z, w - 1.6, .04, d - 1.6, material(0x102230, .95, .05));
+  for (let i = -2; i <= 2; i++) {
+    box(x, -.21, z + i * (d / 6), w - 2.4, .025, .12, new THREE.MeshBasicMaterial({ color: 0x2d667a }));
   }
 
-  ROOM_DEFS.forEach(r => room(r[0], r[1], r[2], r[3], r[4]));
-
-  for (const z of [-22, -13, -5, 6, 14, 23]) {
-    box(-2.6, -.22, z, 2, .32, 2.2, floorMat);
-    box(2.6, -.22, z, 2, .32, 2.2, floorMat);
-  }
-
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2;
-    const m = box(9 + Math.cos(a) * 2, .9, -5 + Math.sin(a) * 2,
-      .65, 2, .65, material(0x6a8294, .35, .7));
-    m.rotation.y = a;
-  }
-
-  for (const x of [-12, -6]) {
-    for (const z of [-7, -3]) {
-      box(x, .8, z, 2, .25, 1.5, material(0x7895a9));
-      for (const dx of [-1, 1]) box(x + dx, .35, z, .35, .6, .35, trimMat);
+  const t = .38, doorW = 2.4;
+  for (const side of ['N','S','E','W']) {
+    const hasDoor = doors.includes(side);
+    if (side === 'N' || side === 'S') {
+      const wz = z + (side === 'N' ? -d / 2 : d / 2);
+      if (hasDoor) {
+        const seg = (w - doorW) / 2;
+        wallSeg(x - (doorW / 2 + seg / 2), wz, seg, t);
+        wallSeg(x + (doorW / 2 + seg / 2), wz, seg, t);
+        box(x, 2.85, wz, doorW, .1, t, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+        box(x, .06, wz, doorW, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x2f9dc4 }));
+      } else {
+        wallSeg(x, wz, w, t);
+      }
+      box(x, .14, wz + (side === 'N' ? .18 : -.18), w - .5, .26, .2, trimMat);
+    } else {
+      const wx = x + (side === 'W' ? -w / 2 : w / 2);
+      if (hasDoor) {
+        const seg = (d - doorW) / 2;
+        wallSeg(wx, z - (doorW / 2 + seg / 2), t, seg);
+        wallSeg(wx, z + (doorW / 2 + seg / 2), t, seg);
+        box(wx, 2.85, z, t, .1, doorW, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+        box(wx, .06, z, t * 1.4, .06, doorW, new THREE.MeshBasicMaterial({ color: 0x2f9dc4 }));
+      } else {
+        wallSeg(wx, z, t, d);
+      }
+      box(wx + (side === 'W' ? .18 : -.18), .14, z, .2, .26, d - .5, trimMat);
     }
   }
 
-  for (let x = 6; x <= 12; x += 2) {
-    for (let z = 4; z <= 8; z += 2) crate(x, z);
-  }
+  const ceil = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
+  box(x, 2.82, z, w * .55, .06, .5, ceil);
+  box(x, 2.82, z - d * .28, w * .4, .06, .32, ceil);
+  box(x, 2.82, z + d * .28, w * .4, .06, .32, ceil);
 
-  for (const z of [-22, -21]) {
-    box(-9, .65, z, 3, 1.2, 2, material(0x455b70));
-    box(9, .65, z, 3, 1.2, 2, material(0x455b70));
-  }
+  const label = makeText(name);
+  label.position.set(x, 3.15, z);
+  label.scale.set(6.8, 1.7, 1);
+  scene.add(label);
+  labels.push(label);
 
-  for (const x of [-11, -7]) {
-    box(x, .45, 6, 1.5, .4, 3, material(0xc7dce5));
-    box(x, .7, 4.7, 1.3, .2, .6, material(0x5ca7bf));
-  }
+  decorateRoom(r);
+}
 
-  for (const x of [-12, -9, -6]) terminal(x, 14, 0xffc65c);
-  for (const x of [-11, -7]) terminal(x, 23, 0x50e4b2);
-  for (let x = -13; x <= -5; x += 2) box(x, .55, -13, 1.1, 1.1, .7, material(0x465b6b));
-  for (let x = 6; x <= 12; x += 2) terminal(x, 23, 0x5bcaff);
-
-  terminal(9, 14, 0x52e6bb);
-  terminal(9, -13, 0x65d9ff);
-  terminal(11, -12, 0xffc65c);
-  terminal(-12, 10, 0x67d9ff);
-  terminal(-11, -5, 0x7affb0);
-
-  for (let z = -25; z <= 25; z += 5) {
-    box(0, 2.5, z, 1.1, .08, .25,
-      new THREE.MeshBasicMaterial({ color: 0x6fcfff }));
+function hall(h) {
+  box(h.x, -.26, h.z, h.w, .4, h.d, material(0x1a3142));
+  box(h.x, -.23, h.z, Math.max(.4, h.w - .8), .03, Math.max(.4, h.d - .8), material(0x14293a, .95, .05));
+  if (h.w >= h.d) {
+    for (let dx = -h.w / 2 + 1.5; dx <= h.w / 2 - 1.5; dx += 3) {
+      box(h.x + dx, 2.86, h.z, 1.1, .06, .26, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
+    }
+  } else {
+    for (let dz = -h.d / 2 + 1.5; dz <= h.d / 2 - 1.5; dz += 3) {
+      box(h.x, 2.86, h.z + dz, .26, .06, 1.1, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
+    }
   }
+}
 
-  box(9, .0, -5, 4.6, .04, 4.6, new THREE.MeshBasicMaterial({ color: 0x1b5d78 }));
+function decorateRoom(r) {
+  const n = (r.name || '').toLowerCase();
+  const x = r.x, z = r.z, w = r.w, d = r.d;
+  if (n.includes('кафетер')) {
+    for (const dz of [-3, 0, 3]) {
+      box(x, .75, z + dz, w * .55, .22, 1.4, material(0x8fa9bb));
+      box(x, .15, z + dz, w * .55, .3, .9, material(0x36556b));
+    }
+    for (let i = -2; i <= 2; i++) box(x + i * 3, 2.3, z - d * .32, .3, .18, 2.2, new THREE.MeshBasicMaterial({ color: 0x6fd6ff }));
+  } else if (n.includes('мед')) {
+    for (const dx of [-2.2, 2.2]) {
+      box(x + dx, .55, z, 2.2, .45, 1.2, material(0xc7dce5));
+      box(x + dx, .82, z, 2.0, .16, 1.0, material(0x4a8aa3));
+      box(x + dx, 1.4, z - 1.2, .5, .8, .15, new THREE.MeshBasicMaterial({ color: 0x4fe0b0 }));
+    }
+    box(x, .1, z + 3.2, 4, .08, .5, new THREE.MeshBasicMaterial({ color: 0x2f9dc4 }));
+  } else if (n.includes('реактор')) {
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.6, 16), new THREE.MeshStandardMaterial({ color: 0xff5a5a, emissive: 0xff2a2a, emissiveIntensity: 1.4 }));
+    core.position.set(x, 1.3, z);
+    scene.add(core);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      box(x + Math.cos(a) * 3.2, 1, z + Math.sin(a) * 3.2, .6, 2, .6, material(0x6a8294, .35, .7));
+    }
+  } else if (n.includes('электр')) {
+    for (let dx = -3; dx <= 3; dx += 3) {
+      box(x + dx, 1.1, z - d * .32, 2, 2.0, .5, material(0x2c4457));
+      box(x + dx, 1.4, z - d * .32 + .28, 1.2, .5, .08, new THREE.MeshBasicMaterial({ color: dx === 0 ? 0xffc65c : 0x4fe0b0 }));
+    }
+    box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x3a4f40 }));
+  } else if (n.includes('склад')) {
+    for (let dx = -4; dx <= 4; dx += 2.2) {
+      for (let dz = -4; dz <= 4; dz += 2.2) {
+        if (Math.abs(dx) < 1.5 && Math.abs(dz) < 1.5) continue;
+        crate(x + dx, z + dz);
+      }
+    }
+  } else if (n.includes('оруж')) {
+    for (const dx of [-2.5, 2.5]) {
+      box(x + dx, .75, z, 2.2, .3, 1.4, material(0x3b586d));
+      box(x + dx, 1.25, z - 1.1, 1.6, .5, .18, new THREE.MeshBasicMaterial({ color: 0xffc65c }));
+    }
+  } else if (n.includes('навигац')) {
+    box(x, .8, z, w * .65, .3, 1.6, material(0x37566b));
+    box(x, 1.15, z, w * .55, .3, .25, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+  } else if (n.includes('щит')) {
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .12, 8, 20), new THREE.MeshStandardMaterial({ color: 0x7fe8ff, emissive: 0x2fa8d0, emissiveIntensity: 1.2 }));
+      ring.position.set(x - 2.8 + i * 2.8, 1.3, z);
+      scene.add(ring);
+    }
+  } else if (n.includes('админ')) {
+    box(x, .75, z, 4.2, .3, 2.2, material(0x3b586d));
+    box(x, 1.05, z, 3.4, .35, .3, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+  } else if (n.includes('двигател')) {
+    for (const dx of [-2.5, 2.5]) {
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3.2, 14), material(0x41586a, .4, .6));
+      eng.rotation.z = Math.PI / 2;
+      eng.position.set(x + dx, .9, z);
+      scene.add(eng);
+      box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xff8a5c }));
+    }
+  } else if (n.includes('связ')) {
+    box(x, .85, z, w * .6, 1.1, 1.2, material(0x2c4457));
+    box(x, 1.1, z + .65, w * .45, .5, .1, new THREE.MeshBasicMaterial({ color: 0x52e6bb }));
+  } else if (n.includes('безопасн')) {
+    box(x, .8, z, w * .55, .3, 1.6, material(0x37566b));
+    box(x, 1.15, z, w * .45, .35, .25, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+  }
+}
 
-  for (const x of [-17, 17]) box(x, 1, 0, .4, 2, 58, wallMat, true);
-  for (const z of [-29, 29]) box(0, 1, z, 34, 2, .4, wallMat, true);
-  for (let z = -26; z <= 26; z += 4) {
-    box(-1.95, 1.6, z, .12, 1.6, .25, trimMat);
-    box(1.95, 1.6, z, .12, 1.6, .25, trimMat);
-  }
-  for (let z = -25; z <= 25; z += 6) {
-    box(-1.75, 2.85, z, .25, .08, 1.8, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
-    box(1.75, 2.85, z, .25, .08, 1.8, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
-  }
-  for (const x of [-16.2, 16.2]) {
-    box(x, 2.2, 0, .12, .12, 54, material(0x3d6b82));
-    box(x, 2.45, 0, .08, .08, 54, material(0x2b4f63));
-  }
+function buildShip() {
+  box(0, -.72, 0, 78, .25, 68, material(0x08131e));
+  for (const h of HALL_DEFS) hall(h);
+  for (const r of ROOM_DEFS) roomBox(r);
+
+  const hull = [
+    [-43, 0, .5, 68], [32, 0, .5, 68], [0, -33, 76, .5], [0, 32, 76, .5]
+  ];
+  for (const [hx, hz, hw, hd] of hull) wallSeg(hx, hz, hw, hd, 2.2);
 }
 
 buildShip();
@@ -444,8 +524,8 @@ function setCharacterName(group, name) {
 
   const tex = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  sprite.scale.set(4.4, 1.1, 1);
-  sprite.position.set(0, 2.5, 0);
+  sprite.scale.set(3.4, 0.9, 1);
+  sprite.position.set(0, 2.65, 0);
   group.add(sprite);
   group.userData.nameSprite = sprite;
 }
@@ -499,7 +579,7 @@ hud.innerHTML = `
 <div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:60vw">Ожидание подключения</div>
 <div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:43vw">Задания: 0/0</div>
 <div id="message" style="position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
-<div id="controls" style="position:absolute;bottom:12px;right:12px;display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:52vw"></div>
+<div id="controls" style="position:absolute;bottom:12px;right:12px;display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:56vw"></div>
 <div id="stick" style="position:absolute;bottom:24px;left:24px;width:144px;height:144px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
   <div id="knob" style="position:absolute;width:56px;height:56px;left:44px;top:44px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
 </div>
@@ -517,11 +597,11 @@ const meetingPanel = byId('meetingPanel');
 hud.style.display = 'none';
 
 const miniWrap = document.createElement('div');
-miniWrap.style.cssText = 'position:absolute;top:54px;right:8px;width:150px;height:240px;background:#071522cc;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:none';
+miniWrap.style.cssText = 'position:absolute;top:64px;right:8px;width:112px;height:176px;background:#071522cc;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:none';
 const miniCanvas = document.createElement('canvas');
-miniCanvas.width = 150;
-miniCanvas.height = 240;
-miniCanvas.style.cssText = 'width:150px;height:240px;display:block';
+miniCanvas.width = 112;
+miniCanvas.height = 176;
+miniCanvas.style.cssText = 'width:112px;height:176px;display:block';
 miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
@@ -529,63 +609,51 @@ function drawMinimap() {
   const ctx = miniCanvas.getContext('2d');
   if (!ctx) return;
   const W = miniCanvas.width, H = miniCanvas.height;
-  const k = 4.0;
-  const tx = x => W / 2 + x * k;
-  const tz = z => H / 2 + z * k;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#020b13';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#071a28';
-  ctx.fillRect(tx(-17), tz(-29), 34 * k, 58 * k);
-  ctx.fillStyle = '#0e2c3f';
-  ctx.fillRect(tx(-2), tz(-28), 4 * k, 56 * k);
 
+  const minX = -44, maxX = 33, minZ = -34, maxZ = 33;
+  const k = Math.min(W / (maxX - minX), H / (maxZ - minZ));
+  const ox = (W - (maxX - minX) * k) / 2;
+  const oz = (H - (maxZ - minZ) * k) / 2;
+  const tx = x => ox + (x - minX) * k;
+  const tz = z => oz + (z - minZ) * k;
+
+  for (const h of HALL_DEFS) {
+    ctx.fillStyle = '#0b2434';
+    ctx.fillRect(tx(h.x - h.w / 2), tz(h.z - h.d / 2), h.w * k, h.d * k);
+  }
   for (const r of ROOM_DEFS) {
-    const x = r[0], z = r[1], w = r[2], d = r[3], name = r[4];
-    const n = (name || '').toLowerCase();
-    let col = '#143a4d';
-    if (n.includes('реактор')) col = '#5a2424';
-    else if (n.includes('мед')) col = '#1e4d3f';
-    else if (n.includes('электр')) col = '#4a461f';
-    else if (n.includes('склад')) col = '#46372a';
-    else if (n.includes('оруж')) col = '#4a2a33';
-    else if (n.includes('навигац')) col = '#1e3f59';
-    else if (n.includes('связ')) col = '#1e3559';
-    else if (n.includes('щит')) col = '#362a59';
-    else if (n.includes('админ')) col = '#1e4853';
-    else if (n.includes('двигател')) col = '#48311f';
+    const col = '#' + Number(r.accent).toString(16).padStart(6, '0');
     ctx.fillStyle = col;
-    ctx.fillRect(tx(x - w / 2), tz(z - d / 2), w * k, d * k);
-    ctx.strokeStyle = '#3e7d99';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(tx(x - w / 2), tz(z - d / 2), w * k, d * k);
+    ctx.fillRect(tx(r.x - r.w / 2), tz(r.z - r.d / 2), r.w * k, r.d * k);
+    ctx.strokeStyle = '#4a8ca8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx(r.x - r.w / 2), tz(r.z - r.d / 2), r.w * k, r.d * k);
   }
 
-  if (assignedTasks && assignedTasks.length) {
+  if (assignedTasks) {
     for (const t of assignedTasks) {
       if (t.done || !Number.isFinite(Number(t.x))) continue;
       ctx.fillStyle = '#ffd54a';
       ctx.beginPath();
-      ctx.arc(tx(Number(t.x)), tz(Number(t.y)), 3.2, 0, Math.PI * 2);
+      ctx.arc(tx(Number(t.x)), tz(Number(t.y)), 2.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#6b4f00';
-      ctx.lineWidth = 1;
-      ctx.stroke();
     }
   }
 
   if (gameState && gameState.bodies) {
+    ctx.strokeStyle = '#ff5b6e';
+    ctx.lineWidth = 2;
     for (const b of gameState.bodies) {
-      const bx = tx(Number(b.x));
-      const bz = tz(Number(b.y !== undefined ? b.y : b.z));
+      const bx = tx(Number(b.x)), bz = tz(Number(b.y !== undefined ? b.y : b.z));
       if (!Number.isFinite(bx) || !Number.isFinite(bz)) continue;
-      ctx.strokeStyle = '#ff5b6e';
-      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(bx - 5, bz - 5);
-      ctx.lineTo(bx + 5, bz + 5);
-      ctx.moveTo(bx + 5, bz - 5);
-      ctx.lineTo(bx - 5, bz + 5);
+      ctx.moveTo(bx - 3, bz - 3);
+      ctx.lineTo(bx + 3, bz + 3);
+      ctx.moveTo(bx + 3, bz - 3);
+      ctx.lineTo(bx - 3, bz + 3);
       ctx.stroke();
     }
   }
@@ -601,17 +669,14 @@ function drawMinimap() {
       : '#ffffff';
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#02121c';
-    ctx.lineWidth = 1;
-    ctx.stroke();
   });
 
   const cx = tx(player.position.x), cy = tz(player.position.z);
   const yaw = player.rotation.y;
-  const fx = Math.sin(yaw) * 8, fz = Math.cos(yaw) * 8;
-  const px = -fz * 0.45, pz = fx * 0.45;
+  const fx = Math.sin(yaw) * 6.5, fz = Math.cos(yaw) * 6.5;
+  const px = -fz * 0.4, pz = fx * 0.4;
   ctx.fillStyle = '#7ef0ff';
   ctx.beginPath();
   ctx.moveTo(cx + fx, cy + fz);
@@ -619,9 +684,6 @@ function drawMinimap() {
   ctx.lineTo(cx - fx * 0.55 - px, cy - fz * 0.55 - pz);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#02121c';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
 }
 document.body.appendChild(taskPanel);
 document.body.appendChild(meetingPanel);
@@ -783,8 +845,9 @@ function syncPlayers(players) {
       remote = remotePlayers.get(p.id);
     }
     if (remote && remote.mesh) {
+      if (!remote.mesh.userData.targetPos) remote.mesh.userData.targetPos = new THREE.Vector3();
       if (Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) {
-        remote.mesh.position.set(Number(p.x), 0, Number(p.y));
+        remote.mesh.userData.targetPos.set(Number(p.x), 0, Number(p.y));
       }
       if (Number.isFinite(Number(p.color))) setCharacterColor(remote.mesh, p.color);
       if (p.name) setCharacterName(remote.mesh, p.name);
@@ -958,9 +1021,7 @@ function finishTask(task) {
 
 function openTask(task) {
   lockGameInput(true);
-  button('Выйти', leaveMatch, 'danger');
-
-  if (myRole === 'impostor') {
+if (myRole === 'impostor') {
     say('Предатель не выполняет задания');
     lockGameInput(false);
     return;
@@ -1272,10 +1333,10 @@ function nearbyAction() {
 
   if (gameState?.sabotage) {
     const locations = {
-      reactor: { x: 9, z: -5 },
-      lights: { x: 0, z: 6 },
-      oxygen: { x: -9, z: -5 },
-      communications: { x: 9, z: 14 }
+      reactor: { x: -36, z: -4 },
+      lights: { x: -36, z: 12 },
+      oxygen: { x: -16, z: -17 },
+      communications: { x: 22, z: 10 }
     };
     const location = locations[gameState.sabotage.type];
     if (location && distance(player.position, location) < 3.3) {
@@ -1317,7 +1378,7 @@ function refreshControls() {
 
   if (myRole === 'impostor') {
     button('Саботаж', showSabotage, 'danger');
-    button(ventId ? 'Выйти' : 'Вентиляция', () => {
+    button(ventId ? 'Выйти из люка' : 'Вентиляция', () => {
       if (ventId) socket.emit('leaveVent');
       else {
         const vent = nearestVent();
@@ -1326,6 +1387,7 @@ function refreshControls() {
       }
     });
   }
+  button('Выйти', leaveMatch, 'danger');
 }
 
 function showMeeting(data) {
@@ -1492,6 +1554,8 @@ function connect(mode, code) {
   socket.on('gameStarted', data => {
     matchStarted = true;
     hud.style.display = 'block';
+    player.position.set(0, 0, -25);
+    if (socket) socket.emit('move', serverPosition());
     lobbyPanel.style.display = 'none';
     if (data?.players) syncPlayers(data.players);
     refreshControls();
@@ -1694,8 +1758,18 @@ function animate() {
       if (info.name && m.userData.name !== info.name) setCharacterName(m, info.name);
       if (Number.isFinite(Number(info.color)) && m.userData._color !== Number(info.color)) setCharacterColor(m, info.color);
     }
-    const dd = m.userData.lastPos ? m.position.distanceToSquared(m.userData.lastPos) : 0;
-    animateCharacter(m, dd > 0.0004);
+    if (m.userData.targetPos) {
+      m.position.lerp(m.userData.targetPos, 0.22);
+    }
+    const dxm = m.position.x - m.userData.lastPos.x;
+    const dzm = m.position.z - m.userData.lastPos.z;
+    const dd = dxm * dxm + dzm * dzm;
+    if (dd > 0.0002) {
+      m.rotation.y = Math.atan2(dxm, dzm);
+      animateCharacter(m, true);
+    } else {
+      animateCharacter(m, false);
+    }
     m.userData.lastPos.copy(m.position);
   });
 
