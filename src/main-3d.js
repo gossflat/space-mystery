@@ -1,53 +1,57 @@
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
 
-const $ = (tag, style = '', html = '') => {
-  const e = document.createElement(tag);
-  e.style.cssText = style;
-  e.innerHTML = html;
-  document.body.appendChild(e);
-  return e;
-};
+document.body.style.cssText =
+  'margin:0;overflow:hidden;background:#030916;color:white;font-family:Arial,sans-serif;touch-action:none';
 
-document.body.style.cssText = 'margin:0;overflow:hidden;background:#050914;color:white;font-family:Arial,sans-serif;touch-action:none;';
-try { screen.orientation?.lock?.('landscape').catch(()=>{}); } catch {}
+try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch {}
 
-const css = document.createElement('style');
-css.textContent = `
+const style = document.createElement('style');
+style.textContent = `
 *{box-sizing:border-box}
 button,input{font:inherit}
-button{border:1px solid #54718c;background:#142b40;color:white;border-radius:10px;padding:10px 14px;font-weight:bold}
+button{border:1px solid #54718c;background:#142b40;color:white;border-radius:10px;padding:11px 14px;font-weight:bold}
 button:active{background:#28628b}
+button:disabled{opacity:.4}
+input{background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:9px;padding:12px;width:100%;margin:5px 0}
 .panel{background:#071522ed;border:1px solid #31516c;border-radius:14px;padding:14px;box-shadow:0 8px 30px #0009}
 .action{background:#164f70;border-color:#4ba4d5}
 .danger{background:#792c38;border-color:#dc6877}
 .good{background:#17634f;border-color:#54c9a2}
-input{background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:9px;padding:11px;width:100%;margin:5px 0}
-#taskList button{display:block;width:100%;margin:5px 0;text-align:left}
 `;
-document.head.appendChild(css);
+document.head.appendChild(style);
 
-const overlay = $('div','position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(#16334c,#030811);padding:16px;overflow:auto;');
+const $ = (tag, css = '', html = '') => {
+  const el = document.createElement(tag);
+  el.style.cssText = css;
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  return el;
+};
+const byId = id => document.getElementById(id);
+
+const overlay = $('div',
+  'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(#16334c,#030811);padding:16px;overflow:auto'
+);
 overlay.innerHTML = `
 <div class="panel" style="width:min(440px,96vw);text-align:center">
-<h1 style="color:#67d8ff;margin:5px">SPACE MYSTERY</h1>
-<div style="color:#9bb8cc;margin-bottom:15px">3D MULTIPLAYER</div>
-<input id="playerName" maxlength="16" placeholder="Имя игрока" value="Игрок">
-<input id="serverUrl" placeholder="Адрес сервера" value="https://space-mystery-vc57.onrender.com">
-<div style="display:flex;gap:8px;margin:8px 0">
-<button id="onlineMode" style="flex:1" class="action">Интернет</button>
-<button id="lanMode" style="flex:1">Локальный Wi-Fi</button>
-</div>
-<input id="roomCode" maxlength="8" placeholder="Код комнаты">
-<div style="display:flex;gap:8px;margin-top:8px">
-<button id="createRoom" style="flex:1" class="good">Создать комнату</button>
-<button id="joinRoom" style="flex:1" class="action">Войти</button>
-</div>
-<div id="connectInfo" style="font-size:13px;color:#9bb8cc;margin-top:12px">Выбери режим подключения</div>
-<div style="font-size:12px;color:#829caf;margin-top:12px">Для Wi-Fi: запусти сервер на телефоне-хосте и введи его локальный IP с портом 3000.</div>
+  <h1 style="color:#67d8ff;margin:5px">SPACE MYSTERY</h1>
+  <div style="color:#9bb8cc;margin-bottom:15px">3D MULTIPLAYER</div>
+  <input id="playerName" maxlength="16" placeholder="Имя игрока" value="Игрок">
+  <input id="serverUrl" placeholder="Адрес сервера" value="https://space-mystery-vc57.onrender.com">
+  <div style="display:flex;gap:8px;margin:8px 0">
+    <button id="onlineMode" class="action" style="flex:1">Интернет</button>
+    <button id="lanMode" style="flex:1">Локальный Wi-Fi</button>
+  </div>
+  <input id="roomCode" maxlength="8" placeholder="Код комнаты">
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button id="createRoom" class="good" style="flex:1">Создать комнату</button>
+    <button id="joinRoom" class="action" style="flex:1">Войти</button>
+  </div>
+  <div id="connectInfo" style="font-size:13px;color:#9bb8cc;margin-top:12px">Выбери режим подключения</div>
+  <div style="font-size:12px;color:#829caf;margin-top:12px">Для Wi-Fi запусти сервер на телефоне-хосте и введи его локальный IP с портом 3000.</div>
 </div>`;
 
-const byId = id => document.getElementById(id);
 let localMode = false;
 byId('onlineMode').onclick = () => {
   localMode = false;
@@ -66,624 +70,1078 @@ byId('lanMode').onclick = () => {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x030916);
-scene.fog = new THREE.Fog(0x030916, 38, 100);
+scene.fog = new THREE.Fog(0x030916, 48, 105);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, .1, 180);
-camera.position.set(0, 23, 24);
-camera.lookAt(0,0,0);
-
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
-renderer.setSize(innerWidth,innerHeight);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
 document.body.appendChild(renderer.domElement);
-renderer.domElement.style.position = 'fixed';
-renderer.domElement.style.inset = '0';
 
-scene.add(new THREE.HemisphereLight(0x9bcfff,0x18202d,2.1));
-const sun = new THREE.DirectionalLight(0xb8dcff,2.2);
-sun.position.set(-12,25,10);
+scene.add(new THREE.HemisphereLight(0xa6d7ff, 0x17202b, 2));
+const sun = new THREE.DirectionalLight(0xc5e5ff, 2.2);
+sun.position.set(-12, 26, 12);
 sun.castShadow = true;
 scene.add(sun);
 
-const mat = (color,roughness=.8,metalness=.1) =>
-  new THREE.MeshStandardMaterial({color,roughness,metalness});
-const floorMat = mat(0x263849);
-const wallMat = mat(0x64798b);
-const darkMat = mat(0x101e2b);
-const trimMat = mat(0x36a5c7,.35,.6);
-const glowMat = new THREE.MeshBasicMaterial({color:0x39cfff});
-const roomLabels = [];
+const material = (color, roughness = .8, metalness = .1) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-function box(x,y,z,w,h,d,m,collide=false) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
-  mesh.position.set(x,y,z);
+const floorMat = material(0x263e50);
+const wallMat = material(0x60798b);
+const trimMat = material(0x36a5c7, .35, .6);
+const darkMat = material(0x101e2b);
+const colliders = [];
+const labels = [];
+
+function box(x, y, z, w, h, d, mat, collide = false) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   scene.add(mesh);
-  if (collide) colliders.push({x,z,w,d});
+  if (collide) colliders.push({ x, z, w, d });
   return mesh;
 }
-const colliders = [];
 
-function room(x,z,w,d,name,color=0x263849) {
-  box(x,-.25,z,w,.5,d,mat(color));
-  const t=.38;
-  box(x-w/2,1.5,z,w,t,.35,wallMat,true);
-  box(x+w/2,1.5,z,w,t,.35,wallMat,true);
-  box(x,1.5,z-d/2,.35,t,d,wallMat,true);
-  box(x,1.5,z+d/2,.35,t,d,wallMat,true);
-  // Door frames
-  for (const side of [-1,1]) {
-    box(x+side*w/2,1.5,z-d/2,.65,3,.6,trimMat);
-  }
-  const label = makeText(name,0x9eeaff);
-  label.position.set(x,2.1,z);
-  scene.add(label);
-  roomLabels.push(label);
-}
-
-function makeText(text,color=0xffffff) {
-  const c=document.createElement('canvas');
-  c.width=512;c.height=128;
-  const ctx=c.getContext('2d');
-  ctx.fillStyle='#061522dd';
-  ctx.fillRect(0,0,512,128);
-  ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
-  ctx.font='bold 54px Arial';
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(text,256,64);
-  const tex=new THREE.CanvasTexture(c);
-  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
-  sprite.scale.set(5,1.25,1);
+function makeText(text, color = 0x9eeaff) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#061522dd';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  ctx.font = 'bold 48px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+  sprite.scale.set(6, 1.4, 1);
   return sprite;
 }
 
-function terminal(x,z,color=0x39d9ff) {
-  box(x,.65,z,.85,1.3,.55,darkMat);
-  box(x,.95,z-.3,.65,.42,.08,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.5}));
-  box(x,.08,z,.95,.16,.7,wallMat);
+function room(x, z, w, d, name, color = 0x263849) {
+  box(x, -.28, z, w, .5, d, material(color));
+
+  const side = x < 0 ? 1 : -1;
+  const innerX = x + side * w / 2;
+  const outerX = x - side * w / 2;
+  const door = 1.8;
+  const segment = (d - door) / 2;
+
+  box(outerX, 1.5, z, .38, 3, d, wallMat, true);
+  box(innerX, 1.5, z - (door + segment) / 2, .38, 3, segment, wallMat, true);
+  box(innerX, 1.5, z + (door + segment) / 2, .38, 3, segment, wallMat, true);
+
+  box(x, 1.5, z - d / 2, w, 3, .38, wallMat, true);
+  box(x, 1.5, z + d / 2, w, 3, .38, wallMat, true);
+
+  for (const dz of [-door / 2, door / 2]) {
+    box(innerX, 1.45, z + dz, .55, 2.9, .55, trimMat);
+  }
+
+  const label = makeText(name);
+  label.position.set(x, 2.6, z);
+  scene.add(label);
+  labels.push(label);
 }
-function crate(x,z) {
-  box(x,.55,z,1.25,1.1,1.1,mat(0x806344));
-  box(x,.57,z,.12,1.12,1.13,mat(0xb08a58));
-  box(x,.57,z,1.27,1.12,.12,mat(0xb08a58));
+
+function terminal(x, z, color = 0x39d9ff) {
+  box(x, .65, z, .85, 1.3, .55, darkMat);
+  box(x, .95, z - .3, .65, .42, .08,
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.3 }));
+  box(x, .08, z, .95, .16, .7, wallMat);
 }
+
+function crate(x, z) {
+  box(x, .55, z, 1.25, 1.1, 1.1, material(0x806344));
+  box(x, .57, z, .12, 1.12, 1.13, material(0xb08a58));
+  box(x, .57, z, 1.27, 1.12, .12, material(0xb08a58));
+}
+
 function buildShip() {
-  // Main floor and central corridor
-  box(0,-.55,0,35,.25,59,mat(0x0d1b28));
-  box(0,-.2,0,3.8,.35,57,floorMat);
-  for(let z=-27;z<=27;z+=3) {
-    box(0,.01,z,3.7,.025,.045,mat(0x4c7188));
+  box(0, -.65, 0, 35, .3, 59, material(0x0d1b28));
+  box(0, -.25, 0, 3.8, .35, 57, floorMat);
+
+  for (let z = -27; z <= 27; z += 3) {
+    box(0, -.04, z, 3.7, .025, .045, material(0x4c7188));
   }
 
-  const rooms=[
-    [-9,-22,14,9,'НИЖНИЙ ДВИГАТЕЛЬ'],
-    [9,-22,14,9,'ВЕРХНИЙ ДВИГАТЕЛЬ'],
-    [-9,-13,14,9,'ОРУЖЕЙНАЯ'],
-    [9,-13,14,9,'НАВИГАЦИЯ'],
-    [-9,-5,14,9,'КАФЕТЕРИЙ'],
-    [9,-5,14,9,'РЕАКТОР'],
-    [-9,6,14,12,'МЕДБЛОК'],
-    [9,6,14,12,'СКЛАД'],
-    [-9,14,14,8,'ЭЛЕКТРИКА'],
-    [9,14,14,8,'СВЯЗЬ'],
-    [-9,23,14,8,'АДМИНИСТРАЦИЯ'],
-    [9,23,14,8,'ЩИТЫ']
+  const rooms = [
+    [-9, -22, 14, 9, 'НИЖНИЙ ДВИГАТЕЛЬ'],
+    [9, -22, 14, 9, 'ВЕРХНИЙ ДВИГАТЕЛЬ'],
+    [-9, -13, 14, 9, 'ОРУЖЕЙНАЯ'],
+    [9, -13, 14, 9, 'НАВИГАЦИЯ'],
+    [-9, -5, 14, 9, 'КАФЕТЕРИЙ'],
+    [9, -5, 14, 9, 'РЕАКТОР'],
+    [-9, 6, 14, 12, 'МЕДБЛОК'],
+    [9, 6, 14, 12, 'СКЛАД'],
+    [-9, 14, 14, 8, 'ЭЛЕКТРИКА'],
+    [9, 14, 14, 8, 'СВЯЗЬ'],
+    [-9, 23, 14, 8, 'АДМИНИСТРАЦИЯ'],
+    [9, 23, 14, 8, 'ЩИТЫ']
   ];
-  for(const r of rooms) room(...r);
 
-  // Connectors between central hall and room doors
-  for(const z of [-22,-13,-5,6,14,23]) {
-    box(-2.6,-.22,z,2,.32,2.2,floorMat);
-    box(2.6,-.22,z,2,.32,2.2,floorMat);
+  rooms.forEach(r => room(...r));
+
+  for (const z of [-22, -13, -5, 6, 14, 23]) {
+    box(-2.6, -.22, z, 2, .32, 2.2, floorMat);
+    box(2.6, -.22, z, 2, .32, 2.2, floorMat);
   }
 
-  // Reactor machinery
-  for(let i=0;i<4;i++) {
-    const a=i*Math.PI/2;
-    const m=box(9+Math.cos(a)*2,.9,-5+Math.sin(a)*2,.65,2,.65,mat(0x6a8294,.35,.7));
-    m.rotation.y=a;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    const m = box(9 + Math.cos(a) * 2, .9, -5 + Math.sin(a) * 2,
+      .65, 2, .65, material(0x6a8294, .35, .7));
+    m.rotation.y = a;
   }
-  // Cafeteria tables and chairs
-  for(const x of [-12,-6]) for(const z of [-7,-3]) {
-    box(x,.8,z,2,.25,1.5,mat(0x7895a9));
-    for(const dx of [-1,1]) box(x+dx,.35,z, .35,.6,.35,trimMat);
+
+  for (const x of [-12, -6]) {
+    for (const z of [-7, -3]) {
+      box(x, .8, z, 2, .25, 1.5, material(0x7895a9));
+      for (const dx of [-1, 1]) box(x + dx, .35, z, .35, .6, .35, trimMat);
+    }
   }
-  // Storage crates
-  for(let x=6;x<=12;x+=2) for(let z=4;z<=8;z+=2) crate(x,z);
-  // Engines
-  for(const z of [-22,-21]) {
-    box(-9,.65,z,3,1.2,2,mat(0x455b70));
-    box(9,.65,z,3,1.2,2,mat(0x455b70));
+
+  for (let x = 6; x <= 12; x += 2) {
+    for (let z = 4; z <= 8; z += 2) crate(x, z);
   }
-  // Medical beds
-  for(const x of [-11,-7]) {
-    box(x,.45,6,1.5,.4,3,mat(0xc7dce5));
-    box(x,.7,4.7,1.3,.2,.6,mat(0x5ca7bf));
+
+  for (const z of [-22, -21]) {
+    box(-9, .65, z, 3, 1.2, 2, material(0x455b70));
+    box(9, .65, z, 3, 1.2, 2, material(0x455b70));
   }
-  // Electrical panels and admin consoles
-  for(const x of [-12,-9,-6]) terminal(x,14,0xffc65c);
-  for(const x of [-11,-7]) terminal(x,23,0x50e4b2);
-  // Weapons
-  for(let x=-13;x<=-5;x+=2) {
-    box(x,.55,-13,1.1,1.1,.7,mat(0x465b6b));
+
+  for (const x of [-11, -7]) {
+    box(x, .45, 6, 1.5, .4, 3, material(0xc7dce5));
+    box(x, .7, 4.7, 1.3, .2, .6, material(0x5ca7bf));
   }
-  // Shields
-  for(let x=6;x<=12;x+=2) terminal(x,23,0x5bcaff);
-  // Communications
-  terminal(9,14,0x52e6bb);
-  // Navigation
-  terminal(9,-13,0x65d9ff);
-  terminal(11,-12,0xffc65c);
-  // Security
-  terminal(-12,10,0x67d9ff);
-  // Oxygen
-  terminal(-11,-5,0x7affb0);
-  // Lights along corridors
-  for(let z=-25;z<=25;z+=5) {
-    box(0,2.5,z,1.1,.08,.25,new THREE.MeshBasicMaterial({color:0x6fcfff}));
+
+  for (const x of [-12, -9, -6]) terminal(x, 14, 0xffc65c);
+  for (const x of [-11, -7]) terminal(x, 23, 0x50e4b2);
+  for (let x = -13; x <= -5; x += 2) box(x, .55, -13, 1.1, 1.1, .7, material(0x465b6b));
+  for (let x = 6; x <= 12; x += 2) terminal(x, 23, 0x5bcaff);
+
+  terminal(9, 14, 0x52e6bb);
+  terminal(9, -13, 0x65d9ff);
+  terminal(11, -12, 0xffc65c);
+  terminal(-12, 10, 0x67d9ff);
+  terminal(-11, -5, 0x7affb0);
+
+  for (let z = -25; z <= 25; z += 5) {
+    box(0, 2.5, z, 1.1, .08, .25,
+      new THREE.MeshBasicMaterial({ color: 0x6fcfff }));
   }
-  // Outer hull edges
-  for(const x of [-17,17]) box(x,1,0,.4,2,58,wallMat,true);
-  for(const z of [-29,29]) box(0,1,z,34,2,.4,wallMat,true);
+
+  for (const x of [-17, 17]) box(x, 1, 0, .4, 2, 58, wallMat, true);
+  for (const z of [-29, 29]) box(0, 1, z, 34, 2, .4, wallMat, true);
 }
+
 buildShip();
 
-// Space background
-const starGeo=new THREE.BufferGeometry();
-const starPositions=[];
-for(let i=0;i<900;i++) starPositions.push((Math.random()-.5)*180,Math.random()*75-8,(Math.random()-.5)*180);
-starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
-scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xb8dfff,size:.16})));
+const stars = [];
+for (let i = 0; i < 900; i++) {
+  stars.push((Math.random() - .5) * 180, Math.random() * 75 - 8, (Math.random() - .5) * 180);
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xb8dfff, size: .16 })));
 
-function createCharacter(color=0x22a9e8) {
-  const g=new THREE.Group();
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.95,5,10),mat(color,.45,.2));
-  body.position.y=.9;body.castShadow=true;g.add(body);
-  const visor=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),new THREE.MeshStandardMaterial({color:0xbcefff,metalness:.45,roughness:.18}));
-  visor.scale.set(1,.65,.35);visor.position.set(0,1.25,.39);g.add(visor);
-  const pack=box(0,0,0,.42,.7,.25,mat(0x233d50));
-  pack.position.set(0,.85,-.42);g.add(pack);
-  return g;
+function createCharacter(color = 0x21a8e8) {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(.48, .95, 5, 10),
+    material(color, .45, .2)
+  );
+  body.position.y = .9;
+  body.castShadow = true;
+  group.add(body);
+  group.userData.body = body;
+
+  const visor = new THREE.Mesh(
+    new THREE.SphereGeometry(.34, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xbcefff, metalness: .45, roughness: .18 })
+  );
+  visor.scale.set(1, .65, .35);
+  visor.position.set(0, 1.25, .39);
+  group.add(visor);
+
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(.42, .7, .25), material(0x233d50));
+  pack.position.set(0, .85, -.42);
+  group.add(pack);
+
+  return group;
 }
 
-const player=createCharacter(0x21a8e8);
+function setCharacterColor(group, color) {
+  if (group?.userData.body && Number.isFinite(Number(color))) {
+    group.userData.body.material.color.setHex(Number(color));
+  }
+}
+
+const player = createCharacter();
 scene.add(player);
-player.position.set(0,0,0);
-const remotePlayers=new Map();
-const bodyMeshes=new Map();
-let socket=null, myId=null, myRole='crew', matchStarted=false;
-let roomPlayers=[], isRoomHost=false, currentRoomCode='';
-let assignedTasks=[], completedTasks=0,totalTasks=0;
-let gameState=null, currentTask=null, ventId=null, lastMove=0;
-let playerColor=0x21a8e8;
+player.position.set(0, 0, 0);
 
-const hud=$('div','position:fixed;inset:0;z-index:5;pointer-events:none;');
-hud.innerHTML=`
-<div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:65vw">Ожидание подключения</div>
-<div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:13px;text-align:right;max-width:38vw">Задания: 0/0</div>
-<div id="message" style="position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#071522dd;padding:8px 14px;border-radius:10px;display:none;text-align:center"></div>
-<div id="controls" style="position:absolute;bottom:12px;left:12px;display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;max-width:75vw"></div>
-<div id="stick" style="position:absolute;bottom:18px;right:18px;width:116px;height:116px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
-<div id="knob" style="position:absolute;width:44px;height:44px;left:34px;top:34px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div></div>
-<div id="taskPanel" class="panel" style="display:none;pointer-events:auto;position:absolute;inset:10%;max-width:440px;margin:auto;overflow:auto;text-align:center"></div>
-<div id="meetingPanel" class="panel" style="display:none;pointer-events:auto;position:absolute;inset:5%;max-width:500px;margin:auto;overflow:auto;text-align:center"></div>
+const remotePlayers = new Map();
+const bodyMeshes = new Map();
+
+let socket = null;
+let myId = null;
+let myRole = 'crew';
+let matchStarted = false;
+let roomPlayers = [];
+let isRoomHost = false;
+let currentRoomCode = '';
+let assignedTasks = [];
+let completedTasks = 0;
+let totalTasks = 0;
+let gameState = null;
+let currentTask = null;
+let ventId = null;
+let lastMove = 0;
+let cameraYaw = 0;
+let cameraDistance = 15;
+let cameraDrag = null;
+let scanTimer = null;
+let cardTimer = null;
+let joystick = { x: 0, y: 0 };
+let joyActive = false;
+
+const hud = $('div', 'position:fixed;inset:0;z-index:5;pointer-events:none');
+hud.innerHTML = `
+<div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:60vw">Ожидание подключения</div>
+<div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:43vw">Задания: 0/0</div>
+<div id="message" style="position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
+<div id="controls" style="position:absolute;bottom:12px;right:12px;display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:52vw"></div>
+<div id="stick" style="position:absolute;bottom:18px;left:18px;width:116px;height:116px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
+  <div id="knob" style="position:absolute;width:44px;height:44px;left:34px;top:34px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
+</div>
+<div id="taskPanel" class="panel" style="display:none;pointer-events:auto;position:absolute;inset:8%;max-width:460px;margin:auto;overflow:auto;text-align:center;max-height:84%"></div>
+<div id="meetingPanel" class="panel" style="display:none;pointer-events:auto;position:absolute;inset:5%;max-width:500px;margin:auto;overflow:auto;text-align:center;max-height:90%"></div>
 `;
-const topInfo=byId('topInfo'),taskInfo=byId('taskInfo'),message=byId('message');
-const controls=byId('controls'),stick=byId('stick'),knob=byId('knob');
-const taskPanel=byId('taskPanel'),meetingPanel=byId('meetingPanel');
+const topInfo = byId('topInfo');
+const taskInfo = byId('taskInfo');
+const message = byId('message');
+const controls = byId('controls');
+const stick = byId('stick');
+const knob = byId('knob');
+const taskPanel = byId('taskPanel');
+const meetingPanel = byId('meetingPanel');
 
-const lobbyPanel=document.createElement('div');
-lobbyPanel.style.cssText='display:none;position:fixed;inset:0;z-index:30;background:#030b13dd;align-items:center;justify-content:center;padding:18px;overflow:auto;';
-lobbyPanel.innerHTML=
-  '<div class="panel" style="width:min(420px,96vw);text-align:center;padding:22px">' +
-  '<h2 style="color:#67d8ff">ЛОББИ КОМНАТЫ</h2>' +
-  '<p style="color:#9bb8cc;margin-bottom:5px">Код для подключения друзей</p>' +
-  '<div id="lobbyCode" style="font-size:30px;font-weight:bold;letter-spacing:5px;color:#fff;margin:8px"></div>' +
-  '<div id="lobbyCount" style="color:#9bb8cc;margin:12px"></div>' +
-  '<div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>' +
-  '<p id="lobbyHint" style="color:#9bb8cc;font-size:13px">Ожидание игроков...</p>' +
-  '<button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>' +
-  '</div>';
-document.body.appendChild(lobbyPanel);
+const lobbyPanel = $('div',
+  'display:none;position:fixed;inset:0;z-index:25;background:#030b13ed;align-items:center;justify-content:center;padding:18px;overflow:auto'
+);
+lobbyPanel.innerHTML = `
+<div class="panel" style="width:min(420px,96vw);text-align:center;padding:22px">
+  <h2 style="color:#67d8ff">ЛОББИ КОМНАТЫ</h2>
+  <p style="color:#9bb8cc;margin:8px">Код для подключения друзей</p>
+  <div id="lobbyCode" style="font-size:30px;font-weight:bold;letter-spacing:5px;color:white;margin:8px"></div>
+  <div id="lobbyCount" style="color:#9bb8cc;margin:12px"></div>
+  <div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>
+  <p id="lobbyHint" style="color:#9bb8cc;font-size:13px;margin:12px">Ожидание игроков...</p>
+  <button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>
+</div>`;
+
+function say(text) {
+  message.textContent = text;
+  message.style.display = 'block';
+  clearTimeout(say.timer);
+  say.timer = setTimeout(() => message.style.display = 'none', 2800);
+}
+
+function worldPosition(x, y) {
+  return { x: (x - 900) / 50, z: (y - 600) / 50 };
+}
+
+function serverPosition() {
+  return {
+    x: 900 + player.position.x * 50,
+    y: 600 + player.position.z * 50
+  };
+}
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
 
 function renderLobby() {
-  const list=byId('lobbyPlayers');
-  list.innerHTML='';
-  roomPlayers.forEach((p,i)=>{
-    const item=document.createElement('div');
-    item.style.cssText='padding:8px;border-bottom:1px solid #29465b;color:#e5f5ff';
-    item.textContent=(i===0?'★ ':'')+(p.name||'Игрок')+(p.id===myId?' (ты)':'');
-    list.appendChild(item);
+  const list = byId('lobbyPlayers');
+  list.innerHTML = '';
+
+  roomPlayers.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'padding:9px;border-bottom:1px solid #29465b;color:#e5f5ff;display:flex;align-items:center;gap:9px';
+    const dot = document.createElement('span');
+    dot.style.cssText = `width:13px;height:13px;border-radius:50%;background:#${Number(p.color || 0xffffff).toString(16).padStart(6, '0')};display:inline-block`;
+    const name = document.createElement('span');
+    name.textContent = (i === 0 ? '★ ' : '') + (p.name || 'Игрок') + (p.id === myId ? ' (ты)' : '');
+    row.append(dot, name);
+    list.appendChild(row);
   });
-  byId('lobbyCode').textContent=currentRoomCode||'—';
-  byId('lobbyCount').textContent='Игроков: '+roomPlayers.length+'/10';
-  byId('lobbyHint').textContent=isRoomHost
-    ? (roomPlayers.length<2?'Пригласи хотя бы одного игрока':'Ты создатель комнаты. Можно начинать!')
+
+  byId('lobbyCode').textContent = currentRoomCode || '—';
+  byId('lobbyCount').textContent = `Игроков: ${roomPlayers.length}/10`;
+  byId('lobbyHint').textContent = isRoomHost
+    ? (roomPlayers.length < 2 ? 'Пригласи хотя бы одного игрока' : 'Можно начинать матч')
     : 'Ожидание запуска матча создателем комнаты';
-  const start=byId('lobbyStart');
-  start.style.display=isRoomHost?'block':'none';
-  start.disabled=roomPlayers.length<2;
-  start.textContent=roomPlayers.length<2?'ОЖИДАНИЕ ИГРОКОВ':'НАЧАТЬ МАТЧ';
-  start.onclick=()=>{
-    if(!isRoomHost){say('Запустить матч может только создатель');return;}
-    if(roomPlayers.length<2){say('Нужно минимум 2 игрока');return;}
-    start.disabled=true;
-    start.textContent='ЗАПУСК...';
+
+  const start = byId('lobbyStart');
+  start.style.display = isRoomHost ? 'block' : 'none';
+  start.disabled = roomPlayers.length < 2;
+  start.textContent = roomPlayers.length < 2 ? 'ОЖИДАНИЕ ИГРОКОВ' : 'НАЧАТЬ МАТЧ';
+  start.onclick = () => {
+    if (!isRoomHost || roomPlayers.length < 2) return;
+    start.disabled = true;
+    start.textContent = 'ЗАПУСК...';
     socket.emit('startGame');
   };
 }
 
-function openLobby(d) {
-  currentRoomCode=d?.code||'';
-  roomPlayers=Array.isArray(d?.players)?d.players:[];
-  isRoomHost=roomPlayers.length>0&&roomPlayers[0].id===myId;
-  overlay.style.display='none';
-  lobbyPanel.style.display='flex';
+function openLobby(data) {
+  currentRoomCode = data?.code || '';
+  roomPlayers = Array.isArray(data?.players) ? data.players : [];
+  isRoomHost = roomPlayers.length > 0 && roomPlayers[0].id === myId;
+
+  const own = roomPlayers.find(p => p.id === myId);
+  if (own) setCharacterColor(player, own.color);
+
+  overlay.style.display = 'none';
+  lobbyPanel.style.display = 'flex';
   renderLobby();
 }
 
-function say(t) {
-  message.textContent=t;message.style.display='block';
-  clearTimeout(say.timer);say.timer=setTimeout(()=>message.style.display='none',2800);
+function addRemote(p) {
+  if (!p?.id || p.id === myId) return;
+  if (remotePlayers.has(p.id)) {
+    updateRemote(p);
+    return;
+  }
+
+  const mesh = createCharacter(p.color ?? 0xe85a66);
+  scene.add(mesh);
+  remotePlayers.set(p.id, { mesh, data: p });
+  updateRemote(p);
 }
-function button(text,fn,cls='') {
-  const b=document.createElement('button');b.textContent=text;
-  if(cls)b.className=cls;b.onclick=fn;controls.appendChild(b);return b;
+
+function updateRemote(p) {
+  if (!p?.id || p.id === myId) return;
+  if (!remotePlayers.has(p.id)) addRemote(p);
+
+  const remote = remotePlayers.get(p.id);
+  if (!remote) return;
+
+  remote.data = { ...remote.data, ...p };
+  setCharacterColor(remote.mesh, p.color);
+
+  const pos = worldPosition(p.x ?? 900, p.y ?? 600);
+  remote.mesh.position.set(pos.x, 0, pos.z);
+  remote.mesh.visible = p.alive !== false && !p.inVent;
 }
-function worldPosition(x,y) { return {x:(x-900)/50,z:(y-600)/50}; }
-function serverPosition() { return {x:900+player.position.x*50,y:600+player.position.z*50}; }
-function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
+
+function syncPlayers(players) {
+  for (const p of players) {
+    if (p.id === myId) {
+      setCharacterColor(player, p.color);
+      player.visible = p.alive !== false;
+    } else {
+      addRemote(p);
+    }
+  }
+
+  const ids = new Set(players.map(p => p.id));
+  for (const [id, remote] of remotePlayers) {
+    if (!ids.has(id)) {
+      scene.remove(remote.mesh);
+      remotePlayers.delete(id);
+    }
+  }
+  updateTop();
+}
+
+function updateBodies(bodies = []) {
+  const ids = new Set();
+
+  for (const body of bodies) {
+    if (!body.id) continue;
+    ids.add(body.id);
+
+    if (!bodyMeshes.has(body.id)) {
+      const group = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.38, .45, 4, 8), material(0xb13c4a));
+      torso.rotation.z = Math.PI / 2;
+      torso.position.y = .3;
+      group.add(torso);
+
+      const visor = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 8), material(0x8edcff));
+      visor.position.set(.35, .38, 0);
+      group.add(visor);
+
+      scene.add(group);
+      bodyMeshes.set(body.id, group);
+    }
+
+    const pos = worldPosition(body.x, body.y);
+    bodyMeshes.get(body.id).position.set(pos.x, 0, pos.z);
+  }
+
+  for (const [id, mesh] of bodyMeshes) {
+    if (!ids.has(id)) {
+      scene.remove(mesh);
+      bodyMeshes.delete(id);
+    }
+  }
+}
+
+function updateTop() {
+  topInfo.textContent =
+    `Игроков: ${remotePlayers.size + 1} | ${myRole === 'impostor' ? 'ПРЕДАТЕЛЬ' : 'ЭКИПАЖ'}`;
+}
+
+function updateTaskInfo() {
+  const done = assignedTasks.filter(t => t.done).length;
+  taskInfo.textContent =
+    `Мои задания: ${done}/${assignedTasks.length} | Команда: ${completedTasks}/${totalTasks}`;
+}
+
+function button(text, fn, cls = '') {
+  const b = document.createElement('button');
+  b.textContent = text;
+  if (cls) b.className = cls;
+  b.onclick = fn;
+  controls.appendChild(b);
+  return b;
+}
 
 function nearestPlayer() {
-  let best=null,bd=Infinity;
-  for(const [id,p] of remotePlayers) {
-    if(p.data?.alive===false) continue;
-    const d=distance(player.position,p.mesh.position);
-    if(d<bd){bd=d;best={id,d};}
+  let best = null;
+  let bestDistance = Infinity;
+
+  for (const [id, remote] of remotePlayers) {
+    if (remote.data?.alive === false || remote.data?.inVent) continue;
+    const d = distance(player.position, remote.mesh.position);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = { id, distance: d };
+    }
   }
   return best;
 }
-function refreshControls() {
-  controls.innerHTML='';
-  if(!matchStarted)return;
-  button('Задания',showTaskList);
-  button('Собрание',()=>socket?.emit('callMeeting'),'action');
-  if(myRole==='impostor'||myRole==='imposter') {
-    button('Устранить',()=>{
-      const n=nearestPlayer();
-      if(n&&n.d<2.2) socket.emit('eliminatePlayer',n.id);
-      else say('Подойди ближе к игроку');
-    },'danger');
-    button('Саботаж',showSabotage,'danger');
-    button(ventId?'Выйти из вентиляции':'Вентиляция',()=>{
-      if(ventId){socket.emit('leaveVent');ventId=null;}
-      else {
-        const v=nearestVent();
-        if(v)socket.emit('useVent',v.id);
-        else say('Рядом нет вентиляции');
-      }
-    });
-  }
-  button('Сообщить о теле',()=>{
-    const b=nearestBody();
-    if(b)socket.emit('reportBody',b.id);
-    else say('Рядом нет тела');
-  },'action');
-  button('Действие',nearbyAction);
-}
-function showSabotage() {
-  const types=[['Реактор','reactor'],['Свет','lights'],['Кислород','oxygen'],['Связь','communications']];
-  taskPanel.style.display='block';
-  taskPanel.innerHTML='<h2>САБОТАЖ</h2><p>Выбери систему для саботажа</p>';
-  for(const [label,id] of types) {
-    const b=document.createElement('button');b.textContent=label;b.style.margin='5px';
-    b.onclick=()=>{socket.emit('sabotage',id);taskPanel.style.display='none';};
-    taskPanel.appendChild(b);
-  }
-  const close=document.createElement('button');close.textContent='Закрыть';close.onclick=()=>taskPanel.style.display='none';taskPanel.appendChild(close);
-}
-function nearestVent() {
-  const vents=[
-    ['vent1',-9,14],['vent2',0,6],['vent3',9,-5],
-    ['vent4',-9,23],['vent5',0,14],['vent6',9,23]
-  ];
-  let best=null,bd=Infinity;
-  for(const [id,x,z] of vents){const d=distance(player.position,{x,z});if(d<bd){bd=d;best={id,d};}}
-  return bd<2.2?best:null;
-}
+
 function nearestBody() {
-  let best=null,bd=Infinity;
-  for(const [id,m] of bodyMeshes){const d=distance(player.position,m.position);if(d<bd){bd=d;best={id,d};}}
-  return bd<2.5?best:null;
-}
-function nearbyAction() {
-  if(myRole==='impostor'||myRole==='imposter'){say('Используй кнопки предателя');return;}
-  const task=assignedTasks.find(t=>!t.done && distance(player.position,worldPosition(t.x,t.y))<2.8);
-  if(task){openTask(task);return;}
-  if(gameState?.sabotage) {
-    const s=gameState.sabotage;
-    const loc={reactor:{x:9,z:-5},lights:{x:0,z:6},oxygen:{x:-9,z:-5},communications:{x:9,z:14}}[s.type||s];
-    if(loc&&distance(player.position,loc)<3){socket.emit('fixSabotage',s.type||s);return;}
+  let best = null;
+  let bestDistance = Infinity;
+
+  for (const [id, mesh] of bodyMeshes) {
+    const d = distance(player.position, mesh.position);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = { id, distance: d };
+    }
   }
-  say('Нет доступного действия рядом');
+  return bestDistance < 2.8 ? best : null;
 }
+
+function nearestVent() {
+  const vents = [
+    ['vent1', -9, 14], ['vent2', 0, 6], ['vent3', 9, -5],
+    ['vent4', -9, 23], ['vent5', 0, 14], ['vent6', 9, 23]
+  ];
+
+  let best = null;
+  let bestDistance = Infinity;
+  for (const [id, x, z] of vents) {
+    const d = distance(player.position, { x, z });
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = { id, distance: d };
+    }
+  }
+  return bestDistance < 2.5 ? best : null;
+}
+
+function closeTaskPanel() {
+  taskPanel.style.display = 'none';
+  currentTask = null;
+  if (scanTimer) clearInterval(scanTimer);
+  if (cardTimer) clearTimeout(cardTimer);
+  scanTimer = null;
+  cardTimer = null;
+}
+
 function showTaskList() {
-  taskPanel.style.display='block';
-  taskPanel.innerHTML='<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
-  const list=taskPanel.querySelector('#taskList');
-  if(!assignedTasks.length)list.innerHTML='<p>Задания ещё не получены. Возможно, ты предатель.</p>';
-  for(const t of assignedTasks) {
-    const b=document.createElement('button');
-    b.textContent=(t.done?'✓ ':'□ ')+t.name+' — '+t.room;
-    b.disabled=!!t.done;b.onclick=()=>openTask(t);
+  taskPanel.style.display = 'block';
+  taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
+  const list = taskPanel.querySelector('#taskList');
+
+  if (!assignedTasks.length) {
+    list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
+  }
+
+  for (const task of assignedTasks) {
+    const b = document.createElement('button');
+    b.textContent = (task.done ? '✓ ' : '□ ') + task.name + ' — ' + task.room;
+    b.disabled = !!task.done;
+    b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left';
+    b.onclick = () => openTask(task);
     list.appendChild(b);
   }
-  const close=document.createElement('button');close.textContent='Закрыть';close.onclick=()=>taskPanel.style.display='none';taskPanel.appendChild(close);
+
+  const close = document.createElement('button');
+  close.textContent = 'Закрыть';
+  close.onclick = closeTaskPanel;
+  taskPanel.appendChild(close);
 }
+
+function finishTask(task) {
+  if (!task || task.done) return;
+  socket.emit('completeTask', task.id);
+  closeTaskPanel();
+}
+
 function openTask(task) {
-  if(myRole==='impostor'||myRole==='imposter'){say('Предатель не выполняет задания');return;}
-  currentTask=task;
-  taskPanel.style.display='block';
-  taskPanel.innerHTML=`<h2>${task.name||'ЗАДАНИЕ'}</h2><p>${task.room||''}</p><div id="mini"></div><button id="taskClose">Отмена</button>`;
-  byId('taskClose').onclick=()=>taskPanel.style.display='none';
-  const mini=taskPanel.querySelector('#mini');
-  const finish=()=>{
-    socket.emit('completeTask',task.id);
-    taskPanel.style.display='none';
-  };
-  const id=task.id;
-  if(id==='wires') {
-    mini.innerHTML='<p>Соедини провода в правильном порядке</p>';
-    let seq=[],target=[0,1,2,3];
-    for(let i=0;i<4;i++){
-      const b=document.createElement('button');b.textContent=['Красный','Синий','Жёлтый','Зелёный'][i];
-      b.style.margin='5px';b.style.background=['#9c3540','#245e9a','#9b8428','#277c54'][i];
-      b.onclick=()=>{seq.push(i);b.disabled=true;if(seq.length===4){if(seq.every((v,j)=>v===target[j]))finish();else say('Попробуй ещё раз');}};
+  if (myRole === 'impostor') {
+    say('Предатель не выполняет задания');
+    return;
+  }
+
+  currentTask = task;
+  taskPanel.style.display = 'block';
+  taskPanel.innerHTML = `
+    <h2>${task.name}</h2>
+    <p style="color:#9bb8cc;margin:8px">${task.room}</p>
+    <div id="mini" style="padding:15px"></div>
+    <button id="taskClose">Отмена</button>
+  `;
+
+  byId('taskClose').onclick = closeTaskPanel;
+  const mini = taskPanel.querySelector('#mini');
+
+  if (task.id === 'wires') {
+    mini.innerHTML = '<p>Нажми на провода в порядке: красный, синий, жёлтый, зелёный.</p>';
+    let sequence = [];
+    const colors = ['#d64c54', '#327ec1', '#d2b63f', '#3ca879'];
+
+    colors.forEach((color, i) => {
+      const b = document.createElement('button');
+      b.textContent = ['КРАСНЫЙ', 'СИНИЙ', 'ЖЁЛТЫЙ', 'ЗЕЛЁНЫЙ'][i];
+      b.style.cssText = `margin:5px;background:${color}`;
+      b.onclick = () => {
+        sequence.push(i);
+        b.disabled = true;
+        if (sequence.length === 4) {
+          if (sequence.every((v, j) => v === j)) finishTask(task);
+          else {
+            say('Неверный порядок. Начни заново.');
+            sequence = [];
+            [...mini.querySelectorAll('button')].forEach(x => x.disabled = false);
+          }
+        }
+      };
+      mini.appendChild(b);
+    });
+  } else if (task.id === 'reactor' || task.id === 'oxygen') {
+    mini.innerHTML = '<p>Нажми кнопки по порядку от 1 до 4.</p>';
+    let next = 1;
+    for (let i = 1; i <= 4; i++) {
+      const b = document.createElement('button');
+      b.textContent = i;
+      b.style.margin = '8px';
+      b.onclick = () => {
+        if (i === next) {
+          b.className = 'good';
+          next++;
+          if (next === 5) finishTask(task);
+        } else {
+          next = 1;
+          mini.querySelectorAll('button').forEach(x => x.className = '');
+          say('Неверная последовательность');
+        }
+      };
       mini.appendChild(b);
     }
-  } else if(id==='reactor'||id==='oxygen') {
-    mini.innerHTML='<p>Нажми кнопки в последовательности 1 → 2 → 3 → 4</p>';
-    let n=1;
-    for(let i=1;i<=4;i++){const b=document.createElement('button');b.textContent=i;b.style.margin='8px';b.onclick=()=>{if(i===n){b.className='good';n++;if(n===5)finish();}else{n=1;say('Неверная последовательность');}};mini.appendChild(b);}
-  } else if(id==='medbay') {
-    mini.innerHTML='<p>Дождись завершения сканирования</p><div id="scan" style="height:16px;background:#16364b;border-radius:10px;overflow:hidden"><div id="bar" style="height:100%;width:0;background:#4fe0b0"></div></div>';
-    let n=0;const timer=setInterval(()=>{n+=4;const bar=mini.querySelector('#bar');if(!bar){clearInterval(timer);return;}bar.style.width=n+'%';if(n>=100){clearInterval(timer);finish();}},100);
-  } else if(id==='card') {
-    mini.innerHTML='<p>Проведи карту через считыватель</p><input id="cardInput" placeholder="Нажми и удерживай кнопку ниже">';
-    const b=document.createElement('button');b.textContent='ПРОВЕСТИ КАРТУ';mini.appendChild(b);
-    let timer;b.onpointerdown=()=>{timer=setTimeout(finish,900);};b.onpointerup=()=>clearTimeout(timer);
-  } else if(id==='storage') {
-    mini.innerHTML='<p>Распредели 3 ящика</p>';
-    let n=0;for(let i=0;i<3;i++){const b=document.createElement('button');b.textContent='Переместить ящик '+(i+1);b.style.margin='5px';b.onclick=()=>{b.disabled=true;n++;if(n===3)finish();};mini.appendChild(b);}
+  } else if (task.id === 'medbay') {
+    mini.innerHTML = `
+      <p>Идёт сканирование. Не закрывай окно.</p>
+      <div style="height:18px;background:#16364b;border-radius:10px;overflow:hidden">
+        <div id="scanBar" style="height:100%;width:0;background:#4fe0b0"></div>
+      </div>
+    `;
+    let progress = 0;
+    scanTimer = setInterval(() => {
+      const bar = mini.querySelector('#scanBar');
+      if (!bar || currentTask !== task) {
+        clearInterval(scanTimer);
+        scanTimer = null;
+        return;
+      }
+      progress += 2;
+      bar.style.width = progress + '%';
+      if (progress >= 100) {
+        clearInterval(scanTimer);
+        scanTimer = null;
+        finishTask(task);
+      }
+    }, 100);
+  } else if (task.id === 'card') {
+    mini.innerHTML = '<p>Нажми и удерживай кнопку, чтобы провести карту.</p>';
+    const b = document.createElement('button');
+    b.textContent = 'ПРОВЕСТИ КАРТУ';
+    b.style.margin = '12px';
+    mini.appendChild(b);
+    b.onpointerdown = () => {
+      cardTimer = setTimeout(() => finishTask(task), 1000);
+    };
+    const cancel = () => {
+      if (cardTimer) clearTimeout(cardTimer);
+      cardTimer = null;
+    };
+    b.onpointerup = cancel;
+    b.onpointerleave = cancel;
+    b.onpointercancel = cancel;
   } else {
-    mini.innerHTML='<p>Выполни калибровку системы</p>';
-    let n=0;for(let i=0;i<5;i++){const b=document.createElement('button');b.textContent='●';b.style.margin='8px';b.onclick=()=>{b.disabled=true;n++;if(n===5)finish();};mini.appendChild(b);}
+    mini.innerHTML = '<p>Активируй все элементы системы.</p>';
+    let count = 0;
+    for (let i = 0; i < 5; i++) {
+      const b = document.createElement('button');
+      b.textContent = '●';
+      b.style.margin = '8px';
+      b.onclick = () => {
+        b.disabled = true;
+        b.className = 'good';
+        count++;
+        if (count === 5) finishTask(task);
+      };
+      mini.appendChild(b);
+    }
+  }
+}
+
+function showSabotage() {
+  taskPanel.style.display = 'block';
+  taskPanel.innerHTML = '<h2>САБОТАЖ</h2><p>Выбери систему</p>';
+
+  const options = [
+    ['Реактор', 'reactor'],
+    ['Освещение', 'lights'],
+    ['Кислород', 'oxygen'],
+    ['Связь', 'communications']
+  ];
+
+  for (const [label, type] of options) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.margin = '5px';
+    b.onclick = () => {
+      socket.emit('sabotage', type);
+      closeTaskPanel();
+    };
+    taskPanel.appendChild(b);
+  }
+
+  const close = document.createElement('button');
+  close.textContent = 'Закрыть';
+  close.onclick = closeTaskPanel;
+  taskPanel.appendChild(close);
+}
+
+function nearbyAction() {
+  if (myRole === 'impostor') {
+    const vent = nearestVent();
+    if (vent) {
+      socket.emit('useVent', vent.id);
+      return;
+    }
+
+    const body = nearestBody();
+    if (body) {
+      socket.emit('reportBody', body.id);
+      return;
+    }
+
+    const target = nearestPlayer();
+    if (target && target.distance < 2.3) {
+      socket.emit('eliminatePlayer', target.id);
+      return;
+    }
+
+    say('Подойди к игроку или люку');
+    return;
+  }
+
+  const task = assignedTasks.find(t =>
+    !t.done && distance(player.position, worldPosition(t.x, t.y)) < 3
+  );
+
+  if (task) {
+    openTask(task);
+    return;
+  }
+
+  const body = nearestBody();
+  if (body) {
+    socket.emit('reportBody', body.id);
+    return;
+  }
+
+  if (gameState?.sabotage) {
+    const locations = {
+      reactor: { x: 9, z: -5 },
+      lights: { x: 0, z: 6 },
+      oxygen: { x: -9, z: -5 },
+      communications: { x: 9, z: 14 }
+    };
+    const location = locations[gameState.sabotage.type];
+    if (location && distance(player.position, location) < 3.3) {
+      socket.emit('fixSabotage', gameState.sabotage.type);
+      return;
+    }
+  }
+
+  say('Рядом нет доступного действия');
+}
+
+function refreshControls() {
+  controls.innerHTML = '';
+  if (!matchStarted) return;
+
+  button('Задания', showTaskList);
+  button('Действие', nearbyAction, 'action');
+  button('Собрание', () => socket.emit('callMeeting'), 'action');
+
+  if (myRole === 'impostor') {
+    button('Саботаж', showSabotage, 'danger');
+    button(ventId ? 'Выйти' : 'Вентиляция', () => {
+      if (ventId) socket.emit('leaveVent');
+      else {
+        const vent = nearestVent();
+        if (vent) socket.emit('useVent', vent.id);
+        else say('Подойди к люку');
+      }
+    });
   }
 }
 
 function showMeeting(data) {
-  meetingPanel.style.display='block';
-  meetingPanel.innerHTML='<h2>СОБРАНИЕ</h2><p>Обсудите, кто может быть предателем</p>';
-  const players=data?.players||gameState?.players||[];
-  for(const p of players) {
-    if(p.alive===false)continue;
-    const b=document.createElement('button');b.textContent='Голос за '+p.name;
-    b.style.display='block';b.style.width='100%';b.style.margin='5px 0';
-    b.onclick=()=>{socket.emit('castVote',p.id);meetingPanel.style.display='none';};
+  meetingPanel.style.display = 'block';
+  meetingPanel.innerHTML = '<h2>СОБРАНИЕ</h2><p>Выберите игрока для голосования</p>';
+
+  const players = data?.players || [];
+  for (const p of players) {
+    if (p.alive === false) continue;
+
+    const b = document.createElement('button');
+    b.textContent = 'Голос за ' + p.name;
+    b.style.cssText = 'display:block;width:100%;margin:6px 0';
+    b.onclick = () => {
+      socket.emit('castVote', p.id);
+      meetingPanel.style.display = 'none';
+    };
     meetingPanel.appendChild(b);
   }
-  const skip=document.createElement('button');skip.textContent='Пропустить голосование';
-  skip.onclick=()=>{socket.emit('castVote','skip');meetingPanel.style.display='none';};
+
+  const skip = document.createElement('button');
+  skip.textContent = 'Пропустить голосование';
+  skip.style.marginTop = '8px';
+  skip.onclick = () => {
+    socket.emit('castVote', 'skip');
+    meetingPanel.style.display = 'none';
+  };
   meetingPanel.appendChild(skip);
 }
-function updateBodies(bodies=[]) {
-  const ids=new Set();
-  for(const b of bodies) {
-    const id=b.id||b.playerId;if(!id)continue;ids.add(id);
-    if(!bodyMeshes.has(id)){
-      const m=new THREE.Group();
-      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.45,4,8),mat(0xb13c4a));
-      torso.rotation.z=Math.PI/2;torso.position.y=.3;m.add(torso);
-      const visor=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),mat(0x8edcff));
-      visor.position.set(.35,.38,0);m.add(visor);
-      scene.add(m);bodyMeshes.set(id,m);
-    }
-    const pos=worldPosition(b.x??0,b.y??0);
-    bodyMeshes.get(id).position.set(pos.x,0,pos.z);
-  }
-  for(const [id,m] of bodyMeshes)if(!ids.has(id)){scene.remove(m);bodyMeshes.delete(id);}
+
+function endMatch(data) {
+  matchStarted = false;
+  closeTaskPanel();
+  meetingPanel.style.display = 'none';
+  lobbyPanel.style.display = 'none';
+  refreshControls();
+
+  const winner = data?.winner === 'crew' ? 'ПОБЕДА ЭКИПАЖА' : 'ПОБЕДА ПРЕДАТЕЛЕЙ';
+  const panel = $('div',
+    'position:fixed;inset:0;z-index:40;background:#030b13ed;display:flex;align-items:center;justify-content:center;padding:20px'
+  );
+
+  panel.innerHTML = `
+    <div class="panel" style="width:min(420px,95vw);text-align:center">
+      <h1 style="color:#67d8ff">${winner}</h1>
+      <p style="margin:15px 0;color:#c5d8e6">${data?.reason || 'Матч завершён'}</p>
+      <button id="returnMenu" class="good" style="width:100%">ВЕРНУТЬСЯ В МЕНЮ</button>
+    </div>
+  `;
+
+  byId('returnMenu').onclick = () => location.reload();
 }
 
-function connect(mode,code) {
-  const name=byId('playerName').value.trim()||'Игрок';
-  const url=byId('serverUrl').value.trim().replace(/\/$/,'');
-  if(!url){say('Укажи адрес сервера');return;}
-  byId('connectInfo').textContent='Подключение...';
-  if(socket)socket.disconnect();
-  socket=io(url,{transports:['websocket','polling'],timeout:20000,reconnection:true});
-  socket.on('connect',()=>{
-    myId=socket.id;
-    socket.emit(mode,{name,code});
-    byId('connectInfo').textContent='Соединение установлено';
-  });
-  socket.on('connect_error',e=>{
-    byId('connectInfo').textContent='Ошибка подключения: '+e.message;
-  });
-  socket.on('gameError',e=>say(typeof e==='string'?e:(e.message||'Ошибка игры')));
+function connect(mode, code) {
+  const name = byId('playerName').value.trim() || 'Игрок';
+  const url = byId('serverUrl').value.trim().replace(/\/+$/, '');
 
-  socket.on('roomJoined',d=>{
-    if(d?.code)byId('roomCode').value=d.code;
-    if(d?.players)syncPlayers(d.players);
-    openLobby(d);
-    say('Ты в комнате! Код: '+(d?.code||'не получен'));
+  if (!url) {
+    say('Укажи адрес сервера');
+    return;
+  }
+
+  byId('connectInfo').textContent = 'Подключение...';
+  if (socket) socket.disconnect();
+
+  socket = io(url, {
+    transports: ['websocket', 'polling'],
+    timeout: 25000,
+    reconnection: true
   });
-  socket.on('roomError',e=>say(typeof e==='string'?e:(e.message||'Ошибка комнаты')));
-  socket.on('playerJoined',p=>{
-    say((p.name||'Игрок')+' подключился');
+
+  socket.on('connect', () => {
+    myId = socket.id;
+    socket.emit(mode, { name, code });
+    byId('connectInfo').textContent = 'Соединение установлено';
+  });
+
+  socket.on('connect_error', e => {
+    byId('connectInfo').textContent = 'Ошибка подключения: ' + e.message;
+  });
+
+  socket.on('roomError', e => say(typeof e === 'string' ? e : 'Ошибка комнаты'));
+  socket.on('gameError', e => say(typeof e === 'string' ? e : 'Ошибка игры'));
+
+  socket.on('roomJoined', data => {
+    byId('roomCode').value = data.code || '';
+    openLobby(data);
+    syncPlayers(data.players || []);
+    say('Ты в комнате. Код: ' + data.code);
+  });
+
+  socket.on('playerJoined', p => {
     addRemote(p);
-    if(!roomPlayers.some(x=>x.id===p.id))roomPlayers.push(p);
-    if(lobbyPanel.style.display==='flex')renderLobby();
+    if (!roomPlayers.some(x => x.id === p.id)) roomPlayers.push(p);
+    if (lobbyPanel.style.display === 'flex') {
+      isRoomHost = roomPlayers[0]?.id === myId;
+      renderLobby();
+    }
+    say((p.name || 'Игрок') + ' подключился');
   });
-  socket.on('playerMoved',p=>updateRemote(p));
-  socket.on('playerLeft',id=>{
-    const r=remotePlayers.get(id);if(r)scene.remove(r.mesh);
+
+  socket.on('playerMoved', updateRemote);
+
+  socket.on('playerLeft', id => {
+    const remote = remotePlayers.get(id);
+    if (remote) scene.remove(remote.mesh);
     remotePlayers.delete(id);
-    roomPlayers=roomPlayers.filter(p=>p.id!==id);
+    roomPlayers = roomPlayers.filter(p => p.id !== id);
+    if (lobbyPanel.style.display === 'flex') {
+      isRoomHost = roomPlayers[0]?.id === myId;
+      renderLobby();
+    }
     updateTop();
-    if(lobbyPanel.style.display==='flex')renderLobby();
   });
-  socket.on('roleAssigned',d=>{
-    myRole=d.role||'crew';
-    assignedTasks=(d.tasks||[]).map(t=>({...t,done:false}));
-    say(myRole==='impostor'||myRole==='imposter'?'ТЫ ПРЕДАТЕЛЬ':'ТЫ ЧЛЕН ЭКИПАЖА');
-    refreshControls();updateTaskInfo();
+
+  socket.on('roleAssigned', data => {
+    myRole = data.role || 'crew';
+    assignedTasks = (data.tasks || []).map(t => ({ ...t, done: false }));
+    say(myRole === 'impostor' ? 'ТЫ ПРЕДАТЕЛЬ' : 'ТЫ ЧЛЕН ЭКИПАЖА');
+    refreshControls();
+    updateTaskInfo();
+    updateTop();
   });
-  socket.on('gameStarted',d=>{
-    matchStarted=true;
-    lobbyPanel.style.display='none';
-    if(d?.players)syncPlayers(d.players);
-    refreshControls();say('Матч начался!');
+
+  socket.on('gameStarted', data => {
+    matchStarted = true;
+    lobbyPanel.style.display = 'none';
+    if (data?.players) syncPlayers(data.players);
+    refreshControls();
+    say('Матч начался!');
   });
-  socket.on('gameState',s=>{
-    gameState=s;
-    if(s.players)syncPlayers(s.players);
-    if(typeof s.completedTasks==='number')completedTasks=s.completedTasks;
-    if(typeof s.totalTasks==='number')totalTasks=s.totalTasks;
-    if(s.bodies)updateBodies(s.bodies);
-    updateTaskInfo();updateTop();
-    if(s.meeting)showMeeting(s.meeting);
-  });
-  socket.on('taskCompleted',d=>{
-    const id=d?.taskId||d?.id;
-    const t=assignedTasks.find(x=>x.id===id);if(t)t.done=true;
-    say('Задание выполнено');updateTaskInfo();
-  });
-  socket.on('taskProgress',d=>{
-    if(typeof d?.completedTasks==='number')completedTasks=d.completedTasks;
-    if(typeof d?.totalTasks==='number')totalTasks=d.totalTasks;
+
+  socket.on('gameState', state => {
+    gameState = state;
+    if (state.players) syncPlayers(state.players);
+    if (typeof state.completedTasks === 'number') completedTasks = state.completedTasks;
+    if (typeof state.totalTasks === 'number') totalTasks = state.totalTasks;
+    if (state.bodies) updateBodies(state.bodies);
+    if (state.meeting === null && meetingPanel.style.display === 'block') {
+      meetingPanel.style.display = 'none';
+    }
     updateTaskInfo();
   });
-  socket.on('sabotageStarted',d=>say('САБОТАЖ: '+(d.type||'система')));
-  socket.on('sabotageFixed',()=>say('Саботаж устранён'));
-  socket.on('ventMoved',d=>{if(d?.ventId)ventId=d.ventId;});
-  socket.on('meetingStarted',showMeeting);
-  socket.on('voteUpdated',d=>say('Голоса обновлены'));
-  socket.on('meetingEnded',d=>{meetingPanel.style.display='none';say(d?.message||'Голосование завершено');});
-  socket.on('playerEliminated',d=>{
-    say('Игрок устранён');
-    if(d?.playerId===myId){player.visible=false;}
+
+  socket.on('taskCompleted', data => {
+    const task = assignedTasks.find(t => t.id === data.taskId);
+    if (task) task.done = true;
+    say('Задание выполнено');
+    updateTaskInfo();
   });
-  socket.on('gameEnded',d=>{
-    matchStarted=false;refreshControls();
-    say(d?.winner==='crew'?'Победа экипажа!':'Победа предателей!');
+
+  socket.on('taskProgress', data => {
+    completedTasks = data.completed ?? completedTasks;
+    totalTasks = data.total ?? totalTasks;
+    updateTaskInfo();
   });
+
+  socket.on('sabotageStarted', data => say('САБОТАЖ: ' + data.type));
+  socket.on('sabotageFixed', () => say('Саботаж устранён'));
+
+  socket.on('ventMoved', data => {
+    if (data.id === myId) {
+      ventId = data.ventId || null;
+      player.visible = !data.inVent;
+      refreshControls();
+    }
+  });
+
+  socket.on('meetingStarted', data => showMeeting(data));
+  socket.on('voteUpdated', data => say(`Проголосовало: ${data.votes}/${data.total}`));
+
+  socket.on('meetingEnded', data => {
+    meetingPanel.style.display = 'none';
+    if (data.eliminatedId) {
+      say(data.eliminatedId === myId ? 'Тебя исключили!' :
+        'Игрок исключён. Роль: ' + (data.eliminatedRole === 'impostor' ? 'предатель' : 'экипаж'));
+    } else {
+      say(data.tied ? 'Голоса разделились' : 'Никого не исключили');
+    }
+  });
+
+  socket.on('playerEliminated', data => {
+    if (data.id === myId) {
+      player.visible = false;
+      say('Тебя устранили. Наблюдай за игрой.');
+    }
+  });
+
+  socket.on('gameEnded', endMatch);
 }
 
-function addRemote(p) {
-  if(!p?.id||p.id===myId)return;
-  if(remotePlayers.has(p.id)){updateRemote(p);return;}
-  const colors=[0xe85a66,0xe9a64a,0x8c72e8,0x47c79a,0xd66ac7,0xd8d65b];
-  const mesh=createCharacter(colors[remotePlayers.size%colors.length]);
-  scene.add(mesh);
-  remotePlayers.set(p.id,{mesh,data:p});
-  updateRemote(p);updateTop();
-}
-function updateRemote(p) {
-  if(!p?.id||p.id===myId)return;
-  if(!remotePlayers.has(p.id))addRemote(p);
-  const r=remotePlayers.get(p.id);r.data=p;
-  const pos=worldPosition(p.x??900,p.y??600);
-  r.mesh.position.set(pos.x,0,pos.z);
-  r.mesh.visible=p.alive!==false;
-}
-function syncPlayers(players) {
-  for(const p of players)if(p.id!==myId)addRemote(p);
-  const ids=new Set(players.map(p=>p.id));
-  for(const [id,r] of remotePlayers)if(!ids.has(id)){scene.remove(r.mesh);remotePlayers.delete(id);}
-  updateTop();
-}
-function updateTop() {
-  const count=remotePlayers.size+1;
-  topInfo.textContent='Игроков: '+count+' | Роль: '+(myRole==='impostor'?'ПРЕДАТЕЛЬ':'ЭКИПАЖ');
-}
-function updateTaskInfo() {
-  const done=assignedTasks.filter(t=>t.done).length;
-  taskInfo.textContent='Задания: '+done+'/'+assignedTasks.length+' | Командный прогресс: '+completedTasks+'/'+totalTasks;
-}
-
-byId('createRoom').onclick=()=>connect('createRoom','');
-byId('joinRoom').onclick=()=>{
-  const code=byId('roomCode').value.trim();
-  if(!code){say('Введи код комнаты');return;}
-  connect('joinRoom',code);
+byId('createRoom').onclick = () => connect('createRoom', '');
+byId('joinRoom').onclick = () => {
+  const code = byId('roomCode').value.trim();
+  if (!code) {
+    say('Введи код комнаты');
+    return;
+  }
+  connect('joinRoom', code);
 };
 
-// Touch joystick
-let joy={x:0,y:0},joyActive=false;
-function setJoy(e) {
-  const r=stick.getBoundingClientRect();
-  const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
-  const len=Math.hypot(dx,dy),max=39;
-  const k=Math.min(1,max/(len||1));
-  joy.x=dx*k/max;joy.y=dy*k/max;
-  knob.style.transform=`translate(${joy.x*39}px,${joy.y*39}px)`;
+function setJoystick(event) {
+  const rect = stick.getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const length = Math.hypot(dx, dy);
+  const max = 39;
+  const scale = Math.min(1, max / (length || 1));
+
+  joystick.x = dx * scale / max;
+  joystick.y = dy * scale / max;
+  knob.style.transform = `translate(${joystick.x * max}px,${joystick.y * max}px)`;
 }
-stick.addEventListener('pointerdown',e=>{joyActive=true;stick.setPointerCapture(e.pointerId);setJoy(e);});
-stick.addEventListener('pointermove',e=>{if(joyActive)setJoy(e);});
-function stopJoy(){joyActive=false;joy={x:0,y:0};knob.style.transform='translate(0,0)';}
-stick.addEventListener('pointerup',stopJoy);
-stick.addEventListener('pointercancel',stopJoy);
 
-const keys={};
-addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-
-let cameraYaw=0,cameraDistance=24,drag=null;
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')drag={x:e.clientX,y:e.clientY};});
-renderer.domElement.addEventListener('pointermove',e=>{
-  if(drag){cameraYaw-=(e.clientX-drag.x)*.006;drag={x:e.clientX,y:e.clientY};}
+stick.addEventListener('pointerdown', event => {
+  joyActive = true;
+  stick.setPointerCapture(event.pointerId);
+  setJoystick(event);
 });
-renderer.domElement.addEventListener('pointerup',()=>drag=null);
-renderer.domElement.addEventListener('wheel',e=>{cameraDistance=Math.max(12,Math.min(38,cameraDistance+e.deltaY*.025));});
+stick.addEventListener('pointermove', event => {
+  if (joyActive) setJoystick(event);
+});
 
-function blocked(x,z) {
-  for(const c of colliders) {
-    if(Math.abs(x-c.x)<c.w/2+.48 && Math.abs(z-c.z)<c.d/2+.48)return true;
+function stopJoystick() {
+  joyActive = false;
+  joystick = { x: 0, y: 0 };
+  knob.style.transform = 'translate(0,0)';
+}
+stick.addEventListener('pointerup', stopJoystick);
+stick.addEventListener('pointercancel', stopJoystick);
+
+const keys = {};
+addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+renderer.domElement.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'mouse' || event.pointerType === 'touch') {
+    cameraDrag = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+  }
+});
+
+renderer.domElement.addEventListener('pointermove', event => {
+  if (!cameraDrag || cameraDrag.id !== event.pointerId) return;
+  const dx = event.clientX - cameraDrag.x;
+  cameraYaw -= dx * .008;
+  cameraDrag.x = event.clientX;
+  cameraDrag.y = event.clientY;
+});
+
+renderer.domElement.addEventListener('pointerup', () => cameraDrag = null);
+renderer.domElement.addEventListener('pointercancel', () => cameraDrag = null);
+
+renderer.domElement.addEventListener('wheel', event => {
+  cameraDistance = THREE.MathUtils.clamp(cameraDistance + event.deltaY * .025, 9, 25);
+});
+
+function blocked(x, z) {
+  for (const c of colliders) {
+    if (Math.abs(x - c.x) < c.w / 2 + .48 &&
+        Math.abs(z - c.z) < c.d / 2 + .48) return true;
   }
   return false;
 }
+
 function animate() {
   requestAnimationFrame(animate);
-  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y;
-  const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;
-  if(matchStarted&&player.visible&&(forward||side)) {
-    const len=Math.hypot(forward,side)||1;
-    const dx=(side/len*Math.cos(cameraYaw)+forward/len*Math.sin(cameraYaw))*.105;
-    const dz=(-side/len*Math.sin(cameraYaw)+forward/len*Math.cos(cameraYaw))*.105;
-    const nx=player.position.x+dx,nz=player.position.z+dz;
-    if(!blocked(nx,player.position.z))player.position.x=nx;
-    if(!blocked(player.position.x,nz))player.position.z=nz;
-    player.rotation.y=Math.atan2(dx,dz);
-  }
-  if(socket?.connected&&matchStarted&&Date.now()-lastMove>70) {
-    lastMove=Date.now();
-    const p=serverPosition();socket.emit('move',{x:p.x,y:p.y});
-  }
-  const target=new THREE.Vector3(player.position.x,0,player.position.z);
-  const cx=target.x+Math.sin(cameraYaw)*cameraDistance;
-  const cz=target.z+Math.cos(cameraYaw)*cameraDistance;
-  camera.position.lerp(new THREE.Vector3(cx, cameraDistance*.78, cz),.08);
-  camera.lookAt(target.x,0,target.z);
-  renderer.render(scene,camera);
-}
-animate();
 
-addEventListener('resize',()=>{
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
+  const forward =
+    (keys.w || keys.arrowup ? 1 : 0) -
+    (keys.s || keys.arrowdown ? 1 : 0) - joystick.y;
+
+  const side =
+    (keys.d || keys.arrowright ? 1 : 0) -
+    (keys.a || keys.arrowleft ? 1 : 0) + joystick.x;
+
+  if (matchStarted && player.visible && gameState?.phase !== 'meeting' && (forward || side)) {
+    const length = Math.hypot(forward, side) || 1;
+    const f = forward / length;
+    const s = side / length;
+
+    const dx = (s * Math.cos(cameraYaw) + f * Math.sin(cameraYaw)) * .095;
+    const dz = (-s * Math.sin(cameraYaw) + f * Math.cos(cameraYaw)) * .095;
+
+    const nx = player.position.x + dx;
+    const nz = player.position.z + dz;
+
+    if (!blocked(nx, player.position.z)) player.position.x = nx;
+    if (!blocked(player.position.x, nz)) player.position.z = nz;
+
+    player.rotation.y = Math.atan2(dx, dz);
+  }
+
+  if (socket?.connected && matchStarted && Date.now() - lastMove > 70) {
+    lastMove = Date.now();
+    socket.emit('move', serverPosition());
+  }
+
+  const target = new THREE.Vector3(player.position.x, 0, player.position.z);
+  const cx = target.x + Math.sin(cameraYaw) * cameraDistance;
+  const cz = target.z + Math.cos(cameraYaw) * cameraDistance;
+
+  camera.position.lerp(
+    new THREE.Vector3(cx, cameraDistance * .78, cz),
+    .09
+  );
+  camera.lookAt(target.x, .5, target.z);
+
+  renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
 });
+
 updateTop();
 updateTaskInfo();
+animate();

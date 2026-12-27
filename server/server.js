@@ -1,18 +1,20 @@
 const express = require('express');
 const http = require('http');
-const { Server } = require('socket.io');
-const crypto = require('crypto');
 const path = require('path');
+const crypto = require('crypto');
+const { Server } = require('socket.io');
+const { createGameSystem } = require('./game');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, {
-  cors: { origin: '*' }
-});
-
+const io = new Server(server, { cors: { origin: '*' } });
 const rooms = new Map();
-const { createGameSystem } = require('./game');
-const gameSystem = createGameSystem(io, rooms);
+const game = createGameSystem(io, rooms);
+
+const COLORS = [
+  0x21a8e8, 0xe84b58, 0x50c878, 0xe6b83f, 0x9b70df,
+  0xf28b42, 0x48c9b0, 0xe779bd, 0xb6c4d2, 0x8caa42
+];
 
 function makeCode() {
   let code;
@@ -22,77 +24,76 @@ function makeCode() {
   return code;
 }
 
-io.on('connection', socket => {
-  gameSystem.attach(socket);
+function joinRoom(socket, code, name) {
+  const room = rooms.get(code);
+  if (!room) return socket.emit('roomError', 'Комната не найдена');
+  if (socket.data.roomCode) return socket.emit('roomError', 'Ты уже в комнате');
+  if (room.size >= 10) return socket.emit('roomError', 'Комната заполнена');
 
-  socket.on('createRoom', ({ name }) => {
+  const player = {
+    id: socket.id,
+    name: String(name || 'Игрок').trim().slice(0, 16) || 'Игрок',
+    color: COLORS[room.size % COLORS.length],
+    x: 900,
+    y: 600
+  };
+
+  room.set(socket.id, player);
+  socket.data.roomCode = code;
+  socket.join(code);
+
+  socket.emit('roomJoined', {
+    code,
+    players: [...room.values()]
+  });
+
+  socket.to(code).emit('playerJoined', player);
+}
+
+io.on('connection', socket => {
+  game.attach(socket);
+
+  socket.on('createRoom', data => {
     const code = makeCode();
     rooms.set(code, new Map());
-    joinRoom(socket, code, name);
+    joinRoom(socket, code, data?.name);
   });
 
-  socket.on('joinRoom', ({ code, name }) => {
-    code = String(code || '').toUpperCase().trim();
-    if (!rooms.has(code)) {
-      socket.emit('roomError', 'Комната не найдена');
-      return;
-    }
-    joinRoom(socket, code, name);
+  socket.on('joinRoom', data => {
+    const code = String(data?.code || '').trim().toUpperCase();
+    joinRoom(socket, code, data?.name);
   });
-
-  function joinRoom(client, code, name) {
-    const room = rooms.get(code);
-
-    if (room.size >= 10) {
-      client.emit('roomError', 'Комната заполнена');
-      return;
-    }
-
-    if (client.data.roomCode) return;
-
-    const player = {
-      id: client.id,
-      name: String(name || 'Игрок').slice(0, 16),
-      x: 850,
-      y: 600
-    };
-
-    room.set(client.id, player);
-    client.data.roomCode = code;
-    client.join(code);
-
-    client.emit('roomJoined', {
-      code,
-      players: [...room.values()]
-    });
-
-    client.to(code).emit('playerJoined', player);
-  }
 
   socket.on('move', position => {
     const code = socket.data.roomCode;
-    if (!code || !rooms.has(code)) return;
+    const room = rooms.get(code);
+    const player = room?.get(socket.id);
+    if (!player || !position) return;
 
-    const player = rooms.get(code).get(socket.id);
-    if (!player) return;
+    const x = Number(position.x);
+    const y = Number(position.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    player.x = Math.max(100, Math.min(1700, Number(position.x) || player.x));
-    player.y = Math.max(-800, Math.min(1950, Number(position.y) || player.y));
+    player.x = Math.max(100, Math.min(1700, x));
+    player.y = Math.max(-800, Math.min(1950, y));
 
-    gameSystem.updatePosition(socket, player);
+    game.updatePosition(socket, player);
+
     socket.to(code).emit('playerMoved', {
-      id: socket.id,
+      id: player.id,
       x: player.x,
-      y: player.y
+      y: player.y,
+      color: player.color
     });
   });
 
   socket.on('disconnect', () => {
-    gameSystem.removePlayer(socket);
-    const code = socket.data.roomCode;
-    if (!code || !rooms.has(code)) return;
+    game.removePlayer(socket);
 
+    const code = socket.data.roomCode;
     const room = rooms.get(code);
+    if (!room) return;
+
     room.delete(socket.id);
     socket.to(code).emit('playerLeft', socket.id);
 
