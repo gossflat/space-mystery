@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const crypto = require('crypto');
+const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
@@ -99,7 +100,9 @@ io.on('connection', socket => {
   });
 });
 
-app.get('/', (req, res) => {
+app.use(express.static(path.join(__dirname, '..', 'dist')));
+
+app.get('/health', (req, res) => {
   res.send('SPACE MYSTERY SERVER ONLINE');
 });
 
