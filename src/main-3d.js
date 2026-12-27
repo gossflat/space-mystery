@@ -875,7 +875,29 @@ function endMatch(data) {
     </div>
   `;
 
-  byId('returnMenu').onclick = () => location.reload();
+  byId('returnMenu').onclick = () => {
+  panel.remove();
+  try { matchStarted = false; } catch(e) {}
+  try { gameState = null; } catch(e) {}
+  try { myRole = 'crew'; } catch(e) {}
+  try { closeTaskPanel(); } catch(e) {}
+  try {
+    remotePlayers.forEach(r => scene.remove(r.mesh));
+    remotePlayers.clear();
+    bodyMeshes.forEach(m => scene.remove(m));
+    bodyMeshes.clear();
+  } catch(e) {}
+  try {
+    socket.disconnect();
+    socket.connect();
+  } catch(e) {}
+  try {
+    if (overlay) overlay.style.display = 'flex';
+  } catch(e) {
+    const ov = document.querySelector('#overlay, #menu, #startScreen');
+    if (ov) ov.style.display = 'flex';
+  }
+};
 }
 
 function connect(mode, code) {
