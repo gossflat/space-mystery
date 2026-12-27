@@ -10,17 +10,10 @@ const TASKS = [
   { id: 'weapons', name: 'Проверить оружейную', room: 'Оружейная', x: 16, y: -24 },
   { id: 'shields', name: 'Включить щиты', room: 'Щиты', x: 17, y: 23 },
   { id: 'comms', name: 'Настроить связь', room: 'Связь', x: 22, y: 10 },
-  { id: 'cafeteria', name: 'Пополнить запасы еды', room: 'Кафетерий', x: 0, y: -25 }
+  { id: 'cafeteria', name: 'Пополнить запасы еды', room: 'Кафетерий', x: 0, y: -30 }
 ];
 
-const VENTS = [
-  { id: 'vent1', x: 450, y: 1300, next: ['vent2'] },
-  { id: 'vent2', x: 900, y: 900, next: ['vent1', 'vent3'] },
-  { id: 'vent3', x: 1350, y: 350, next: ['vent2'] },
-  { id: 'vent4', x: 450, y: 1750, next: ['vent5'] },
-  { id: 'vent5', x: 900, y: 1300, next: ['vent4', 'vent6'] },
-  { id: 'vent6', x: 1350, y: 1750, next: ['vent5'] }
-];
+const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
 
 const SABOTAGES = {
   reactor: { x: 1350, y: 350 },
@@ -188,7 +181,7 @@ function createGameSystem(io, rooms) {
         tasks: tasks.map(t => t.id),
         completed: new Set(),
         x: isBot ? p.x : 0,
-        y: isBot ? p.y : -25,
+        y: isBot ? p.y : -22,
         lastKill: 0,
         botTarget: null
       };
@@ -317,45 +310,47 @@ function createGameSystem(io, rooms) {
   }
 
   function useVent(socket, ventId) {
-    const ctx = context(socket);
-    if (!ctx) return error(socket, 'Матч не активен');
+  const ctx = context(socket);
+  if (!ctx) return error(socket, 'Матч не активен');
+  const { code, match, player } = ctx;
+  if (match.phase !== 'playing' || !player.alive) return error(socket, 'Сейчас нельзя использовать вентиляцию');
+  if (player.role !== 'impostor') return error(socket, 'Только предатель может использовать вентиляцию');
+  const vent = VENTS.find(v => v.id === ventId);
+  if (!vent) return error(socket, 'Люк не найден');
 
-    const { code, match, player } = ctx;
-    if (match.phase !== 'playing' || !player.alive || player.role !== 'impostor') {
-      return error(socket, 'Вентиляция доступна только предателю');
-    }
-
-    const vent = VENTS.find(v => v.id === ventId);
-    if (!vent) return error(socket, 'Люк не найден');
-
-    if (!player.inVent && distance(player, vent) > 120) {
-      return error(socket, 'Подойди к люку');
-    }
-
-    if (player.inVent) {
-      const current = VENTS.find(v => v.id === player.inVent);
-      if (!current?.next.includes(ventId)) return error(socket, 'Этот люк недоступен');
-    }
-
-    player.inVent = ventId;
-    player.x = vent.x;
-    player.y = vent.y;
-
-    io.to(code).emit('ventMoved', { id: player.id, ventId, inVent: true });
+  if (player.inVent) {
+    const target = VENTS.find(v => v.id === vent.to) || vent;
+    player.x = target.x;
+    player.y = target.y;
+    player.ventId = target.id;
+    io.to(code).emit('ventMoved', { id: player.id, ventId: target.id, inVent: true });
     broadcast(code, match);
+    return;
   }
+
+  if (Math.hypot(player.x - vent.x, player.y - vent.y) > 3.2) {
+    return error(socket, 'Подойди ближе к люку');
+  }
+  player.inVent = true;
+  player.ventId = vent.id;
+  player.x = vent.x;
+  player.y = vent.y;
+  io.to(code).emit('ventMoved', { id: player.id, ventId: vent.id, inVent: true });
+  broadcast(code, match);
+}
 
   function leaveVent(socket) {
-    const ctx = context(socket);
-    if (!ctx) return;
-
-    const { code, match, player } = ctx;
-    if (!player.inVent) return;
-
-    player.inVent = false;
-    io.to(code).emit('ventMoved', { id: player.id, ventId: null, inVent: false });
-    broadcast(code, match);
-  }
+  const ctx = context(socket);
+  if (!ctx) return;
+  const { code, match, player } = ctx;
+  if (!player.inVent) return;
+  const vent = VENTS.find(v => v.id === (player.ventId || 'medbay'));
+  if (vent) { player.x = vent.x; player.y = vent.y; }
+  player.inVent = false;
+  player.ventId = null;
+  io.to(code).emit('ventMoved', { id: player.id, ventId: null, inVent: false });
+  broadcast(code, match);
+}
 
   function startSabotage(socket, type) {
     const ctx = context(socket);

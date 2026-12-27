@@ -98,13 +98,13 @@ const darkMat = material(0x101e2b);
 const colliders = [];
 const labels = [];
 
-function box(x, y, z, w, h, d, mat, collide = false) {
+function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   scene.add(mesh);
-  if (collide) colliders.push({ x, z, w, d });
+  if (collide) colliders.push({ x, z, w: cw, d: cd });
   return mesh;
 }
 
@@ -210,7 +210,7 @@ const ROOM_DEFS = [
   { x: 16, z: -24, w: 10, d: 8, name: 'ОРУЖЕЙНАЯ', accent: 0x45262c, doors: ['W','S'] },
   { x: 23, z: -4, w: 10, d: 10, name: 'НАВИГАЦИЯ', accent: 0x1c3b54, doors: ['W'] },
   { x: -36, z: -4, w: 10, d: 14, name: 'РЕАКТОР', accent: 0x562121, doors: ['N','S'] },
-  { x: -17, z: 1, w: 8, d: 7, name: 'БЕЗОПАСНОСТЬ', accent: 0x1b424d, doors: ['E','N'] },
+  { x: -20, z: -2, w: 8, d: 7, name: 'БЕЗОПАСНОСТЬ', accent: 0x1b424d, doors: ['E'] },
   { x: -7.5, z: 1, w: 11, d: 8, name: 'АДМИНИСТРАЦИЯ', accent: 0x1b424d, doors: ['W','E','S'] },
   { x: 0, z: 14, w: 14, d: 14, name: 'СКЛАД', accent: 0x423427, doors: ['N','W','S'] },
   { x: -36, z: 12, w: 10, d: 10, name: 'ЭЛЕКТРИКА', accent: 0x46411c, doors: ['E'] },
@@ -218,21 +218,29 @@ const ROOM_DEFS = [
   { x: 17, z: 23, w: 10, d: 9, name: 'ЩИТЫ', accent: 0x332754, doors: ['N','W'] },
   { x: 22, z: 10, w: 8, d: 7, name: 'СВЯЗЬ', accent: 0x1a3054, doors: ['W'] }
 ];
+
 const HALL_DEFS = [
   { x: -15.5, z: -24.5, w: 13, d: 5 },
   { x: 10, z: -24.5, w: 2, d: 4 },
   { x: 0, z: -5.5, w: 4, d: 25 },
-  { x: -16, z: -7.25, w: 4, d: 9.5 },
-  { x: -9, z: 9.5, w: 4, d: 9 },
-  { x: 16, z: -0.75, w: 4, d: 38.5 },
+  { x: -16, z: -4.5, w: 4, d: 15 },
+  { x: -13.5, z: 1, w: 3, d: 4 },
+  { x: -4.75, z: 5, w: 5.5, d: 3 },
+  { x: 16, z: -0.25, w: 4, d: 40 },
   { x: -27, z: 0.5, w: 4, d: 39 },
   { x: -32.5, z: -11, w: 7, d: 4 },
   { x: -32.5, z: 3, w: 7, d: 4 },
   { x: -30, z: 12, w: 2, d: 4 },
+  { x: -17, z: 14, w: 20, d: 4 },
   { x: -5, z: 23, w: 34, d: 4 }
 ];
 
-function wallSeg(x, z, w, d, h = 3) {
+const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
+
+const WALL_H = 5;
+const CEIL_Y = 5.06;
+
+function wallSeg(x, z, w, d, h = WALL_H) {
   box(x, h / 2, z, w, h, d, wallMat, true);
 }
 
@@ -244,7 +252,7 @@ function roomBox(r) {
     box(x, -.21, z + i * (d / 6), w - 2.4, .025, .12, new THREE.MeshBasicMaterial({ color: 0x2d667a }));
   }
 
-  const t = .38, doorW = 2.4;
+  const t = .38, doorW = 2.4, doorH = 3.0;
   for (const side of ['N','S','E','W']) {
     const hasDoor = doors.includes(side);
     if (side === 'N' || side === 'S') {
@@ -253,8 +261,11 @@ function roomBox(r) {
         const seg = (w - doorW) / 2;
         wallSeg(x - (doorW / 2 + seg / 2), wz, seg, t);
         wallSeg(x + (doorW / 2 + seg / 2), wz, seg, t);
-        box(x, 2.85, wz, doorW, .1, t, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
-        box(x, .06, wz, doorW, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x2f9dc4 }));
+        box(x, (doorH + WALL_H) / 2, wz, doorW, WALL_H - doorH, t, wallMat);
+        box(x - doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
+        box(x + doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
+        box(x, doorH + .08, wz, doorW, .16, t + .2, trimMat);
+        box(x, doorH - .12, wz, doorW * .8, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
       } else {
         wallSeg(x, wz, w, t);
       }
@@ -265,8 +276,11 @@ function roomBox(r) {
         const seg = (d - doorW) / 2;
         wallSeg(wx, z - (doorW / 2 + seg / 2), t, seg);
         wallSeg(wx, z + (doorW / 2 + seg / 2), t, seg);
-        box(wx, 2.85, z, t, .1, doorW, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
-        box(wx, .06, z, t * 1.4, .06, doorW, new THREE.MeshBasicMaterial({ color: 0x2f9dc4 }));
+        box(wx, (doorH + WALL_H) / 2, z, t, WALL_H - doorH, doorW, wallMat);
+        box(wx, doorH / 2, z - doorW / 2, t + .16, doorH, .28, trimMat);
+        box(wx, doorH / 2, z + doorW / 2, t + .16, doorH, .28, trimMat);
+        box(wx, doorH + .08, z, t + .2, .16, doorW, trimMat);
+        box(wx, doorH - .12, z, t * 1.4, .06, doorW * .8, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
       } else {
         wallSeg(wx, z, t, d);
       }
@@ -274,13 +288,14 @@ function roomBox(r) {
     }
   }
 
+  box(x, CEIL_Y, z, w, .12, d, material(0x0a1622, .95, .05));
   const ceil = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
-  box(x, 2.82, z, w * .55, .06, .5, ceil);
-  box(x, 2.82, z - d * .28, w * .4, .06, .32, ceil);
-  box(x, 2.82, z + d * .28, w * .4, .06, .32, ceil);
+  box(x, CEIL_Y - .1, z, w * .5, .05, .5, ceil);
+  box(x, CEIL_Y - .1, z - d * .28, w * .38, .05, .3, ceil);
+  box(x, CEIL_Y - .1, z + d * .28, w * .38, .05, .3, ceil);
 
   const label = makeText(name);
-  label.position.set(x, 3.15, z);
+  label.position.set(x, 3.2, z);
   label.scale.set(6.8, 1.7, 1);
   scene.add(label);
   labels.push(label);
@@ -293,11 +308,11 @@ function hall(h) {
   box(h.x, -.23, h.z, Math.max(.4, h.w - .8), .03, Math.max(.4, h.d - .8), material(0x14293a, .95, .05));
   if (h.w >= h.d) {
     for (let dx = -h.w / 2 + 1.5; dx <= h.w / 2 - 1.5; dx += 3) {
-      box(h.x + dx, 2.86, h.z, 1.1, .06, .26, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
+      box(h.x + dx, 3.05, h.z, 1.1, .05, .26, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
     }
   } else {
     for (let dz = -h.d / 2 + 1.5; dz <= h.d / 2 - 1.5; dz += 3) {
-      box(h.x, 2.86, h.z + dz, .26, .06, 1.1, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
+      box(h.x, 3.05, h.z + dz, .26, .05, 1.1, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
     }
   }
 }
@@ -306,29 +321,33 @@ function decorateRoom(r) {
   const n = (r.name || '').toLowerCase();
   const x = r.x, z = r.z, w = r.w, d = r.d;
   if (n.includes('кафетер')) {
-    for (const dz of [-3, 0, 3]) {
-      box(x, .75, z + dz, w * .55, .22, 1.4, material(0x8fa9bb));
-      box(x, .15, z + dz, w * .55, .3, .9, material(0x36556b));
+    for (const dz of [-27, -24.5, -22]) {
+      for (const dx of [-4.8, 4.8]) {
+        box(x + dx, .75, dz, 4.6, .22, 1.3, material(0x8fa9bb), true, 4.3, 1.15);
+        box(x + dx, .15, dz, 4.6, .3, .9, material(0x36556b));
+      }
     }
-    for (let i = -2; i <= 2; i++) box(x + i * 3, 2.3, z - d * .32, .3, .18, 2.2, new THREE.MeshBasicMaterial({ color: 0x6fd6ff }));
+    for (let i = -2; i <= 2; i++) box(x + i * 3, 3.8, z - d * .32, .3, .18, 2.2, new THREE.MeshBasicMaterial({ color: 0x6fd6ff }));
   } else if (n.includes('мед')) {
     for (const dx of [-2.2, 2.2]) {
-      box(x + dx, .55, z, 2.2, .45, 1.2, material(0xc7dce5));
+      box(x + dx, .55, z, 2.2, .45, 1.2, material(0xc7dce5), true, 1.9, 1.0);
       box(x + dx, .82, z, 2.0, .16, 1.0, material(0x4a8aa3));
       box(x + dx, 1.4, z - 1.2, .5, .8, .15, new THREE.MeshBasicMaterial({ color: 0x4fe0b0 }));
     }
     box(x, .1, z + 3.2, 4, .08, .5, new THREE.MeshBasicMaterial({ color: 0x2f9dc4 }));
   } else if (n.includes('реактор')) {
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.6, 16), new THREE.MeshStandardMaterial({ color: 0xff5a5a, emissive: 0xff2a2a, emissiveIntensity: 1.4 }));
-    core.position.set(x, 1.3, z);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.8, 16), new THREE.MeshStandardMaterial({ color: 0xff5a5a, emissive: 0xff2a2a, emissiveIntensity: 1.4 }));
+    core.position.set(x, 1.4, z);
+    core.castShadow = true;
     scene.add(core);
+    colliders.push({ x, z, w: 2.3, d: 2.3 });
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2;
-      box(x + Math.cos(a) * 3.2, 1, z + Math.sin(a) * 3.2, .6, 2, .6, material(0x6a8294, .35, .7));
+      box(x + Math.cos(a) * 3.2, 1, z + Math.sin(a) * 3.2, .6, 2, .6, material(0x6a8294, .35, .7), true, .5, .5);
     }
   } else if (n.includes('электр')) {
     for (let dx = -3; dx <= 3; dx += 3) {
-      box(x + dx, 1.1, z - d * .32, 2, 2.0, .5, material(0x2c4457));
+      box(x + dx, 1.1, z - d * .32, 2, 2.0, .5, material(0x2c4457), true, 1.8, .45);
       box(x + dx, 1.4, z - d * .32 + .28, 1.2, .5, .08, new THREE.MeshBasicMaterial({ color: dx === 0 ? 0xffc65c : 0x4fe0b0 }));
     }
     box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x3a4f40 }));
@@ -341,11 +360,11 @@ function decorateRoom(r) {
     }
   } else if (n.includes('оруж')) {
     for (const dx of [-2.5, 2.5]) {
-      box(x + dx, .75, z, 2.2, .3, 1.4, material(0x3b586d));
+      box(x + dx, .75, z, 2.2, .3, 1.4, material(0x3b586d), true, 2.0, 1.2);
       box(x + dx, 1.25, z - 1.1, 1.6, .5, .18, new THREE.MeshBasicMaterial({ color: 0xffc65c }));
     }
   } else if (n.includes('навигац')) {
-    box(x, .8, z, w * .65, .3, 1.6, material(0x37566b));
+    box(x, .8, z, w * .65, .3, 1.6, material(0x37566b), true, w * .6, 1.4);
     box(x, 1.15, z, w * .55, .3, .25, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
   } else if (n.includes('щит')) {
     for (let i = 0; i < 3; i++) {
@@ -354,34 +373,44 @@ function decorateRoom(r) {
       scene.add(ring);
     }
   } else if (n.includes('админ')) {
-    box(x, .75, z, 4.2, .3, 2.2, material(0x3b586d));
+    box(x, .75, z, 4.2, .3, 2.2, material(0x3b586d), true, 3.8, 1.8);
     box(x, 1.05, z, 3.4, .35, .3, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
   } else if (n.includes('двигател')) {
     for (const dx of [-2.5, 2.5]) {
       const eng = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3.2, 14), material(0x41586a, .4, .6));
       eng.rotation.z = Math.PI / 2;
       eng.position.set(x + dx, .9, z);
+      eng.castShadow = true;
       scene.add(eng);
+      colliders.push({ x: x + dx, z, w: 2.6, d: 1.7 });
       box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xff8a5c }));
     }
   } else if (n.includes('связ')) {
-    box(x, .85, z, w * .6, 1.1, 1.2, material(0x2c4457));
+    box(x, .85, z, w * .6, 1.1, 1.2, material(0x2c4457), true, w * .55, 1.0);
     box(x, 1.1, z + .65, w * .45, .5, .1, new THREE.MeshBasicMaterial({ color: 0x52e6bb }));
   } else if (n.includes('безопасн')) {
-    box(x, .8, z, w * .55, .3, 1.6, material(0x37566b));
+    box(x, .8, z, w * .55, .3, 1.6, material(0x37566b), true, w * .5, 1.4);
     box(x, 1.15, z, w * .45, .35, .25, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
   }
 }
 
 function buildShip() {
-  box(0, -.72, 0, 78, .25, 68, material(0x08131e));
+  box(0, -.72, 0, 86, .25, 72, material(0x08131e));
   for (const h of HALL_DEFS) hall(h);
   for (const r of ROOM_DEFS) roomBox(r);
 
-  const hull = [
-    [-43, 0, .5, 68], [32, 0, .5, 68], [0, -33, 76, .5], [0, 32, 76, .5]
-  ];
-  for (const [hx, hz, hw, hd] of hull) wallSeg(hx, hz, hw, hd, 2.2);
+  for (const v of VENTS) {
+    box(v.x, .07, v.y, 1.6, .1, 1.6, material(0x1a2f3d, .7, .4));
+    box(v.x, .13, v.y, 1.35, .04, 1.35, material(0x0a1622, .8, .3));
+    for (let i = -1; i <= 1; i++) {
+      box(v.x + i * .42, .16, v.y, .18, .03, 1.15, new THREE.MeshBasicMaterial({ color: 0x4fe0b0 }));
+    }
+  }
+
+  wallSeg(-43, 0, .5, 70, 5);
+  wallSeg(32, 0, .5, 70, 5);
+  wallSeg(0, -33, 76, .5, 5);
+  wallSeg(0, 32, 76, .5, 5);
 }
 
 buildShip();
@@ -564,8 +593,8 @@ let currentTask = null;
 let ventId = null;
 let lastMove = 0;
 let cameraYaw = 0;
-let cameraDistance = 6.2;
-let cameraPitch = 0.62;
+let cameraDistance = 5.6;
+let cameraPitch = 0.55;
 let activePointers = new Map();
 let pinchDist = 0;
 let cameraDrag = null;
@@ -605,6 +634,39 @@ miniCanvas.style.cssText = 'width:112px;height:176px;display:block';
 miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
+let discoveredRooms = new Set();
+let killReadyAt = 0;
+let lastHudTick = 0;
+const SABOTAGE_INFO = {
+  reactor: { name: 'РЕАКТОР', loc: 'Реактор', x: -36, z: -4 },
+  lights: { name: 'ЭЛЕКТРИКА', loc: 'Электрика', x: -36, z: 12 },
+  oxygen: { name: 'КИСЛОРОД', loc: 'Медблок', x: -16, z: -17 },
+  communications: { name: 'СВЯЗЬ', loc: 'Связь', x: 22, z: 10 }
+};
+
+const locEl = document.createElement('div');
+locEl.className = 'panel';
+locEl.style.cssText = 'position:absolute;top:58px;left:8px;font-size:12px;padding:6px 10px;pointer-events:none';
+hud.appendChild(locEl);
+
+const taskHintEl = document.createElement('div');
+taskHintEl.style.cssText = 'position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:none';
+hud.appendChild(taskHintEl);
+
+const sabotageBanner = document.createElement('div');
+sabotageBanner.style.cssText = 'position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#5a1515ee;border:1px solid #ff6b6b;padding:8px 16px;border-radius:10px;font-size:14px;font-weight:bold;display:none;pointer-events:none;color:#ffd7d7';
+hud.appendChild(sabotageBanner);
+
+function currentRoomName() {
+  for (const r of ROOM_DEFS) {
+    if (Math.abs(player.position.x - r.x) <= r.w / 2 + 1.2 &&
+        Math.abs(player.position.z - r.z) <= r.d / 2 + 1.2) {
+      return r.name;
+    }
+  }
+  return 'КОРИДОР';
+}
+
 function drawMinimap() {
   const ctx = miniCanvas.getContext('2d');
   if (!ctx) return;
@@ -621,16 +683,22 @@ function drawMinimap() {
   const tz = z => oz + (z - minZ) * k;
 
   for (const h of HALL_DEFS) {
-    ctx.fillStyle = '#0b2434';
+    ctx.fillStyle = '#0a2130';
     ctx.fillRect(tx(h.x - h.w / 2), tz(h.z - h.d / 2), h.w * k, h.d * k);
   }
   for (const r of ROOM_DEFS) {
-    const col = '#' + Number(r.accent).toString(16).padStart(6, '0');
-    ctx.fillStyle = col;
+    const known = discoveredRooms.has(r.name);
+    ctx.fillStyle = known ? '#' + Number(r.accent).toString(16).padStart(6, '0') : '#071420';
     ctx.fillRect(tx(r.x - r.w / 2), tz(r.z - r.d / 2), r.w * k, r.d * k);
-    ctx.strokeStyle = '#4a8ca8';
+    ctx.strokeStyle = known ? '#4a8ca8' : '#1a3444';
     ctx.lineWidth = 1;
     ctx.strokeRect(tx(r.x - r.w / 2), tz(r.z - r.d / 2), r.w * k, r.d * k);
+    if (known) {
+      ctx.fillStyle = '#8fd6ee';
+      ctx.font = '6px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(r.name.slice(0, 8), tx(r.x), tz(r.z) + 2);
+    }
   }
 
   if (assignedTasks) {
@@ -638,7 +706,7 @@ function drawMinimap() {
       if (t.done || !Number.isFinite(Number(t.x))) continue;
       ctx.fillStyle = '#ffd54a';
       ctx.beginPath();
-      ctx.arc(tx(Number(t.x)), tz(Number(t.y)), 2.2, 0, Math.PI * 2);
+      ctx.arc(tx(Number(t.x)), tz(Number(t.y)), 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -655,6 +723,16 @@ function drawMinimap() {
       ctx.moveTo(bx + 3, bz - 3);
       ctx.lineTo(bx - 3, bz + 3);
       ctx.stroke();
+    }
+  }
+
+  if (gameState && gameState.sabotage && SABOTAGE_INFO[gameState.sabotage.type]) {
+    const si = SABOTAGE_INFO[gameState.sabotage.type];
+    if (Math.floor(Date.now() / 400) % 2 === 0) {
+      ctx.fillStyle = '#ff4d4d';
+      ctx.beginPath();
+      ctx.arc(tx(si.x), tz(si.z), 3.2, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -991,20 +1069,25 @@ function showTaskList() {
   taskPanel.style.display = 'block';
   taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
-
   if (!assignedTasks.length) {
     list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
   }
-
   for (const task of assignedTasks) {
+    const dist = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
     const b = document.createElement('button');
-    b.textContent = (task.done ? '✓ ' : '□ ') + task.name + ' — ' + task.room;
+    b.textContent = (task.done ? '✓ ' : '□ ') + task.name + ' — ' + task.room + (task.done ? '' : ' • ' + Math.round(dist) + 'м');
     b.disabled = !!task.done;
     b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left';
-    b.onclick = () => openTask(task);
+    b.onclick = () => {
+      const d = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
+      if (d > 3.2) {
+        say('Слишком далеко. Подойди к комнате «' + task.room + '»');
+        return;
+      }
+      openTask(task);
+    };
     list.appendChild(b);
   }
-
   const close = document.createElement('button');
   close.textContent = 'Закрыть';
   close.onclick = closeTaskPanel;
@@ -1292,59 +1375,82 @@ function showSabotage() {
   taskPanel.appendChild(close);
 }
 
+
+
+function reportNearbyBody() {
+  const body = nearestBody();
+  if (body && body.distance < 2.6) {
+    socket.emit('reportBody', body.id);
+  } else {
+    say('Рядом нет тела');
+  }
+}
+
+function fixSabotageAttempt() {
+  if (!gameState || !gameState.sabotage) return;
+  const type = gameState.sabotage.type;
+  const info = SABOTAGE_INFO[type];
+  if (!info) return;
+  const d = Math.hypot(player.position.x - info.x, player.position.z - info.z);
+  if (d > 3.4) {
+    say('Подойди к месту саботажа: ' + info.loc);
+    return;
+  }
+  socket.emit('fixSabotage', type);
+}
+
+function killAttempt() {
+  if (Date.now() < killReadyAt) {
+    say('Перезарядка убийства: ' + Math.ceil((killReadyAt - Date.now()) / 1000) + 'с');
+    return;
+  }
+  const target = nearestPlayer();
+  if (!target || target.distance > 2.6) {
+    say('Рядом нет цели');
+    return;
+  }
+  socket.emit('eliminatePlayer', target.id);
+  killReadyAt = Date.now() + 25000;
+  say('Убийство');
+}
+
 function nearbyAction() {
   if (myRole === 'impostor') {
-    const vent = nearestVent();
-    if (vent) {
-      socket.emit('useVent', vent.id);
-      return;
-    }
-
     const body = nearestBody();
-    if (body) {
+    if (body && body.distance < 2.6) {
       socket.emit('reportBody', body.id);
       return;
     }
-
     const target = nearestPlayer();
-    if (target && target.distance < 2.3) {
-      socket.emit('eliminatePlayer', target.id);
+    if (target && target.distance < 2.6) {
+      killAttempt();
       return;
     }
-
-    say('Подойди к игроку или люку');
+    say('Подойди к игроку или телу');
     return;
   }
 
   const task = assignedTasks.find(t =>
-    !t.done && distance(player.position, worldPosition(t.x, t.y)) < 3
+    !t.done && Number.isFinite(Number(t.x)) && distance(player.position, worldPosition(t.x, t.y)) < 3.2
   );
-
   if (task) {
     openTask(task);
     return;
   }
 
   const body = nearestBody();
-  if (body) {
+  if (body && body.distance < 2.6) {
     socket.emit('reportBody', body.id);
     return;
   }
 
-  if (gameState?.sabotage) {
-    const locations = {
-      reactor: { x: -36, z: -4 },
-      lights: { x: -36, z: 12 },
-      oxygen: { x: -16, z: -17 },
-      communications: { x: 22, z: 10 }
-    };
-    const location = locations[gameState.sabotage.type];
-    if (location && distance(player.position, location) < 3.3) {
+  if (gameState && gameState.sabotage) {
+    const info = SABOTAGE_INFO[gameState.sabotage.type];
+    if (info && Math.hypot(player.position.x - info.x, player.position.z - info.z) < 3.4) {
       socket.emit('fixSabotage', gameState.sabotage.type);
       return;
     }
   }
-
   say('Рядом нет доступного действия');
 }
 
@@ -1374,19 +1480,39 @@ function refreshControls() {
 
   button('Задания', showTaskList);
   button('Действие', nearbyAction, 'action');
+  button('Репорт', reportNearbyBody);
   button('Собрание', () => socket.emit('callMeeting'), 'action');
 
   if (myRole === 'impostor') {
+    const kb = document.createElement('button');
+    kb.id = 'btnKill';
+    kb.className = 'danger';
+    kb.textContent = 'Убить';
+    kb.onclick = killAttempt;
+    controls.appendChild(kb);
+
     button('Саботаж', showSabotage, 'danger');
-    button(ventId ? 'Выйти из люка' : 'Вентиляция', () => {
-      if (ventId) socket.emit('leaveVent');
-      else {
+    if (ventId) {
+      button('Выйти из люка', () => socket.emit('leaveVent'), 'good');
+      button('Сменить люк', () => socket.emit('useVent', ventId));
+    } else {
+      button('Вентиляция', () => {
         const vent = nearestVent();
         if (vent) socket.emit('useVent', vent.id);
-        else say('Подойди к люку');
-      }
-    });
+        else say('Подойди к люку (зелёная решётка)');
+      });
+    }
   }
+
+  if (gameState && gameState.sabotage) {
+    const fb = document.createElement('button');
+    fb.id = 'btnFix';
+    fb.className = 'good';
+    fb.textContent = 'Устранить';
+    fb.onclick = fixSabotageAttempt;
+    controls.appendChild(fb);
+  }
+
   button('Выйти', leaveMatch, 'danger');
 }
 
@@ -1554,7 +1680,7 @@ function connect(mode, code) {
   socket.on('gameStarted', data => {
     matchStarted = true;
     hud.style.display = 'block';
-    player.position.set(0, 0, -25);
+    player.position.set(0, 0, -22);
     if (socket) socket.emit('move', serverPosition());
     lobbyPanel.style.display = 'none';
     if (data?.players) syncPlayers(data.players);
@@ -1587,8 +1713,8 @@ function connect(mode, code) {
     updateTaskInfo();
   });
 
-  socket.on('sabotageStarted', data => say('САБОТАЖ: ' + data.type));
-  socket.on('sabotageFixed', () => say('Саботаж устранён'));
+  socket.on('sabotageStarted', data => { say('САБОТАЖ: ' + data.type); refreshControls(); });
+  socket.on('sabotageFixed', () => { say('Саботаж устранён'); refreshControls(); });
 
   socket.on('ventMoved', data => {
     if (data.id === myId) {
@@ -1616,6 +1742,8 @@ function connect(mode, code) {
     if (data.id === myId) {
       player.visible = false;
       say('Тебя устранили. Наблюдай за игрой.');
+    } else if (myRole === 'impostor') {
+      killReadyAt = Date.now() + 25000;
     }
   });
 
@@ -1684,7 +1812,7 @@ renderer.domElement.addEventListener('pointermove', event => {
     const pts = [...activePointers.values()];
     const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
     if (pinchDist > 0) {
-      cameraDistance = THREE.MathUtils.clamp(cameraDistance - (dist - pinchDist) * 0.02, 3.2, 12);
+      cameraDistance = THREE.MathUtils.clamp(cameraDistance - (dist - pinchDist) * 0.02, 3.2, 7.5);
     }
     pinchDist = dist;
     return;
@@ -1695,7 +1823,7 @@ renderer.domElement.addEventListener('pointermove', event => {
     cameraDrag.x = event.clientX;
     cameraDrag.y = event.clientY;
     cameraYaw -= dx * 0.008;
-    cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.28, 1.32);
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.22, 0.62);
   }
 });
 const releasePointer = event => {
@@ -1706,7 +1834,7 @@ const releasePointer = event => {
 renderer.domElement.addEventListener('pointerup', releasePointer);
 renderer.domElement.addEventListener('pointercancel', releasePointer);
 renderer.domElement.addEventListener('wheel', event => {
-  cameraDistance = THREE.MathUtils.clamp(cameraDistance + event.deltaY * .015, 3.2, 12);
+  cameraDistance = THREE.MathUtils.clamp(cameraDistance + event.deltaY * .015, 3.2, 7.5);
 }, { passive: true });
 
 function blocked(x, z) {
@@ -1715,6 +1843,50 @@ function blocked(x, z) {
         Math.abs(z - c.z) < c.d / 2 + .48) return true;
   }
   return false;
+}
+
+function updateHudDynamic() {
+  const now = Date.now();
+  if (now - lastHudTick < 150) return;
+  lastHudTick = now;
+
+  const room = currentRoomName();
+  if (room !== 'КОРИДОР') discoveredRooms.add(room);
+  locEl.textContent = 'ЛОКАЦИЯ: ' + room;
+
+  let nearTask = null;
+  for (const t of assignedTasks) {
+    if (t.done || !Number.isFinite(Number(t.x))) continue;
+    const d = distance(player.position, worldPosition(t.x, t.y));
+    if (d < 3.2) { nearTask = t; break; }
+  }
+  if (nearTask) {
+    taskHintEl.style.display = 'block';
+    taskHintEl.textContent = 'Рядом: ' + nearTask.name + ' — нажми «Действие»';
+  } else {
+    taskHintEl.style.display = 'none';
+  }
+
+  if (gameState && gameState.sabotage) {
+    const info = SABOTAGE_INFO[gameState.sabotage.type];
+    sabotageBanner.style.display = 'block';
+    sabotageBanner.textContent = '⚠ САБОТАЖ: ' + (info ? info.name + ' — устранить в «' + info.loc + '»' : gameState.sabotage.type);
+  } else {
+    sabotageBanner.style.display = 'none';
+  }
+
+  const kb = byId('btnKill');
+  if (kb) {
+    const rem = Math.max(0, killReadyAt - now);
+    if (rem > 0) {
+      kb.disabled = true;
+      kb.textContent = 'Убить ' + Math.ceil(rem / 1000) + 'с';
+    } else {
+      kb.disabled = false;
+      const target = nearestPlayer();
+      kb.textContent = target && target.distance < 2.6 ? 'Убить (цель!)' : 'Убить';
+    }
+  }
 }
 
 function animate() {
@@ -1733,16 +1905,12 @@ function animate() {
     const length = Math.hypot(forward, side) || 1;
     const f = forward / length;
     const s = side / length;
-
     const dx = (s * Math.cos(cameraYaw) - f * Math.sin(cameraYaw)) * .105;
     const dz = (-s * Math.sin(cameraYaw) - f * Math.cos(cameraYaw)) * .105;
-
     const nx = player.position.x + dx;
     const nz = player.position.z + dz;
-
     if (!blocked(nx, player.position.z)) { player.position.x = nx; movedNow = true; }
     if (!blocked(player.position.x, nz)) { player.position.z = nz; movedNow = true; }
-
     player.rotation.y = Math.atan2(dx, dz);
   }
 
@@ -1758,9 +1926,7 @@ function animate() {
       if (info.name && m.userData.name !== info.name) setCharacterName(m, info.name);
       if (Number.isFinite(Number(info.color)) && m.userData._color !== Number(info.color)) setCharacterColor(m, info.color);
     }
-    if (m.userData.targetPos) {
-      m.position.lerp(m.userData.targetPos, 0.22);
-    }
+    if (m.userData.targetPos) m.position.lerp(m.userData.targetPos, 0.22);
     const dxm = m.position.x - m.userData.lastPos.x;
     const dzm = m.position.z - m.userData.lastPos.z;
     const dd = dxm * dxm + dzm * dzm;
@@ -1773,7 +1939,7 @@ function animate() {
     m.userData.lastPos.copy(m.position);
   });
 
-  if (socket?.connected && matchStarted && Date.now() - lastMove > 70) {
+  if (socket && socket.connected && matchStarted && Date.now() - lastMove > 70) {
     lastMove = Date.now();
     socket.emit('move', serverPosition());
   }
@@ -1783,9 +1949,10 @@ function animate() {
   const cx = target.x + Math.sin(cameraYaw) * horiz;
   const cz = target.z + Math.cos(cameraYaw) * horiz;
   const cy = Math.sin(cameraPitch) * cameraDistance + 0.6;
-  camera.position.lerp(new THREE.Vector3(cx, cy, cz), .16);
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.16);
   camera.lookAt(target);
 
+  updateHudDynamic();
   drawMinimap();
   renderer.render(scene, camera);
 }
