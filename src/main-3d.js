@@ -337,6 +337,7 @@ const stick = byId('stick');
 const knob = byId('knob');
 const taskPanel = byId('taskPanel');
 const meetingPanel = byId('meetingPanel');
+hud.style.display = 'none';
 document.body.appendChild(taskPanel);
 document.body.appendChild(meetingPanel);
 taskPanel.style.position = 'fixed';
@@ -345,6 +346,27 @@ meetingPanel.style.position = 'fixed';
 const lobbyPanel = $('div',
   'display:none;position:fixed;inset:0;z-index:25;background:#030b13ed;align-items:center;justify-content:center;padding:18px;overflow:auto'
 );
+lobbyPanel.addEventListener('click', e => {
+  if (e.target && e.target.id === 'lobbyLeave') {
+    try { if (socket) { socket.disconnect(); socket = null; } } catch (err) {}
+    matchStarted = false;
+    gameState = null;
+    myRole = 'crew';
+    assignedTasks = [];
+    completedTasks = 0;
+    totalTasks = 0;
+    roomPlayers = [];
+    isRoomHost = false;
+    currentRoomCode = '';
+    try { remotePlayers.forEach(r => scene.remove(r.mesh)); remotePlayers.clear(); } catch (err) {}
+    try { bodyMeshes.forEach(m => scene.remove(m)); bodyMeshes.clear(); } catch (err) {}
+    lobbyPanel.style.display = 'none';
+    taskPanel.style.display = 'none';
+    meetingPanel.style.display = 'none';
+    hud.style.display = 'none';
+    overlay.style.display = 'flex';
+  }
+});
 lobbyPanel.innerHTML = `
 <div class="panel" style="width:min(420px,96vw);text-align:center;padding:22px">
   <h2 style="color:#67d8ff">ЛОББИ КОМНАТЫ</h2>
@@ -354,6 +376,7 @@ lobbyPanel.innerHTML = `
   <div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>
   <p id="lobbyHint" style="color:#9bb8cc;font-size:13px;margin:12px">Ожидание игроков...</p>
   <button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>
+  <button id="lobbyLeave" class="danger" style="width:100%;margin-top:8px">ВЫЙТИ ИЗ ЛОББИ</button>
 </div>`;
 
 function say(text) {
@@ -883,6 +906,7 @@ function showMeeting(data) {
 
 function endMatch(data) {
   matchStarted = false;
+  hud.style.display = 'none';
   closeTaskPanel();
   meetingPanel.style.display = 'none';
   lobbyPanel.style.display = 'none';
@@ -936,7 +960,8 @@ function endMatch(data) {
       currentRoomCode = '';
     } catch (e) {}
     try {
-      if (overlay) overlay.style.display = 'flex';
+      hud.style.display = 'none';
+    if (overlay) overlay.style.display = 'flex';
     } catch (e) {}
   };
 }
@@ -1014,6 +1039,7 @@ function connect(mode, code) {
 
   socket.on('gameStarted', data => {
     matchStarted = true;
+    hud.style.display = 'block';
     lobbyPanel.style.display = 'none';
     if (data?.players) syncPlayers(data.players);
     refreshControls();
