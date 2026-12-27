@@ -10,6 +10,7 @@ const style = document.createElement('style');
 style.textContent = `
 *{box-sizing:border-box}
 button,input{font:inherit}
+button,input,.panel{touch-action:manipulation}
 button{border:1px solid #54718c;background:#142b40;color:white;border-radius:10px;padding:11px 14px;font-weight:bold}
 button:active{background:#28628b}
 button:disabled{opacity:.4}
@@ -306,7 +307,10 @@ let currentTask = null;
 let ventId = null;
 let lastMove = 0;
 let cameraYaw = 0;
-let cameraDistance = 15;
+let cameraDistance = 6.2;
+let cameraPitch = 0.62;
+let activePointers = new Map();
+let pinchDist = 0;
 let cameraDrag = null;
 let scanTimer = null;
 let cardTimer = null;
@@ -319,11 +323,11 @@ hud.innerHTML = `
 <div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:43vw">Задания: 0/0</div>
 <div id="message" style="position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
 <div id="controls" style="position:absolute;bottom:12px;right:12px;display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:52vw"></div>
-<div id="stick" style="position:absolute;bottom:18px;left:18px;width:116px;height:116px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
-  <div id="knob" style="position:absolute;width:44px;height:44px;left:34px;top:34px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
+<div id="stick" style="position:absolute;bottom:24px;left:24px;width:144px;height:144px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
+  <div id="knob" style="position:absolute;width:56px;height:56px;left:44px;top:44px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
 </div>
-<div id="taskPanel" class="panel" style="display:none;pointer-events:auto;position:absolute;inset:8%;max-width:460px;margin:auto;overflow:auto;text-align:center;max-height:84%"></div>
-<div id="meetingPanel" class="panel" style="display:none;pointer-events:auto;position:absolute;inset:5%;max-width:500px;margin:auto;overflow:auto;text-align:center;max-height:90%"></div>
+<div id="taskPanel" class="panel" style="display:none;pointer-events:auto;position:fixed;inset:4%;max-width:520px;margin:auto;overflow:auto;text-align:center;max-height:92%;z-index:20;background:#071522f5"></div>
+<div id="meetingPanel" class="panel" style="display:none;pointer-events:auto;position:fixed;inset:4%;max-width:520px;margin:auto;overflow:auto;text-align:center;max-height:92%;z-index:20;background:#071522f5"></div>
 `;
 const topInfo = byId('topInfo');
 const taskInfo = byId('taskInfo');
@@ -333,6 +337,10 @@ const stick = byId('stick');
 const knob = byId('knob');
 const taskPanel = byId('taskPanel');
 const meetingPanel = byId('meetingPanel');
+document.body.appendChild(taskPanel);
+document.body.appendChild(meetingPanel);
+taskPanel.style.position = 'fixed';
+meetingPanel.style.position = 'fixed';
 
 const lobbyPanel = $('div',
   'display:none;position:fixed;inset:0;z-index:25;background:#030b13ed;align-items:center;justify-content:center;padding:18px;overflow:auto'
@@ -565,6 +573,19 @@ function nearestVent() {
   return bestDistance < 2.5 ? best : null;
 }
 
+function lockGameInput(lock) {
+  try {
+    if (stick) stick.style.pointerEvents = lock ? 'none' : 'auto';
+    if (controls) controls.style.pointerEvents = lock ? 'none' : 'auto';
+    if (lock) {
+      joyActive = false;
+      joystick.x = 0;
+      joystick.y = 0;
+      knob.style.transform = 'translate(0px,0px)';
+    }
+  } catch (e) {}
+}
+
 function closeTaskPanel() {
   taskPanel.style.display = 'none';
   currentTask = null;
@@ -572,9 +593,11 @@ function closeTaskPanel() {
   if (cardTimer) clearTimeout(cardTimer);
   scanTimer = null;
   cardTimer = null;
+  lockGameInput(false);
 }
 
 function showTaskList() {
+  lockGameInput(true);
   taskPanel.style.display = 'block';
   taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
@@ -600,11 +623,14 @@ function showTaskList() {
 
 function finishTask(task) {
   if (!task || task.done) return;
+  task.done = true;
+  updateTaskInfo();
   socket.emit('completeTask', task.id);
   closeTaskPanel();
 }
 
 function openTask(task) {
+  lockGameInput(true);
   if (myRole === 'impostor') {
     say('Предатель не выполняет задания');
     return;
@@ -876,28 +902,43 @@ function endMatch(data) {
   `;
 
   byId('returnMenu').onclick = () => {
-  panel.remove();
-  try { matchStarted = false; } catch(e) {}
-  try { gameState = null; } catch(e) {}
-  try { myRole = 'crew'; } catch(e) {}
-  try { closeTaskPanel(); } catch(e) {}
-  try {
-    remotePlayers.forEach(r => scene.remove(r.mesh));
-    remotePlayers.clear();
-    bodyMeshes.forEach(m => scene.remove(m));
-    bodyMeshes.clear();
-  } catch(e) {}
-  try {
-    socket.disconnect();
-    socket.connect();
-  } catch(e) {}
-  try {
-    if (overlay) overlay.style.display = 'flex';
-  } catch(e) {
-    const ov = document.querySelector('#overlay, #menu, #startScreen');
-    if (ov) ov.style.display = 'flex';
-  }
-};
+    panel.remove();
+    try {
+      matchStarted = false;
+      gameState = null;
+      myRole = 'crew';
+      assignedTasks = [];
+      completedTasks = 0;
+      totalTasks = 0;
+    } catch (e) {}
+    try {
+      closeTaskPanel();
+      meetingPanel.style.display = 'none';
+      lobbyPanel.style.display = 'none';
+    } catch (e) {}
+    try { refreshControls(); } catch (e) {}
+    try {
+      remotePlayers.forEach(r => scene.remove(r.mesh));
+      remotePlayers.clear();
+      bodyMeshes.forEach(m => scene.remove(m));
+      bodyMeshes.clear();
+    } catch (e) {}
+    try {
+      player.visible = true;
+      player.position.set(0, 0, 0);
+    } catch (e) {}
+    try {
+      if (socket) { socket.disconnect(); socket = null; }
+    } catch (e) {}
+    try {
+      roomPlayers = [];
+      isRoomHost = false;
+      currentRoomCode = '';
+    } catch (e) {}
+    try {
+      if (overlay) overlay.style.display = 'flex';
+    } catch (e) {}
+  };
 }
 
 function connect(mode, code) {
@@ -1053,7 +1094,7 @@ function setJoystick(event) {
   const dx = event.clientX - (rect.left + rect.width / 2);
   const dy = event.clientY - (rect.top + rect.height / 2);
   const length = Math.hypot(dx, dy);
-  const max = 39;
+  const max = 46;
   const scale = Math.min(1, max / (length || 1));
 
   joystick.x = dx * scale / max;
@@ -1083,26 +1124,47 @@ addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 renderer.domElement.addEventListener('pointerdown', event => {
-  if (event.pointerType === 'mouse' || event.pointerType === 'touch') {
-    cameraDrag = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    renderer.domElement.setPointerCapture?.(event.pointerId);
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (activePointers.size === 1) {
+    cameraDrag = { x: event.clientX, y: event.clientY };
+  } else if (activePointers.size === 2) {
+    cameraDrag = null;
+    const pts = [...activePointers.values()];
+    pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
   }
 });
-
 renderer.domElement.addEventListener('pointermove', event => {
-  if (!cameraDrag || cameraDrag.id !== event.pointerId) return;
-  const dx = event.clientX - cameraDrag.x;
-  cameraYaw -= dx * .008;
-  cameraDrag.x = event.clientX;
-  cameraDrag.y = event.clientY;
+  if (activePointers.has(event.pointerId)) {
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  }
+  if (activePointers.size === 2) {
+    const pts = [...activePointers.values()];
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (pinchDist > 0) {
+      cameraDistance = THREE.MathUtils.clamp(cameraDistance - (dist - pinchDist) * 0.02, 3.2, 12);
+    }
+    pinchDist = dist;
+    return;
+  }
+  if (cameraDrag) {
+    const dx = event.clientX - cameraDrag.x;
+    const dy = event.clientY - cameraDrag.y;
+    cameraDrag.x = event.clientX;
+    cameraDrag.y = event.clientY;
+    cameraYaw -= dx * 0.008;
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.28, 1.32);
+  }
 });
-
-renderer.domElement.addEventListener('pointerup', () => cameraDrag = null);
-renderer.domElement.addEventListener('pointercancel', () => cameraDrag = null);
-
+const releasePointer = event => {
+  activePointers.delete(event.pointerId);
+  if (activePointers.size < 2) pinchDist = 0;
+  if (activePointers.size === 0) cameraDrag = null;
+};
+renderer.domElement.addEventListener('pointerup', releasePointer);
+renderer.domElement.addEventListener('pointercancel', releasePointer);
 renderer.domElement.addEventListener('wheel', event => {
-  cameraDistance = THREE.MathUtils.clamp(cameraDistance + event.deltaY * .025, 9, 25);
-});
+  cameraDistance = THREE.MathUtils.clamp(cameraDistance + event.deltaY * .015, 3.2, 12);
+}, { passive: true });
 
 function blocked(x, z) {
   for (const c of colliders) {
@@ -1128,8 +1190,8 @@ function animate() {
     const f = forward / length;
     const s = side / length;
 
-    const dx = (s * Math.cos(cameraYaw) + f * Math.sin(cameraYaw)) * .095;
-    const dz = (-s * Math.sin(cameraYaw) + f * Math.cos(cameraYaw)) * .095;
+    const dx = (s * Math.cos(cameraYaw) - f * Math.sin(cameraYaw)) * .105;
+    const dz = (-s * Math.sin(cameraYaw) - f * Math.cos(cameraYaw)) * .105;
 
     const nx = player.position.x + dx;
     const nz = player.position.z + dz;
@@ -1145,15 +1207,13 @@ function animate() {
     socket.emit('move', serverPosition());
   }
 
-  const target = new THREE.Vector3(player.position.x, 0, player.position.z);
-  const cx = target.x + Math.sin(cameraYaw) * cameraDistance;
-  const cz = target.z + Math.cos(cameraYaw) * cameraDistance;
-
-  camera.position.lerp(
-    new THREE.Vector3(cx, cameraDistance * .78, cz),
-    .09
-  );
-  camera.lookAt(target.x, .5, target.z);
+  const target = new THREE.Vector3(player.position.x, 0.8, player.position.z);
+  const horiz = Math.cos(cameraPitch) * cameraDistance;
+  const cx = target.x + Math.sin(cameraYaw) * horiz;
+  const cz = target.z + Math.cos(cameraYaw) * horiz;
+  const cy = Math.sin(cameraPitch) * cameraDistance + 0.6;
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), .16);
+  camera.lookAt(target);
 
   renderer.render(scene, camera);
 }
