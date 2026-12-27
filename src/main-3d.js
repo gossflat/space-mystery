@@ -298,6 +298,7 @@ hud.innerHTML=`
   <div id="joyBase" style="position:absolute;bottom:calc(env(safe-area-inset-bottom, 0px) + 22px);left:calc(env(safe-area-inset-left, 0px) + 24px);width:110px;height:110px;border-radius:50%;background:#ffffff30;border:2px solid #8bdfff80;pointer-events:auto;touch-action:none">
     <div id="joyKnob" style="position:absolute;left:31px;top:31px;width:48px;height:48px;border-radius:50%;background:#62dfff;box-shadow:0 0 15px #62dfff"></div>
   </div>
+  <button id="cameraReset" style="position:absolute;top:calc(env(safe-area-inset-top, 0px) + 52px);right:15px;padding:9px 13px;border:1px solid #62dfff;border-radius:9px;background:#102b46;color:white;font-weight:bold;pointer-events:auto">КАМЕРА ↺</button>
   <button id="actionButton" style="position:absolute;bottom:calc(env(safe-area-inset-bottom, 0px) + 28px);right:calc(env(safe-area-inset-right, 0px) + 28px);width:82px;height:82px;border-radius:50%;background:#147eae;border:2px solid #62dfff;color:white;font-size:12px;font-weight:bold;pointer-events:auto;touch-action:manipulation;box-shadow:0 0 18px #168cff80">⚡<br>ДЕЙСТВИЕ</button>
 `;
 document.body.appendChild(hud);
@@ -579,6 +580,72 @@ document.getElementById('startGameButton').addEventListener('click',()=>{
 
 const clock=new THREE.Clock();
 const cameraTarget=new THREE.Vector3();
+const cameraGoal=new THREE.Vector3();
+
+let cameraYaw=0;
+let cameraPitch=0.72;
+let cameraDistance=22.5;
+const cameraPointers=new Map();
+let pinchDistance=0;
+
+renderer.domElement.style.touchAction='none';
+
+renderer.domElement.addEventListener('pointerdown',e=>{
+  if(e.clientX < window.innerWidth*0.42) return;
+
+  cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  renderer.domElement.setPointerCapture(e.pointerId);
+
+  if(cameraPointers.size===2){
+    const points=[...cameraPointers.values()];
+    pinchDistance=Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+  }
+});
+
+renderer.domElement.addEventListener('pointermove',e=>{
+  const previous=cameraPointers.get(e.pointerId);
+  if(!previous) return;
+
+  const dx=e.clientX-previous.x;
+  const dy=e.clientY-previous.y;
+
+  cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+
+  if(cameraPointers.size>=2){
+    const points=[...cameraPointers.values()];
+    const distance=Math.hypot(
+      points[0].x-points[1].x,
+      points[0].y-points[1].y
+    );
+
+    if(pinchDistance>0 && distance>0){
+      cameraDistance=THREE.MathUtils.clamp(
+        cameraDistance*pinchDistance/distance,7,34
+      );
+    }
+    pinchDistance=distance;
+  }else{
+    cameraYaw-=dx*0.006;
+    cameraPitch=THREE.MathUtils.clamp(
+      cameraPitch+dy*0.004,0.18,1.3
+    );
+  }
+});
+
+function stopCameraPointer(e){
+  cameraPointers.delete(e.pointerId);
+  if(cameraPointers.size<2) pinchDistance=0;
+}
+
+renderer.domElement.addEventListener('pointerup',stopCameraPointer);
+renderer.domElement.addEventListener('pointercancel',stopCameraPointer);
+
+document.getElementById('cameraReset').addEventListener('click',()=>{
+  cameraYaw=0;
+  cameraPitch=0.72;
+  cameraDistance=22.5;
+});
+
 
 function animate() {
   requestAnimationFrame(animate);
@@ -595,13 +662,17 @@ function animate() {
   const length=Math.hypot(x,z);
   if(length>1){x/=length;z/=length;}
 
-  const nextX=THREE.MathUtils.clamp(player.position.x+x*7*dt,-15.5,15.5);
-  const nextZ=THREE.MathUtils.clamp(player.position.z+z*7*dt,-27,27);
+  // Движение относительно направления камеры
+  const cameraMoveX=x*Math.cos(cameraYaw)-z*Math.sin(cameraYaw);
+  const cameraMoveZ=x*Math.sin(cameraYaw)+z*Math.cos(cameraYaw);
+
+  const nextX=THREE.MathUtils.clamp(player.position.x+cameraMoveX*7*dt,-15.5,15.5);
+  const nextZ=THREE.MathUtils.clamp(player.position.z+cameraMoveZ*7*dt,-27,27);
   if(!collidesAt(nextX,player.position.z)) player.position.x=nextX;
   if(!collidesAt(player.position.x,nextZ)) player.position.z=nextZ;
 
-  if(x||z){
-    player.rotation.y=Math.atan2(x,z);
+  if(cameraMoveX||cameraMoveZ){
+    player.rotation.y=Math.atan2(cameraMoveX,cameraMoveZ);
   }
 
   // Анимация ног
@@ -609,14 +680,21 @@ function animate() {
   player.children[3].rotation.x=Math.sin(t*12)*0.35*(Math.abs(x)+Math.abs(z));
   player.children[4].rotation.x=-Math.sin(t*12)*0.35*(Math.abs(x)+Math.abs(z));
 
-  cameraTarget.set(
+  cameraGoal.set(
     player.position.x,
-    0,
+    1.2,
     player.position.z
   );
-  camera.position.x += (player.position.x-camera.position.x)*0.075;
-  camera.position.y += (15-camera.position.y)*0.075;
-  camera.position.z += (player.position.z+17-camera.position.z)*0.075;
+  cameraTarget.lerp(cameraGoal,0.12);
+
+  const horizontalDistance=cameraDistance*Math.cos(cameraPitch);
+  const desiredCameraPosition=new THREE.Vector3(
+    cameraTarget.x+Math.sin(cameraYaw)*horizontalDistance,
+    cameraTarget.y+Math.sin(cameraPitch)*cameraDistance,
+    cameraTarget.z+Math.cos(cameraYaw)*horizontalDistance
+  );
+
+  camera.position.lerp(desiredCameraPosition,0.12);
   camera.lookAt(cameraTarget);
 
   if(connected&&socket?.connected&&performance.now()-lastSent>50){
