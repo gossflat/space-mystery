@@ -1,5 +1,8 @@
 {
   "appId": "com.spacemystery.game",
   "appName": "Space Mystery",
-  "webDir": "dist"
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
 }
