@@ -473,6 +473,8 @@ function createGameSystem(io, rooms) {
     match.meeting = null;
     match.phase = 'playing';
 
+    match.phase = 'playing';
+    match.meeting = null;
     io.to(code).emit('meetingEnded', {
       eliminatedId,
       eliminatedRole,
