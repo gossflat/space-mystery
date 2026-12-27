@@ -255,6 +255,7 @@ player.position.set(0,0,0);
 const remotePlayers=new Map();
 const bodyMeshes=new Map();
 let socket=null, myId=null, myRole='crew', matchStarted=false;
+let roomPlayers=[], isRoomHost=false, currentRoomCode='';
 let assignedTasks=[], completedTasks=0,totalTasks=0;
 let gameState=null, currentTask=null, ventId=null, lastMove=0;
 let playerColor=0x21a8e8;
@@ -273,6 +274,56 @@ hud.innerHTML=`
 const topInfo=byId('topInfo'),taskInfo=byId('taskInfo'),message=byId('message');
 const controls=byId('controls'),stick=byId('stick'),knob=byId('knob');
 const taskPanel=byId('taskPanel'),meetingPanel=byId('meetingPanel');
+
+const lobbyPanel=document.createElement('div');
+lobbyPanel.style.cssText='display:none;position:fixed;inset:0;z-index:30;background:#030b13dd;align-items:center;justify-content:center;padding:18px;overflow:auto;';
+lobbyPanel.innerHTML=
+  '<div class="panel" style="width:min(420px,96vw);text-align:center;padding:22px">' +
+  '<h2 style="color:#67d8ff">ЛОББИ КОМНАТЫ</h2>' +
+  '<p style="color:#9bb8cc;margin-bottom:5px">Код для подключения друзей</p>' +
+  '<div id="lobbyCode" style="font-size:30px;font-weight:bold;letter-spacing:5px;color:#fff;margin:8px"></div>' +
+  '<div id="lobbyCount" style="color:#9bb8cc;margin:12px"></div>' +
+  '<div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>' +
+  '<p id="lobbyHint" style="color:#9bb8cc;font-size:13px">Ожидание игроков...</p>' +
+  '<button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>' +
+  '</div>';
+document.body.appendChild(lobbyPanel);
+
+function renderLobby() {
+  const list=byId('lobbyPlayers');
+  list.innerHTML='';
+  roomPlayers.forEach((p,i)=>{
+    const item=document.createElement('div');
+    item.style.cssText='padding:8px;border-bottom:1px solid #29465b;color:#e5f5ff';
+    item.textContent=(i===0?'★ ':'')+(p.name||'Игрок')+(p.id===myId?' (ты)':'');
+    list.appendChild(item);
+  });
+  byId('lobbyCode').textContent=currentRoomCode||'—';
+  byId('lobbyCount').textContent='Игроков: '+roomPlayers.length+'/10';
+  byId('lobbyHint').textContent=isRoomHost
+    ? (roomPlayers.length<2?'Пригласи хотя бы одного игрока':'Ты создатель комнаты. Можно начинать!')
+    : 'Ожидание запуска матча создателем комнаты';
+  const start=byId('lobbyStart');
+  start.style.display=isRoomHost?'block':'none';
+  start.disabled=roomPlayers.length<2;
+  start.textContent=roomPlayers.length<2?'ОЖИДАНИЕ ИГРОКОВ':'НАЧАТЬ МАТЧ';
+  start.onclick=()=>{
+    if(!isRoomHost){say('Запустить матч может только создатель');return;}
+    if(roomPlayers.length<2){say('Нужно минимум 2 игрока');return;}
+    start.disabled=true;
+    start.textContent='ЗАПУСК...';
+    socket.emit('startGame');
+  };
+}
+
+function openLobby(d) {
+  currentRoomCode=d?.code||'';
+  roomPlayers=Array.isArray(d?.players)?d.players:[];
+  isRoomHost=roomPlayers.length>0&&roomPlayers[0].id===myId;
+  overlay.style.display='none';
+  lobbyPanel.style.display='flex';
+  renderLobby();
+}
 
 function say(t) {
   message.textContent=t;message.style.display='block';
@@ -455,23 +506,34 @@ function connect(mode,code) {
   socket=io(url,{transports:['websocket','polling'],timeout:20000,reconnection:true});
   socket.on('connect',()=>{
     myId=socket.id;
-    socket.emit(mode,{name,roomCode:code});
+    socket.emit(mode,{name,code});
     byId('connectInfo').textContent='Соединение установлено';
   });
   socket.on('connect_error',e=>{
     byId('connectInfo').textContent='Ошибка подключения: '+e.message;
   });
   socket.on('gameError',e=>say(typeof e==='string'?e:(e.message||'Ошибка игры')));
-  socket.on('roomCreated',d=>{if(d?.roomCode)byId('roomCode').value=d.roomCode;});
-  socket.on('roomJoined',d=>{if(d?.roomCode)byId('roomCode').value=d.roomCode;});
+
+  socket.on('roomJoined',d=>{
+    if(d?.code)byId('roomCode').value=d.code;
+    if(d?.players)syncPlayers(d.players);
+    openLobby(d);
+    say('Ты в комнате! Код: '+(d?.code||'не получен'));
+  });
+  socket.on('roomError',e=>say(typeof e==='string'?e:(e.message||'Ошибка комнаты')));
   socket.on('playerJoined',p=>{
     say((p.name||'Игрок')+' подключился');
     addRemote(p);
+    if(!roomPlayers.some(x=>x.id===p.id))roomPlayers.push(p);
+    if(lobbyPanel.style.display==='flex')renderLobby();
   });
   socket.on('playerMoved',p=>updateRemote(p));
   socket.on('playerLeft',id=>{
     const r=remotePlayers.get(id);if(r)scene.remove(r.mesh);
-    remotePlayers.delete(id);updateTop();
+    remotePlayers.delete(id);
+    roomPlayers=roomPlayers.filter(p=>p.id!==id);
+    updateTop();
+    if(lobbyPanel.style.display==='flex')renderLobby();
   });
   socket.on('roleAssigned',d=>{
     myRole=d.role||'crew';
@@ -481,6 +543,7 @@ function connect(mode,code) {
   });
   socket.on('gameStarted',d=>{
     matchStarted=true;
+    lobbyPanel.style.display='none';
     if(d?.players)syncPlayers(d.players);
     refreshControls();say('Матч начался!');
   });
