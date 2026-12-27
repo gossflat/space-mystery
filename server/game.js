@@ -87,6 +87,7 @@ function createGameSystem(io, rooms) {
     match.phase = 'ended';
     match.started = false;
     clearTimeout(match.sabotageTimer);
+    if (match.botTimer) { clearInterval(match.botTimer); match.botTimer = null; }
     io.to(code).emit('gameEnded', { winner, reason });
     broadcast(code, match);
   }
@@ -121,7 +122,7 @@ function createGameSystem(io, rooms) {
     return { code, match, player };
   }
 
-  function startMatch(socket) {
+  function startMatch(socket, opts = {}) {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
 
@@ -129,14 +130,33 @@ function createGameSystem(io, rooms) {
 
     const old = matches.get(code);
     if (old && old.phase !== 'ended') return error(socket, 'Матч уже запущен');
-    if (room.size < 2) return error(socket, 'Нужно минимум 2 игрока');
+    if (room.size < 1) return error(socket, 'Ты не находишься в комнате');
     if ([...room.values()][0].id !== socket.id) {
       return error(socket, 'Запустить матч может только создатель комнаты');
     }
 
     const players = [...room.values()];
+    const solo = players.length === 1;
+    if (solo) {
+      const usedColors = new Set(players.map(p => Number(p.color)));
+      const palette = [0xff6b6b, 0x4ecdc4, 0xffe66d, 0xa29bfe, 0xfd79a8, 0x55efc4, 0x74b9ff, 0xffa502];
+      let bi = 0;
+      while (players.length < 5) {
+        const col = palette.find(c => !usedColors.has(c)) || 0xcccccc;
+        usedColors.add(col);
+        bi++;
+        players.push({ id: 'bot_' + bi, name: 'Бот ' + bi, color: col, x: (Math.random() - .5) * 12, y: (Math.random() - .5) * 20 });
+      }
+    }
     const impostorCount = players.length >= 7 ? 2 : 1;
-    const impostors = new Set(shuffled(players).slice(0, impostorCount).map(p => p.id));
+    let impostors;
+    if (solo && opts.soloRole === 'impostor') {
+      impostors = new Set([players[0].id]);
+    } else if (solo) {
+      impostors = new Set([players[1].id]);
+    } else {
+      impostors = new Set(shuffled(players).slice(0, impostorCount).map(p => p.id));
+    }
 
     const match = {
       started: true,
@@ -180,6 +200,34 @@ function createGameSystem(io, rooms) {
     }
 
     matches.set(code, match);
+    if (solo && players.some(p => String(p.id).startsWith('bot_'))) {
+      match.botTimer = setInterval(() => {
+        if (match.phase !== 'playing') return;
+        let changed = false;
+        for (const p of match.players.values()) {
+          if (!String(p.id).startsWith('bot_') || !p.alive) continue;
+          p.x += (Math.random() - .5) * 0.9;
+          p.y += (Math.random() - .5) * 0.9;
+          p.x = Math.max(-14, Math.min(14, p.x));
+          p.y = Math.max(-26, Math.min(26, p.y));
+          changed = true;
+          if (p.role === 'crew' && p.tasks.length && p.completed.size < p.tasks.length) {
+            if (Math.random() < 0.3) {
+              const nextId = p.tasks.find(t => !p.completed.has(t));
+              if (nextId) {
+                p.completed.add(nextId);
+                match.completedTasks++;
+                io.to(code).emit('taskProgress', { completed: match.completedTasks, total: match.totalTasks });
+              }
+            }
+          }
+        }
+        if (changed) {
+          io.to(code).emit('gameState', publicState(match));
+          checkWin(code, match);
+        }
+      }, 1500);
+    }
     io.to(code).emit('gameStarted', publicState(match));
     broadcast(code, match);
   }
@@ -436,7 +484,7 @@ function createGameSystem(io, rooms) {
   }
 
   function attach(socket) {
-    socket.on('startGame', () => startMatch(socket));
+    socket.on('startGame', data => startMatch(socket, data || {}));
     socket.on('completeTask', id => completeTask(socket, id));
     socket.on('eliminatePlayer', id => eliminatePlayer(socket, id));
     socket.on('useVent', id => useVent(socket, id));

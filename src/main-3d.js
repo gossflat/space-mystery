@@ -614,36 +614,46 @@ function distance(a, b) {
 }
 
 function renderLobby() {
-  const list = byId('lobbyPlayers');
-  list.innerHTML = '';
-
-  roomPlayers.forEach((p, i) => {
-    const row = document.createElement('div');
-    row.style.cssText = 'padding:9px;border-bottom:1px solid #29465b;color:#e5f5ff;display:flex;align-items:center;gap:9px';
-    const dot = document.createElement('span');
-    dot.style.cssText = `width:13px;height:13px;border-radius:50%;background:#${Number(p.color || 0xffffff).toString(16).padStart(6, '0')};display:inline-block`;
-    const name = document.createElement('span');
-    name.textContent = (i === 0 ? '★ ' : '') + (p.name || 'Игрок') + (p.id === myId ? ' (ты)' : '');
-    row.append(dot, name);
-    list.appendChild(row);
-  });
-
-  byId('lobbyCode').textContent = currentRoomCode || '—';
-  byId('lobbyCount').textContent = `Игроков: ${roomPlayers.length}/10`;
-  byId('lobbyHint').textContent = isRoomHost
-    ? (roomPlayers.length < 2 ? 'Пригласи хотя бы одного игрока' : 'Можно начинать матч')
-    : 'Ожидание запуска матча создателем комнаты';
-
+  const codeEl = byId('lobbyCode');
+  if (codeEl) codeEl.textContent = currentRoomCode || '';
+  const countEl = byId('lobbyCount');
+  if (countEl) countEl.textContent = 'Игроков: ' + roomPlayers.length + '/10';
+  const listEl = byId('lobbyPlayers');
+  if (listEl) {
+    listEl.innerHTML = '';
+    roomPlayers.forEach(p => {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:8px 6px;border-bottom:1px solid #1c364a;display:flex;align-items:center;gap:10px';
+      const dot = document.createElement('span');
+      dot.style.cssText = 'width:14px;height:14px;border-radius:50%;display:inline-block;background:#' + Number(p.color || 0x21a8e8).toString(16).padStart(6, '0');
+      const name = document.createElement('span');
+      name.textContent = (p.id === myId ? '★ ' : '') + (p.name || 'Игрок') + (p.id === myId ? ' (ты)' : '');
+      row.appendChild(dot);
+      row.appendChild(name);
+      listEl.appendChild(row);
+    });
+  }
+  const hint = byId('lobbyHint');
+  if (hint) hint.textContent = roomPlayers.length === 1 ? 'Соло: можно начинать, добавится 4 бота' : 'Можно начинать матч';
+  isRoomHost = roomPlayers[0] && roomPlayers[0].id === myId;
   const start = byId('lobbyStart');
-  start.style.display = isRoomHost ? 'block' : 'none';
-  start.disabled = roomPlayers.length < 2;
-  start.textContent = roomPlayers.length < 2 ? 'ОЖИДАНИЕ ИГРОКОВ' : 'НАЧАТЬ МАТЧ';
-  start.onclick = () => {
-    if (!isRoomHost || roomPlayers.length < 2) return;
-    start.disabled = true;
-    start.textContent = 'ЗАПУСК...';
-    socket.emit('startGame');
-  };
+  if (start) {
+    start.disabled = !isRoomHost || roomPlayers.length < 1;
+    start.textContent = isRoomHost ? 'НАЧАТЬ МАТЧ' : 'ОЖИДАНИЕ ХОЗЯИНА';
+    start.onclick = () => { if (isRoomHost) socket.emit('startGame'); };
+  }
+  let soloBtn = byId('lobbySoloImpostor');
+  if (!soloBtn) {
+    soloBtn = document.createElement('button');
+    soloBtn.id = 'lobbySoloImpostor';
+    soloBtn.className = 'danger';
+    soloBtn.style.cssText = 'width:100%;margin-top:8px;display:none';
+    soloBtn.textContent = 'СОЛО: Я ПРЕДАТЕЛЬ';
+    const leave = byId('lobbyLeave');
+    if (leave && leave.parentNode) leave.parentNode.insertBefore(soloBtn, leave);
+  }
+  soloBtn.style.display = (isRoomHost && roomPlayers.length === 1) ? 'block' : 'none';
+  soloBtn.onclick = () => { if (isRoomHost) socket.emit('startGame', { soloRole: 'impostor' }); };
 }
 
 function openLobby(data) {
@@ -688,23 +698,32 @@ function updateRemote(p) {
 }
 
 function syncPlayers(players) {
+  if (!Array.isArray(players)) return;
+  const ids = new Set();
   for (const p of players) {
-    if (p.id === myId) {
-      setCharacterColor(player, p.color);
-      player.visible = p.alive !== false;
-    } else {
+    if (!p || !p.id) continue;
+    ids.add(p.id);
+    if (p.id === myId) continue;
+    let remote = remotePlayers.get(p.id);
+    if (!remote) {
       addRemote(p);
+      remote = remotePlayers.get(p.id);
+    }
+    if (remote && remote.mesh) {
+      if (Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) {
+        remote.mesh.position.set(Number(p.x), 0, Number(p.y));
+      }
+      if (Number.isFinite(Number(p.color))) setCharacterColor(remote.mesh, p.color);
+      if (p.name) setCharacterName(remote.mesh, p.name);
+      remote.mesh.visible = p.alive !== false;
     }
   }
-
-  const ids = new Set(players.map(p => p.id));
-  for (const [id, remote] of remotePlayers) {
+  for (const [id, remote] of [...remotePlayers.entries()]) {
     if (!ids.has(id)) {
-      scene.remove(remote.mesh);
+      if (remote && remote.mesh) scene.remove(remote.mesh);
       remotePlayers.delete(id);
     }
   }
-  updateTop();
 }
 
 function updateBodies(bodies = []) {
