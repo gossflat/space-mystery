@@ -1547,10 +1547,16 @@ function connect(mode, code) {
   socket.on('gameError', e => say(typeof e === 'string' ? e : 'Ошибка игры'));
 
   socket.on('roomJoined', data => {
-    byId('roomCode').value = data.code || '';
-    openLobby(data);
-    syncPlayers(data.players || []);
-    say('Ты в комнате. Код: ' + data.code);
+    try {
+      currentRoomCode = data.code || '';
+      if (byId('roomCode')) byId('roomCode').value = data.code || '';
+      if (overlay) overlay.style.display = 'none';
+      if (lobbyPanel) lobbyPanel.style.display = 'flex';
+      try { openLobby(data); } catch (err) { console.error('openLobby error', err); }
+      try { renderLobby(); } catch (err) { console.error('renderLobby error', err); }
+      try { syncPlayers(data.players || []); } catch (err) {}
+      say('Ты в комнате. Код: ' + data.code);
+    } catch (e) { console.error(e); }
   });
 
   socket.on('playerJoined', p => {
@@ -1890,3 +1896,11 @@ addEventListener('resize', () => {
 updateTop();
 updateTaskInfo();
 animate();
+
+
+byId('createRoom').onclick = () => { if (typeof connect === 'function') connect('createRoom', ''); };
+byId('joinRoom').onclick = () => {
+  const code = (byId('roomCode')?.value || '').trim();
+  if (!code) { if (byId('connectInfo')) byId('connectInfo').textContent = 'Введи код комнаты'; return; }
+  if (typeof connect === 'function') connect('joinRoom', code);
+};
