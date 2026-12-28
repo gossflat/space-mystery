@@ -19,6 +19,7 @@ input{background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:9px;
 .action{background:#164f70;border-color:#4ba4d5}
 .danger{background:#792c38;border-color:#dc6877}
 .good{background:#17634f;border-color:#54c9a2}
+#controls button{padding:6px 8px;font-size:11px;border-radius:8px;white-space:nowrap}
 `;
 document.head.appendChild(style);
 
@@ -32,46 +33,62 @@ const $ = (tag, css = '', html = '') => {
 const byId = id => document.getElementById(id);
 
 const overlay = $('div',
-  'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(#16334c,#030811);padding:16px;overflow:auto'
+  'position:fixed;inset:0;z-index:30;display:flex;background:radial-gradient(#16334c,#030811);padding:6px 10px;overflow:auto'
 );
-overlay.innerHTML = `
-<div class="panel" style="width:min(440px,96vw);text-align:center">
-  <h1 style="color:#67d8ff;margin:5px">SPACE MYSTERY</h1>
-  <div style="color:#9bb8cc;margin-bottom:15px">3D MULTIPLAYER</div>
-  <input id="playerName" maxlength="16" placeholder="Имя игрока" value="Игрок">
-  <input id="serverUrl" placeholder="Адрес сервера" value="https://space-mystery-vc57.onrender.com">
-  <div style="display:flex;gap:8px;margin:8px 0">
-    <button id="onlineMode" class="action" style="flex:1">Интернет</button>
-    <button id="lanMode" style="flex:1">Локальный Wi-Fi</button>
-  </div>
-  <input id="roomCode" maxlength="8" placeholder="Код комнаты">
-  <div style="display:flex;gap:8px;margin-top:8px">
-    <button id="createRoom" class="good" style="flex:1">Создать комнату</button>
-    <button id="joinRoom" class="action" style="flex:1">Войти</button>
-  </div>
-  <div id="connectInfo" style="font-size:13px;color:#9bb8cc;margin-top:12px">Выбери режим подключения</div>
-  <div style="font-size:12px;color:#829caf;margin-top:12px">Для Wi-Fi запусти сервер на телефоне-хосте и введи его локальный IP с портом 3000.</div>
-</div>`;
+overlay.innerHTML = '<div class="panel" style="width:min(560px,96vw);margin:auto;padding:10px 14px;text-align:center">' +
+  '<h1 style="color:#67d8ff;margin:0 0 2px;font-size:21px;line-height:1.1">SPACE MYSTERY</h1>' +
+  '<div style="color:#9bb8cc;margin-bottom:6px;font-size:12px">3D MULTIPLAYER</div>' +
+  '<input id="playerName" maxlength="16" placeholder="Имя игрока" value="Игрок" style="margin:3px 0;padding:8px 10px;font-size:14px">' +
+  '<input id="serverUrl" placeholder="Адрес сервера" value="https://space-mystery-vc57.onrender.com" style="margin:3px 0;padding:8px 10px;font-size:14px">' +
+  '<div style="display:flex;gap:8px;margin:6px 0">' +
+    '<button id="onlineMode" class="action" style="flex:1;padding:8px 10px;font-size:14px">Интернет</button>' +
+    '<button id="lanMode" style="flex:1;padding:8px 10px;font-size:14px">Локальный Wi-Fi</button>' +
+  '</div>' +
+  '<input id="roomCode" maxlength="8" placeholder="Код комнаты" style="margin:3px 0;padding:8px 10px;font-size:14px">' +
+  '<div style="display:flex;gap:8px;margin-top:6px">' +
+    '<button id="createRoom" class="good" style="flex:1;padding:9px 10px;font-size:14px">Создать комнату</button>' +
+    '<button id="joinRoom" class="action" style="flex:1;padding:9px 10px;font-size:14px">Войти</button>' +
+  '</div>' +
+  '<div id="connectInfo" style="font-size:12px;color:#9bb8cc;margin-top:6px">Выбери режим подключения</div>' +
+  '<div style="font-size:11px;color:#829caf;margin-top:5px">Для соло: сервер в Termux, адрес http://127.0.0.1:3000. Для Wi-Fi между телефонами — IP хоста:3000.</div>' +
+'</div>';
 
 let localMode = false;
+const LAN_DEFAULT = 'http://127.0.0.1:3000';
+const ONLINE_DEFAULT = 'https://space-mystery-vc57.onrender.com';
+const savedName = localStorage.getItem('sm_name');
+const savedUrl = localStorage.getItem('sm_url');
+const savedLan = localStorage.getItem('sm_lan_url') || LAN_DEFAULT;
+if (savedName) byId('playerName').value = savedName;
+if (savedUrl) byId('serverUrl').value = savedUrl;
+
+byId('playerName').oninput = () => localStorage.setItem('sm_name', byId('playerName').value);
+byId('serverUrl').oninput = () => {
+  const v = byId('serverUrl').value.trim();
+  localStorage.setItem('sm_url', v);
+  if (v.startsWith('http://127.0.0.1') || v.startsWith('http://192.168.') || v.startsWith('http://10.')) {
+    localStorage.setItem('sm_lan_url', v);
+  }
+};
+
 byId('onlineMode').onclick = () => {
   localMode = false;
-  byId('serverUrl').value = 'https://space-mystery-vc57.onrender.com';
+  byId('serverUrl').value = ONLINE_DEFAULT;
   byId('onlineMode').className = 'action';
   byId('lanMode').className = '';
   byId('connectInfo').textContent = 'Подключение через интернет';
 };
 byId('lanMode').onclick = () => {
   localMode = true;
-  byId('serverUrl').value = 'http://192.168.1.100:3000';
+  byId('serverUrl').value = savedLan || LAN_DEFAULT;
   byId('onlineMode').className = '';
   byId('lanMode').className = 'action';
-  byId('connectInfo').textContent = 'Укажи IP телефона, на котором запущен сервер.';
+  byId('connectInfo').textContent = 'Локальный сервер (127.0.0.1:3000 или IP хоста Wi-Fi)';
 };
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x030916);
-scene.fog = new THREE.Fog(0x030916, 62, 125);
+scene.background = new THREE.Color(0x05080d);
+scene.fog = new THREE.Fog(0x05080d, 55, 110);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 200);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -82,8 +99,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xa6d7ff, 0x17202b, 2.4));
-const sun = new THREE.DirectionalLight(0xc5e5ff, 2.2);
+scene.add(new THREE.HemisphereLight(0x8aa6b8, 0x0a0f14, 1.55));
+const sun = new THREE.DirectionalLight(0x9fc4dd, 1.5);
 sun.position.set(-12, 26, 12);
 sun.castShadow = true;
 scene.add(sun);
@@ -91,10 +108,10 @@ scene.add(sun);
 const material = (color, roughness = .8, metalness = .1) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-const floorMat = material(0x263e50);
-const wallMat = material(0x60798b);
-const trimMat = material(0x36a5c7, .35, .6);
-const darkMat = material(0x101e2b);
+const floorMat = material(0x1a242d);
+const wallMat = material(0x2b3742);
+const trimMat = material(0x276b80, .4, .5);
+const darkMat = material(0x0a1218);
 const colliders = [];
 const labels = [];
 
@@ -204,19 +221,19 @@ function crate(x, z) {
 }
 
 const ROOM_DEFS = [
-  { x: 0, z: -25, w: 18, d: 14, name: 'КАФЕТЕРИЙ', accent: 0x243f52, doors: ['S','W','E'] },
-  { x: -16, z: -17, w: 9, d: 10, name: 'МЕДБЛОК', accent: 0x1c5144, doors: ['N','S'] },
-  { x: -27, z: -24.5, w: 10, d: 11, name: 'ВЕРХНИЙ ДВИГАТЕЛЬ', accent: 0x4a3320, doors: ['E','S'] },
-  { x: 16, z: -24, w: 10, d: 8, name: 'ОРУЖЕЙНАЯ', accent: 0x45262c, doors: ['W','S'] },
-  { x: 23, z: -4, w: 10, d: 10, name: 'НАВИГАЦИЯ', accent: 0x1c3b54, doors: ['W'] },
-  { x: -36, z: -4, w: 10, d: 14, name: 'РЕАКТОР', accent: 0x562121, doors: ['N','S'] },
-  { x: -20, z: -2, w: 8, d: 7, name: 'БЕЗОПАСНОСТЬ', accent: 0x1b424d, doors: ['E'] },
-  { x: -7.5, z: 1, w: 11, d: 8, name: 'АДМИНИСТРАЦИЯ', accent: 0x1b424d, doors: ['W','E','S'] },
-  { x: 0, z: 14, w: 14, d: 14, name: 'СКЛАД', accent: 0x423427, doors: ['N','W','S'] },
-  { x: -36, z: 12, w: 10, d: 10, name: 'ЭЛЕКТРИКА', accent: 0x46411c, doors: ['E'] },
-  { x: -27, z: 25, w: 10, d: 10, name: 'НИЖНИЙ ДВИГАТЕЛЬ', accent: 0x4a3320, doors: ['N','E'] },
-  { x: 17, z: 23, w: 10, d: 9, name: 'ЩИТЫ', accent: 0x332754, doors: ['N','W'] },
-  { x: 22, z: 10, w: 8, d: 7, name: 'СВЯЗЬ', accent: 0x1a3054, doors: ['W'] }
+  { x: 0, z: -25, w: 18, d: 14, name: 'КАФЕТЕРИЙ', accent: 0x1b2c36, doors: ['S','W','E'] },
+  { x: -16, z: -17, w: 9, d: 10, name: 'МЕДБЛОК', accent: 0x173c34, doors: ['N','S'] },
+  { x: -27, z: -24.5, w: 10, d: 11, name: 'ВЕРХНИЙ ДВИГАТЕЛЬ', accent: 0x3a2a1d, doors: ['E','S'] },
+  { x: 16, z: -24, w: 10, d: 8, name: 'ОРУЖЕЙНАЯ', accent: 0x352127, doors: ['W','S'] },
+  { x: 23, z: -4, w: 10, d: 10, name: 'НАВИГАЦИЯ', accent: 0x172f42, doors: ['W'] },
+  { x: -36, z: -4, w: 10, d: 14, name: 'РЕАКТОР', accent: 0x3d1b1b, doors: ['N','S'] },
+  { x: -20, z: -2, w: 8, d: 7, name: 'БЕЗОПАСНОСТЬ', accent: 0x17353e, doors: ['E'] },
+  { x: -7.5, z: 1, w: 11, d: 8, name: 'АДМИНИСТРАЦИЯ', accent: 0x17353e, doors: ['W','E','S'] },
+  { x: 0, z: 14, w: 14, d: 14, name: 'СКЛАД', accent: 0x332a20, doors: ['N','W','S'] },
+  { x: -36, z: 12, w: 10, d: 10, name: 'ЭЛЕКТРИКА', accent: 0x363217, doors: ['E'] },
+  { x: -27, z: 25, w: 10, d: 10, name: 'НИЖНИЙ ДВИГАТЕЛЬ', accent: 0x3a2a1d, doors: ['N','E'] },
+  { x: 17, z: 23, w: 10, d: 9, name: 'ЩИТЫ', accent: 0x292044, doors: ['N','W'] },
+  { x: 22, z: 10, w: 8, d: 7, name: 'СВЯЗЬ', accent: 0x162742, doors: ['W'] }
 ];
 
 const HALL_DEFS = [
@@ -238,18 +255,79 @@ const HALL_DEFS = [
 const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
 
 const WALL_H = 5;
-const CEIL_Y = 5.06;
+const CEIL_Y = 5.04;
 
 function wallSeg(x, z, w, d, h = WALL_H) {
   box(x, h / 2, z, w, h, d, wallMat, true);
 }
 
+function overlaps1d(a0, a1, b0, b1) { return Math.min(a1, b1) - Math.max(a0, b0) > .1; }
+
+function addWallLine(horizontal, fixed, start, end, gaps) {
+  gaps = gaps.filter(g => g[1] > start && g[0] < end)
+    .map(g => [Math.max(start, g[0]), Math.min(end, g[1])])
+    .sort((a, b) => a[0] - b[0]);
+  let cur = start;
+  const addSeg = (a, b) => {
+    if (b - a < .15) return;
+    const mid = (a + b) / 2, len = b - a;
+    if (horizontal) wallSeg(mid, fixed, len, .34);
+    else wallSeg(fixed, mid, .34, len);
+  };
+  for (const [g0, g1] of gaps) {
+    if (g0 > cur) addSeg(cur, g0);
+    cur = Math.max(cur, g1);
+  }
+  if (cur < end) addSeg(cur, end);
+}
+
+function hallWalls(h) {
+  const x0 = h.x - h.w / 2, x1 = h.x + h.w / 2;
+  const z0 = h.z - h.d / 2, z1 = h.z + h.d / 2;
+  const horizontal = h.w >= h.d;
+  if (horizontal) {
+    for (const wallZ of [z0, z1]) {
+      const gaps = [];
+      for (const r of ROOM_DEFS) {
+        const nZ = r.z - r.d / 2, sZ = r.z + r.d / 2;
+        if (Math.abs(wallZ - nZ) < .55 && r.doors.includes('N') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.35, r.x + 1.35]);
+        if (Math.abs(wallZ - sZ) < .55 && r.doors.includes('S') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.35, r.x + 1.35]);
+      }
+      for (const v of HALL_DEFS) {
+        if (v === h) continue;
+        const vx0 = v.x - v.w / 2, vx1 = v.x + v.w / 2, vz0 = v.z - v.d / 2, vz1 = v.z + v.d / 2;
+        if (v.d > v.w * 1.2 && wallZ >= vz0 - .45 && wallZ <= vz1 + .45 && overlaps1d(x0, x1, vx0, vx1)) {
+          gaps.push([vx0 - .2, vx1 + .2]);
+        }
+      }
+      addWallLine(true, wallZ, x0, x1, gaps);
+    }
+  } else {
+    for (const wallX of [x0, x1]) {
+      const gaps = [];
+      for (const r of ROOM_DEFS) {
+        const wX = r.x - r.w / 2, eX = r.x + r.w / 2;
+        if (Math.abs(wallX - wX) < .55 && r.doors.includes('W') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.35, r.z + 1.35]);
+        if (Math.abs(wallX - eX) < .55 && r.doors.includes('E') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.35, r.z + 1.35]);
+      }
+      for (const v of HALL_DEFS) {
+        if (v === h) continue;
+        const vx0 = v.x - v.w / 2, vx1 = v.x + v.w / 2, vz0 = v.z - v.d / 2, vz1 = v.z + v.d / 2;
+        if (v.w >= v.d && wallX >= vx0 - .45 && wallX <= vx1 + .45 && overlaps1d(z0, z1, vz0, vz1)) {
+          gaps.push([vz0 - .2, vz1 + .2]);
+        }
+      }
+      addWallLine(false, wallX, z0, z1, gaps);
+    }
+  }
+}
+
 function roomBox(r) {
   const { x, z, w, d, name, accent, doors } = r;
   box(x, -.28, z, w, .5, d, material(accent));
-  box(x, -.25, z, w - 1.6, .04, d - 1.6, material(0x102230, .95, .05));
+  box(x, -.25, z, w - 1.6, .04, d - 1.6, material(0x0e1a22, .95, .05));
   for (let i = -2; i <= 2; i++) {
-    box(x, -.21, z + i * (d / 6), w - 2.4, .025, .12, new THREE.MeshBasicMaterial({ color: 0x2d667a }));
+    box(x, -.21, z + i * (d / 6), w - 2.4, .025, .12, new THREE.MeshBasicMaterial({ color: 0x264f5f }));
   }
 
   const t = .38, doorW = 2.4, doorH = 3.0;
@@ -265,7 +343,7 @@ function roomBox(r) {
         box(x - doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
         box(x + doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
         box(x, doorH + .08, wz, doorW, .16, t + .2, trimMat);
-        box(x, doorH - .12, wz, doorW * .8, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+        box(x, doorH - .12, wz, doorW * .8, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
       } else {
         wallSeg(x, wz, w, t);
       }
@@ -280,7 +358,7 @@ function roomBox(r) {
         box(wx, doorH / 2, z - doorW / 2, t + .16, doorH, .28, trimMat);
         box(wx, doorH / 2, z + doorW / 2, t + .16, doorH, .28, trimMat);
         box(wx, doorH + .08, z, t + .2, .16, doorW, trimMat);
-        box(wx, doorH - .12, z, t * 1.4, .06, doorW * .8, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+        box(wx, doorH - .12, z, t * 1.4, .06, doorW * .8, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
       } else {
         wallSeg(wx, z, t, d);
       }
@@ -288,14 +366,27 @@ function roomBox(r) {
     }
   }
 
-  box(x, CEIL_Y, z, w, .12, d, material(0x0a1622, .95, .05));
-  const ceil = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
-  box(x, CEIL_Y - .1, z, w * .5, .05, .5, ceil);
-  box(x, CEIL_Y - .1, z - d * .28, w * .38, .05, .3, ceil);
-  box(x, CEIL_Y - .1, z + d * .28, w * .38, .05, .3, ceil);
+  const ribMat = material(0x202b35, .85, .2);
+  const ribStep = 2.5;
+  for (let dx = -w / 2 + ribStep; dx < w / 2 - .5; dx += ribStep) {
+    box(x + dx, 2.1, z - d / 2 + .3, .16, 4.2, .14, ribMat);
+    box(x + dx, 2.1, z + d / 2 - .3, .16, 4.2, .14, ribMat);
+  }
+  for (let dz = -d / 2 + ribStep; dz < d / 2 - .5; dz += ribStep) {
+    box(x - w / 2 + .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
+    box(x + w / 2 - .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
+  }
+  box(x, 4.42, z - d / 2 + .3, w - 1, .12, .12, material(0x2a3a45));
+  box(x, 4.42, z + d / 2 - .3, w - 1, .12, .12, material(0x2a3a45));
+
+  box(x, CEIL_Y, z, w, .14, d, material(0x070e14, .95, .05));
+  const ceil = new THREE.MeshBasicMaterial({ color: 0x7fc4dc });
+  box(x, CEIL_Y - .11, z, w * .48, .05, .45, ceil);
+  box(x, CEIL_Y - .11, z - d * .27, w * .36, .05, .28, ceil);
+  box(x, CEIL_Y - .11, z + d * .27, w * .36, .05, .28, ceil);
 
   const label = makeText(name);
-  label.position.set(x, 3.2, z);
+  label.position.set(x, 3.25, z);
   label.scale.set(6.8, 1.7, 1);
   scene.add(label);
   labels.push(label);
@@ -304,18 +395,31 @@ function roomBox(r) {
 }
 
 function hall(h) {
-  box(h.x, -.26, h.z, h.w, .4, h.d, material(0x1a3142));
-  box(h.x, -.23, h.z, Math.max(.4, h.w - .8), .03, Math.max(.4, h.d - .8), material(0x14293a, .95, .05));
+  box(h.x, -.26, h.z, h.w, .4, h.d, material(0x15222b));
+  box(h.x, -.23, h.z, Math.max(.4, h.w - .8), .03, Math.max(.4, h.d - .8), material(0x101b23, .95, .05));
+  box(h.x, 4.92, h.z, h.w + .3, .14, h.d + .3, material(0x070e14, .95, .05));
+
+  const beamMat = material(0x1b2630, .85, .2);
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0x78bfd8 });
+
   if (h.w >= h.d) {
-    for (let dx = -h.w / 2 + 1.5; dx <= h.w / 2 - 1.5; dx += 3) {
-      box(h.x + dx, 3.05, h.z, 1.1, .05, .26, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
+    for (let dx = -h.w / 2 + 1.8; dx <= h.w / 2 - 1.2; dx += 3.2) {
+      box(h.x + dx, 4.74, h.z, .22, .22, h.d - .3, beamMat);
+      box(h.x + dx + 1.2, 4.86, h.z, .9, .04, .22, lightMat);
     }
+    box(h.x, 4.5, h.z - h.d / 2 + .45, h.w - .4, .12, .12, material(0x263844));
+    box(h.x, 4.5, h.z + h.d / 2 - .45, h.w - .4, .12, .12, material(0x263844));
   } else {
-    for (let dz = -h.d / 2 + 1.5; dz <= h.d / 2 - 1.5; dz += 3) {
-      box(h.x, 3.05, h.z + dz, .26, .05, 1.1, new THREE.MeshBasicMaterial({ color: 0x8fdcff }));
+    for (let dz = -h.d / 2 + 1.8; dz <= h.d / 2 - 1.2; dz += 3.2) {
+      box(h.x, 4.74, h.z + dz, h.w - .3, .22, .22, beamMat);
+      box(h.x, 4.86, h.z + dz + 1.2, .22, .04, .9, lightMat);
     }
+    box(h.x - h.w / 2 + .45, 4.5, h.z, .12, .12, h.d - .4, material(0x263844));
+    box(h.x + h.w / 2 - .45, 4.5, h.z, .12, .12, h.d - .4, material(0x263844));
   }
 }
+
+
 
 function decorateRoom(r) {
   const n = (r.name || '').toLowerCase();
@@ -323,34 +427,37 @@ function decorateRoom(r) {
   if (n.includes('кафетер')) {
     for (const dz of [-27, -24.5, -22]) {
       for (const dx of [-4.8, 4.8]) {
-        box(x + dx, .75, dz, 4.6, .22, 1.3, material(0x8fa9bb), true, 4.3, 1.15);
-        box(x + dx, .15, dz, 4.6, .3, .9, material(0x36556b));
+        box(x + dx, .75, dz, 4.4, .22, 1.25, material(0x6f8797), true, 4.1, 1.1);
+        box(x + dx, .15, dz, 4.4, .3, .85, material(0x2c4658));
       }
     }
-    for (let i = -2; i <= 2; i++) box(x + i * 3, 3.8, z - d * .32, .3, .18, 2.2, new THREE.MeshBasicMaterial({ color: 0x6fd6ff }));
+    box(0, .82, -25, 3.2, .24, 1.9, material(0x3d4d59, .55, .3), true, 2.8, 1.6);
+    box(0, 1.04, -25, .78, .22, .78, material(0x5a1f24));
+    box(0, 1.3, -25, .38, .3, .38, new THREE.MeshBasicMaterial({ color: 0xffd54a }));
+    for (let i = -2; i <= 2; i++) box(x + i * 3, 4.5, z - d * .3, .3, .18, 2.0, new THREE.MeshBasicMaterial({ color: 0x5aaac4 }));
   } else if (n.includes('мед')) {
     for (const dx of [-2.2, 2.2]) {
-      box(x + dx, .55, z, 2.2, .45, 1.2, material(0xc7dce5), true, 1.9, 1.0);
-      box(x + dx, .82, z, 2.0, .16, 1.0, material(0x4a8aa3));
+      box(x + dx, .55, z, 2.2, .45, 1.2, material(0x9fb5bf), true, 1.9, 1.0);
+      box(x + dx, .82, z, 2.0, .16, 1.0, material(0x3d758c));
       box(x + dx, 1.4, z - 1.2, .5, .8, .15, new THREE.MeshBasicMaterial({ color: 0x4fe0b0 }));
     }
-    box(x, .1, z + 3.2, 4, .08, .5, new THREE.MeshBasicMaterial({ color: 0x2f9dc4 }));
+    box(x, .1, z + 3.2, 4, .08, .5, new THREE.MeshBasicMaterial({ color: 0x277f9e }));
   } else if (n.includes('реактор')) {
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.8, 16), new THREE.MeshStandardMaterial({ color: 0xff5a5a, emissive: 0xff2a2a, emissiveIntensity: 1.4 }));
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.8, 16), new THREE.MeshStandardMaterial({ color: 0xd94a4a, emissive: 0xa61f1f, emissiveIntensity: 1.2 }));
     core.position.set(x, 1.4, z);
     core.castShadow = true;
     scene.add(core);
     colliders.push({ x, z, w: 2.3, d: 2.3 });
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2;
-      box(x + Math.cos(a) * 3.2, 1, z + Math.sin(a) * 3.2, .6, 2, .6, material(0x6a8294, .35, .7), true, .5, .5);
+      box(x + Math.cos(a) * 3.2, 1, z + Math.sin(a) * 3.2, .6, 2, .6, material(0x536a7a, .35, .7), true, .5, .5);
     }
   } else if (n.includes('электр')) {
     for (let dx = -3; dx <= 3; dx += 3) {
-      box(x + dx, 1.1, z - d * .32, 2, 2.0, .5, material(0x2c4457), true, 1.8, .45);
+      box(x + dx, 1.1, z - d * .32, 2, 2.0, .5, material(0x253846), true, 1.8, .45);
       box(x + dx, 1.4, z - d * .32 + .28, 1.2, .5, .08, new THREE.MeshBasicMaterial({ color: dx === 0 ? 0xffc65c : 0x4fe0b0 }));
     }
-    box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x3a4f40 }));
+    box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x34463a }));
   } else if (n.includes('склад')) {
     for (let dx = -4; dx <= 4; dx += 2.2) {
       for (let dz = -4; dz <= 4; dz += 2.2) {
@@ -360,51 +467,55 @@ function decorateRoom(r) {
     }
   } else if (n.includes('оруж')) {
     for (const dx of [-2.5, 2.5]) {
-      box(x + dx, .75, z, 2.2, .3, 1.4, material(0x3b586d), true, 2.0, 1.2);
+      box(x + dx, .75, z, 2.2, .3, 1.4, material(0x31495b), true, 2.0, 1.2);
       box(x + dx, 1.25, z - 1.1, 1.6, .5, .18, new THREE.MeshBasicMaterial({ color: 0xffc65c }));
     }
   } else if (n.includes('навигац')) {
-    box(x, .8, z, w * .65, .3, 1.6, material(0x37566b), true, w * .6, 1.4);
-    box(x, 1.15, z, w * .55, .3, .25, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+    box(x, .8, z, w * .65, .3, 1.6, material(0x2c4557), true, w * .6, 1.4);
+    box(x, 1.15, z, w * .55, .3, .25, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
   } else if (n.includes('щит')) {
     for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .12, 8, 20), new THREE.MeshStandardMaterial({ color: 0x7fe8ff, emissive: 0x2fa8d0, emissiveIntensity: 1.2 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .12, 8, 20), new THREE.MeshStandardMaterial({ color: 0x66c8e0, emissive: 0x2386aa, emissiveIntensity: 1.1 }));
       ring.position.set(x - 2.8 + i * 2.8, 1.3, z);
       scene.add(ring);
     }
   } else if (n.includes('админ')) {
-    box(x, .75, z, 4.2, .3, 2.2, material(0x3b586d), true, 3.8, 1.8);
-    box(x, 1.05, z, 3.4, .35, .3, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+    box(x, .75, z, 4.2, .3, 2.2, material(0x31495b), true, 3.8, 1.8);
+    box(x, 1.05, z, 3.4, .35, .3, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
   } else if (n.includes('двигател')) {
     for (const dx of [-2.5, 2.5]) {
-      const eng = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3.2, 14), material(0x41586a, .4, .6));
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3.2, 14), material(0x35495a, .4, .6));
       eng.rotation.z = Math.PI / 2;
       eng.position.set(x + dx, .9, z);
       eng.castShadow = true;
       scene.add(eng);
       colliders.push({ x: x + dx, z, w: 2.6, d: 1.7 });
-      box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xff8a5c }));
+      box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xe07a4c }));
     }
   } else if (n.includes('связ')) {
-    box(x, .85, z, w * .6, 1.1, 1.2, material(0x2c4457), true, w * .55, 1.0);
-    box(x, 1.1, z + .65, w * .45, .5, .1, new THREE.MeshBasicMaterial({ color: 0x52e6bb }));
+    box(x, .85, z, w * .6, 1.1, 1.2, material(0x253846), true, w * .55, 1.0);
+    box(x, 1.1, z + .65, w * .45, .5, .1, new THREE.MeshBasicMaterial({ color: 0x42c49a }));
   } else if (n.includes('безопасн')) {
-    box(x, .8, z, w * .55, .3, 1.6, material(0x37566b), true, w * .5, 1.4);
-    box(x, 1.15, z, w * .45, .35, .25, new THREE.MeshBasicMaterial({ color: 0x63d7ff }));
+    box(x, .8, z, w * .55, .3, 1.6, material(0x2c4557), true, w * .5, 1.4);
+    box(x, 1.15, z, w * .45, .35, .25, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
   }
 }
 
 function buildShip() {
-  box(0, -.72, 0, 86, .25, 72, material(0x08131e));
+  box(0, -.72, 0, 86, .25, 72, material(0x060b10));
   for (const h of HALL_DEFS) hall(h);
+  for (const h of HALL_DEFS) hallWalls(h);
   for (const r of ROOM_DEFS) roomBox(r);
 
+  box(0, 5.34, 0, 82, .2, 72, material(0x05090d, .95, .05));
+
   for (const v of VENTS) {
-    box(v.x, .07, v.y, 1.6, .1, 1.6, material(0x1a2f3d, .7, .4));
-    box(v.x, .13, v.y, 1.35, .04, 1.35, material(0x0a1622, .8, .3));
+    box(v.x, .05, v.y, 1.85, .12, 1.85, material(0x13382c, .6, .4));
+    box(v.x, .12, v.y, 1.55, .05, 1.55, new THREE.MeshBasicMaterial({ color: 0x2c9c74 }));
     for (let i = -1; i <= 1; i++) {
-      box(v.x + i * .42, .16, v.y, .18, .03, 1.15, new THREE.MeshBasicMaterial({ color: 0x4fe0b0 }));
+      box(v.x + i * .45, .16, v.y, .18, .04, 1.3, new THREE.MeshBasicMaterial({ color: 0x7dffd0 }));
     }
+    box(v.x, .75, v.y, .12, .95, .12, new THREE.MeshBasicMaterial({ color: 0x5ff0c0, transparent: true, opacity: .5 }));
   }
 
   wallSeg(-43, 0, .5, 70, 5);
@@ -608,9 +719,9 @@ hud.innerHTML = `
 <div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:60vw">Ожидание подключения</div>
 <div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:43vw">Задания: 0/0</div>
 <div id="message" style="position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
-<div id="controls" style="position:absolute;bottom:12px;right:12px;display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:56vw"></div>
-<div id="stick" style="position:absolute;bottom:24px;left:24px;width:144px;height:144px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
-  <div id="knob" style="position:absolute;width:56px;height:56px;left:44px;top:44px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
+<div id="controls" style="position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:64vw;overflow-x:auto;padding:2px"></div>
+<div id="stick" style="position:absolute;bottom:18px;left:18px;width:96px;height:96px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
+  <div id="knob" style="position:absolute;width:38px;height:38px;left:29px;top:29px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
 </div>
 <div id="taskPanel" class="panel" style="display:none;pointer-events:auto;position:fixed;inset:4%;max-width:520px;margin:auto;overflow:auto;text-align:center;max-height:92%;z-index:20;background:#071522f5"></div>
 <div id="meetingPanel" class="panel" style="display:none;pointer-events:auto;position:fixed;inset:4%;max-width:520px;margin:auto;overflow:auto;text-align:center;max-height:92%;z-index:20;background:#071522f5"></div>
@@ -626,17 +737,18 @@ const meetingPanel = byId('meetingPanel');
 hud.style.display = 'none';
 
 const miniWrap = document.createElement('div');
-miniWrap.style.cssText = 'position:absolute;top:64px;right:8px;width:112px;height:176px;background:#071522cc;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:none';
+miniWrap.style.cssText = 'position:absolute;top:64px;right:8px;width:124px;height:124px;background:#071522cc;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:auto;z-index:6';
 const miniCanvas = document.createElement('canvas');
-miniCanvas.width = 112;
-miniCanvas.height = 176;
-miniCanvas.style.cssText = 'width:112px;height:176px;display:block';
+miniCanvas.width = 124;
+miniCanvas.height = 124;
+miniCanvas.style.cssText = 'width:124px;height:124px;display:block';
 miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
 let discoveredRooms = new Set();
 let killReadyAt = 0;
 let lastHudTick = 0;
+let fullMapOpen = false;
 const SABOTAGE_INFO = {
   reactor: { name: 'РЕАКТОР', loc: 'Реактор', x: -36, z: -4 },
   lights: { name: 'ЭЛЕКТРИКА', loc: 'Электрика', x: -36, z: 12 },
@@ -650,418 +762,189 @@ locEl.style.cssText = 'position:absolute;top:58px;left:8px;font-size:12px;paddin
 hud.appendChild(locEl);
 
 const taskHintEl = document.createElement('div');
-taskHintEl.style.cssText = 'position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:none';
+taskHintEl.style.cssText = 'position:absolute;bottom:124px;left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:none';
 hud.appendChild(taskHintEl);
 
 const sabotageBanner = document.createElement('div');
-sabotageBanner.style.cssText = 'position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#5a1515ee;border:1px solid #ff6b6b;padding:8px 16px;border-radius:10px;font-size:14px;font-weight:bold;display:none;pointer-events:none;color:#ffd7d7';
+sabotageBanner.style.cssText = 'position:absolute;top:96px;left:50%;transform:translateX(-50%);background:#5a1515ee;border:1px solid #ff6b6b;padding:8px 16px;border-radius:10px;font-size:13px;font-weight:bold;display:none;pointer-events:none;color:#ffd7d7';
 hud.appendChild(sabotageBanner);
 
-function currentRoomName() {
+const killBtnEl = document.createElement('button');
+killBtnEl.id = 'killBtn';
+killBtnEl.textContent = 'УБИТЬ';
+killBtnEl.style.cssText = 'position:absolute;bottom:24px;right:22px;width:86px;height:86px;border-radius:50%;background:#8a1f2b;border:3px solid #ff7a88;font-size:14px;font-weight:bold;display:none;pointer-events:auto;z-index:6;box-shadow:0 0 18px #ff000066';
+hud.appendChild(killBtnEl);
+killBtnEl.onclick = () => { if (typeof killAttempt === 'function') killAttempt(); };
+
+const fullMapOverlay = document.createElement('div');
+fullMapOverlay.style.cssText = 'position:fixed;inset:0;z-index:19;background:#020810ee;display:none;align-items:center;justify-content:center;padding:16px;pointer-events:auto';
+const fullMapCanvas = document.createElement('canvas');
+fullMapCanvas.width = 640;
+fullMapCanvas.height = 460;
+fullMapCanvas.style.cssText = 'width:min(640px,92vw);height:min(460px,82vh);background:#030a10;border:1px solid #31516c;border-radius:12px';
+fullMapOverlay.appendChild(fullMapCanvas);
+document.body.appendChild(fullMapOverlay);
+fullMapOverlay.onclick = () => { fullMapOpen = false; fullMapOverlay.style.display = 'none'; };
+if (miniWrap) {
+  miniWrap.onclick = e => {
+    e.stopPropagation();
+    fullMapOpen = !fullMapOpen;
+    fullMapOverlay.style.display = fullMapOpen ? 'flex' : 'none';
+    if (fullMapOpen) drawFullMap();
+  };
+}
+
+function roomAt(x, z) {
   for (const r of ROOM_DEFS) {
-    if (Math.abs(player.position.x - r.x) <= r.w / 2 + 1.2 &&
-        Math.abs(player.position.z - r.z) <= r.d / 2 + 1.2) {
-      return r.name;
-    }
+    if (Math.abs(x - r.x) <= r.w / 2 + .4 && Math.abs(z - r.z) <= r.d / 2 + .4) return r.name;
   }
   return 'КОРИДОР';
 }
 
-function drawMinimap() {
-  const ctx = miniCanvas.getContext('2d');
+function currentRoomName() { return roomAt(player.position.x, player.position.z); }
+
+function nearestVentInfo() {
+  let best = null;
+  for (const v of VENTS) {
+    const d = Math.hypot(player.position.x - v.x, player.position.z - v.y);
+    if (!best || d < best.distance) best = { id: v.id, distance: d, vent: v };
+  }
+  return best;
+}
+
+function taskRoomKnown(t) {
+  if (!t || !t.room) return true;
+  const lower = t.room.toLowerCase();
+  for (const n of discoveredRooms) {
+    const ln = n.toLowerCase();
+    if (ln.includes(lower) || lower.includes(ln)) return true;
+  }
+  return false;
+}
+
+function drawMapTo(ctx, W, H, local) {
   if (!ctx) return;
-  const W = miniCanvas.width, H = miniCanvas.height;
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#020b13';
+  ctx.fillStyle = '#030a10';
   ctx.fillRect(0, 0, W, H);
 
   const minX = -44, maxX = 33, minZ = -34, maxZ = 33;
-  const k = Math.min(W / (maxX - minX), H / (maxZ - minZ));
-  const ox = (W - (maxX - minX) * k) / 2;
-  const oz = (H - (maxZ - minZ) * k) / 2;
-  const tx = x => ox + (x - minX) * k;
-  const tz = z => oz + (z - minZ) * k;
+  const px = player.position.x, pz = player.position.z;
+  const localScale = 5.0;
+  const fullScale = Math.min((W - 26) / (maxX - minX), (H - 26) / (maxZ - minZ));
+  const scale = local ? localScale : fullScale;
+  const ox = (W - (maxX - minX) * fullScale) / 2;
+  const oz = (H - (maxZ - minZ) * fullScale) / 2;
+  const tx = local ? (x => W / 2 + (x - px) * scale) : (x => ox + (x - minX) * scale);
+  const tz = local ? (z => H / 2 + (z - pz) * scale) : (z => oz + (z - minZ) * scale);
 
   for (const h of HALL_DEFS) {
-    ctx.fillStyle = '#0a2130';
-    ctx.fillRect(tx(h.x - h.w / 2), tz(h.z - h.d / 2), h.w * k, h.d * k);
+    ctx.fillStyle = '#0a1a24';
+    ctx.fillRect(tx(h.x - h.w / 2), tz(h.z - h.d / 2), h.w * scale, h.d * scale);
   }
+
   for (const r of ROOM_DEFS) {
     const known = discoveredRooms.has(r.name);
-    ctx.fillStyle = known ? '#' + Number(r.accent).toString(16).padStart(6, '0') : '#071420';
-    ctx.fillRect(tx(r.x - r.w / 2), tz(r.z - r.d / 2), r.w * k, r.d * k);
-    ctx.strokeStyle = known ? '#4a8ca8' : '#1a3444';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(tx(r.x - r.w / 2), tz(r.z - r.d / 2), r.w * k, r.d * k);
+    if (local && !known) continue;
+    const rx = tx(r.x - r.w / 2), rz = tz(r.z - r.d / 2), rw = r.w * scale, rd = r.d * scale;
+    if (local && (rx > W || rz > H || rx + rw < 0 || rz + rd < 0)) continue;
     if (known) {
-      ctx.fillStyle = '#8fd6ee';
-      ctx.font = '6px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText(r.name.slice(0, 8), tx(r.x), tz(r.z) + 2);
+      ctx.fillStyle = '#' + Number(r.accent).toString(16).padStart(6, '0');
+      ctx.fillRect(rx, rz, rw, rd);
+      ctx.strokeStyle = '#457e95';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx, rz, rw, rd);
+      if (!local) {
+        ctx.fillStyle = '#9fd6e8';
+        ctx.font = '9px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(r.name.slice(0, 11), rx + rw / 2, rz + rd / 2 + 3);
+      }
+    } else {
+      ctx.fillStyle = '#050d14';
+      ctx.fillRect(rx, rz, rw, rd);
+      ctx.strokeStyle = '#102633';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx, rz, rw, rd);
     }
   }
 
   if (assignedTasks) {
     for (const t of assignedTasks) {
       if (t.done || !Number.isFinite(Number(t.x))) continue;
+      if (!taskRoomKnown(t) && local) continue;
+      if (!taskRoomKnown(t) && !local) continue;
+      const mx = tx(Number(t.x)), mz = tz(Number(t.y));
+      if (local && (mx < 0 || mx > W || mz < 0 || mz > H)) continue;
       ctx.fillStyle = '#ffd54a';
       ctx.beginPath();
-      ctx.arc(tx(Number(t.x)), tz(Number(t.y)), 2.1, 0, Math.PI * 2);
+      ctx.arc(mx, mz, local ? 2.4 : 3.2, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  if (myRole === 'impostor') {
+    for (const v of VENTS) {
+      const vx = tx(v.x), vz = tz(v.y);
+      if (local && (vx < 0 || vx > W || vz < 0 || vz > H)) continue;
+      ctx.fillStyle = '#3fe0a0';
+      ctx.fillRect(vx - 2, vz - 2, 4, 4);
     }
   }
 
   if (gameState && gameState.bodies) {
-    ctx.strokeStyle = '#ff5b6e';
-    ctx.lineWidth = 2;
     for (const b of gameState.bodies) {
       const bx = tx(Number(b.x)), bz = tz(Number(b.y !== undefined ? b.y : b.z));
       if (!Number.isFinite(bx) || !Number.isFinite(bz)) continue;
+      if (local && (bx < 0 || bx > W || bz < 0 || bz > H)) continue;
+      ctx.strokeStyle = '#ff5b6e';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(bx - 3, bz - 3);
-      ctx.lineTo(bx + 3, bz + 3);
-      ctx.moveTo(bx + 3, bz - 3);
-      ctx.lineTo(bx - 3, bz + 3);
+      ctx.moveTo(bx - 3, bz - 3); ctx.lineTo(bx + 3, bz + 3);
+      ctx.moveTo(bx + 3, bz - 3); ctx.lineTo(bx - 3, bz + 3);
       ctx.stroke();
-    }
-  }
-
-  if (gameState && gameState.sabotage && SABOTAGE_INFO[gameState.sabotage.type]) {
-    const si = SABOTAGE_INFO[gameState.sabotage.type];
-    if (Math.floor(Date.now() / 400) % 2 === 0) {
-      ctx.fillStyle = '#ff4d4d';
-      ctx.beginPath();
-      ctx.arc(tx(si.x), tz(si.z), 3.2, 0, Math.PI * 2);
-      ctx.fill();
     }
   }
 
   remotePlayers.forEach((remote, id) => {
     const m = remote && remote.mesh;
     if (!m) return;
+    const rn = roomAt(m.position.x, m.position.z);
+    if (rn !== 'КОРИДОР' && !discoveredRooms.has(rn)) return;
     const cx = tx(m.position.x), cy = tz(m.position.z);
+    if (local && (cx < 0 || cx > W || cy < 0 || cy > H)) return;
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
     const info = roomPlayers.find(q => q.id === id);
-    const col = info && Number.isFinite(Number(info.color))
-      ? '#' + Number(info.color).toString(16).padStart(6, '0')
-      : '#ffffff';
+    const col = info && Number.isFinite(Number(info.color)) ? '#' + Number(info.color).toString(16).padStart(6, '0') : '#ffffff';
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, local ? 2.6 : 3.4, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  const cx = tx(player.position.x), cy = tz(player.position.z);
+  const cx = tx(px), cy = tz(pz);
   const yaw = player.rotation.y;
-  const fx = Math.sin(yaw) * 6.5, fz = Math.cos(yaw) * 6.5;
-  const px = -fz * 0.4, pz = fx * 0.4;
+  const fx = Math.sin(yaw) * (local ? 7 : 8), fz = Math.cos(yaw) * (local ? 7 : 8);
+  const pxo = -fz * .4, pzo = fx * .4;
   ctx.fillStyle = '#7ef0ff';
   ctx.beginPath();
   ctx.moveTo(cx + fx, cy + fz);
-  ctx.lineTo(cx - fx * 0.55 + px, cy - fz * 0.55 + pz);
-  ctx.lineTo(cx - fx * 0.55 - px, cy - fz * 0.55 - pz);
+  ctx.lineTo(cx - fx * .55 + pxo, cy - fz * .55 + pzo);
+  ctx.lineTo(cx - fx * .55 - pxo, cy - fz * .55 - pzo);
   ctx.closePath();
   ctx.fill();
 }
-document.body.appendChild(taskPanel);
-document.body.appendChild(meetingPanel);
-taskPanel.style.position = 'fixed';
-meetingPanel.style.position = 'fixed';
 
-const lobbyPanel = $('div',
-  'display:none;position:fixed;inset:0;z-index:25;background:#030b13ed;align-items:center;justify-content:center;padding:18px;overflow:auto'
-);
-lobbyPanel.addEventListener('click', e => {
-  if (e.target && e.target.id === 'lobbyLeave') {
-    try { if (socket) { socket.disconnect(); socket = null; } } catch (err) {}
-    matchStarted = false;
-    gameState = null;
-    myRole = 'crew';
-    assignedTasks = [];
-    completedTasks = 0;
-    totalTasks = 0;
-    roomPlayers = [];
-    isRoomHost = false;
-    currentRoomCode = '';
-    try { remotePlayers.forEach(r => scene.remove(r.mesh)); remotePlayers.clear(); } catch (err) {}
-    try { bodyMeshes.forEach(m => scene.remove(m)); bodyMeshes.clear(); } catch (err) {}
-    lobbyPanel.style.display = 'none';
-    taskPanel.style.display = 'none';
-    meetingPanel.style.display = 'none';
-    hud.style.display = 'none';
-    overlay.style.display = 'flex';
-  }
-});
-lobbyPanel.innerHTML = `
-<div class="panel" style="width:min(420px,96vw);text-align:center;padding:22px">
-  <h2 style="color:#67d8ff">ЛОББИ КОМНАТЫ</h2>
-  <p style="color:#9bb8cc;margin:8px">Код для подключения друзей</p>
-  <div id="lobbyCode" style="font-size:30px;font-weight:bold;letter-spacing:5px;color:white;margin:8px"></div>
-  <div id="lobbyCount" style="color:#9bb8cc;margin:12px"></div>
-  <div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>
-  <p id="lobbyHint" style="color:#9bb8cc;font-size:13px;margin:12px">Ожидание игроков...</p>
-  <button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>
-  <button id="lobbyLeave" class="danger" style="width:100%;margin-top:8px">ВЫЙТИ ИЗ ЛОББИ</button>
-</div>`;
-
-function say(text) {
-  message.textContent = text;
-  message.style.display = 'block';
-  clearTimeout(say.timer);
-  say.timer = setTimeout(() => message.style.display = 'none', 2800);
+function drawMinimap() {
+  const ctx = miniCanvas.getContext('2d');
+  if (!ctx) return;
+  drawMapTo(ctx, miniCanvas.width, miniCanvas.height, true);
 }
 
-function worldPosition(x, y) {
-  return { x: (x - 900) / 50, z: (y - 600) / 50 };
-}
-
-function serverPosition() {
-  return {
-    x: 900 + player.position.x * 50,
-    y: 600 + player.position.z * 50
-  };
-}
-
-function distance(a, b) {
-  return Math.hypot(a.x - b.x, a.z - b.z);
-}
-
-function renderLobby() {
-  const codeEl = byId('lobbyCode');
-  if (codeEl) codeEl.textContent = currentRoomCode || '';
-  const countEl = byId('lobbyCount');
-  if (countEl) countEl.textContent = 'Игроков: ' + roomPlayers.length + '/10';
-  const listEl = byId('lobbyPlayers');
-  if (listEl) {
-    listEl.innerHTML = '';
-    roomPlayers.forEach(p => {
-      const row = document.createElement('div');
-      row.style.cssText = 'padding:8px 6px;border-bottom:1px solid #1c364a;display:flex;align-items:center;gap:10px';
-      const dot = document.createElement('span');
-      dot.style.cssText = 'width:14px;height:14px;border-radius:50%;display:inline-block;background:#' + Number(p.color || 0x21a8e8).toString(16).padStart(6, '0');
-      const name = document.createElement('span');
-      name.textContent = (p.id === myId ? '★ ' : '') + (p.name || 'Игрок') + (p.id === myId ? ' (ты)' : '');
-      row.appendChild(dot);
-      row.appendChild(name);
-      listEl.appendChild(row);
-    });
-  }
-  const hint = byId('lobbyHint');
-  if (hint) hint.textContent = roomPlayers.length === 1 ? 'Соло: можно начинать, добавится 4 бота' : 'Можно начинать матч';
-  isRoomHost = roomPlayers[0] && roomPlayers[0].id === myId;
-  const start = byId('lobbyStart');
-  if (start) {
-    start.disabled = !isRoomHost || roomPlayers.length < 1;
-    start.textContent = isRoomHost ? 'НАЧАТЬ МАТЧ' : 'ОЖИДАНИЕ ХОЗЯИНА';
-    start.onclick = () => { if (isRoomHost) socket.emit('startGame'); };
-  }
-  let soloBtn = byId('lobbySoloImpostor');
-  if (!soloBtn) {
-    soloBtn = document.createElement('button');
-    soloBtn.id = 'lobbySoloImpostor';
-    soloBtn.className = 'danger';
-    soloBtn.style.cssText = 'width:100%;margin-top:8px;display:none';
-    soloBtn.textContent = 'СОЛО: Я ПРЕДАТЕЛЬ';
-    const leave = byId('lobbyLeave');
-    if (leave && leave.parentNode) leave.parentNode.insertBefore(soloBtn, leave);
-  }
-  soloBtn.style.display = (isRoomHost && roomPlayers.length === 1) ? 'block' : 'none';
-  soloBtn.onclick = () => { if (isRoomHost) socket.emit('startGame', { soloRole: 'impostor' }); };
-}
-
-function openLobby(data) {
-  currentRoomCode = data?.code || '';
-  roomPlayers = Array.isArray(data?.players) ? data.players : [];
-  isRoomHost = roomPlayers.length > 0 && roomPlayers[0].id === myId;
-
-  const own = roomPlayers.find(p => p.id === myId);
-  if (own) setCharacterColor(player, own.color);
-
-  overlay.style.display = 'none';
-  lobbyPanel.style.display = 'flex';
-  renderLobby();
-}
-
-function addRemote(p) {
-  if (!p?.id || p.id === myId) return;
-  if (remotePlayers.has(p.id)) {
-    updateRemote(p);
-    return;
-  }
-
-  const mesh = createCharacter(p.color ?? 0xe85a66);
-  scene.add(mesh);
-  remotePlayers.set(p.id, { mesh, data: p });
-  updateRemote(p);
-}
-
-function updateRemote(p) {
-  if (!p?.id || p.id === myId) return;
-  if (!remotePlayers.has(p.id)) addRemote(p);
-
-  const remote = remotePlayers.get(p.id);
-  if (!remote) return;
-
-  remote.data = { ...remote.data, ...p };
-  setCharacterColor(remote.mesh, p.color);
-
-  const pos = worldPosition(p.x ?? 900, p.y ?? 600);
-  remote.mesh.position.set(pos.x, 0, pos.z);
-  remote.mesh.visible = p.alive !== false && !p.inVent;
-}
-
-function syncPlayers(players) {
-  if (!Array.isArray(players)) return;
-  const ids = new Set();
-  for (const p of players) {
-    if (!p || !p.id) continue;
-    ids.add(p.id);
-    if (p.id === myId) continue;
-    let remote = remotePlayers.get(p.id);
-    if (!remote) {
-      addRemote(p);
-      remote = remotePlayers.get(p.id);
-    }
-    if (remote && remote.mesh) {
-      if (!remote.mesh.userData.targetPos) remote.mesh.userData.targetPos = new THREE.Vector3();
-      if (Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) {
-        remote.mesh.userData.targetPos.set(Number(p.x), 0, Number(p.y));
-      }
-      if (Number.isFinite(Number(p.color))) setCharacterColor(remote.mesh, p.color);
-      if (p.name) setCharacterName(remote.mesh, p.name);
-      remote.mesh.visible = p.alive !== false;
-    }
-  }
-  for (const [id, remote] of [...remotePlayers.entries()]) {
-    if (!ids.has(id)) {
-      if (remote && remote.mesh) scene.remove(remote.mesh);
-      remotePlayers.delete(id);
-    }
-  }
-}
-
-function updateBodies(bodies = []) {
-  const ids = new Set();
-
-  for (const body of bodies) {
-    if (!body.id) continue;
-    ids.add(body.id);
-
-    if (!bodyMeshes.has(body.id)) {
-      const group = new THREE.Group();
-      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.38, .45, 4, 8), material(0xb13c4a));
-      torso.rotation.z = Math.PI / 2;
-      torso.position.y = .3;
-      group.add(torso);
-
-      const visor = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 8), material(0x8edcff));
-      visor.position.set(.35, .38, 0);
-      group.add(visor);
-
-      scene.add(group);
-      bodyMeshes.set(body.id, group);
-    }
-
-    const pos = worldPosition(body.x, body.y);
-    bodyMeshes.get(body.id).position.set(pos.x, 0, pos.z);
-  }
-
-  for (const [id, mesh] of bodyMeshes) {
-    if (!ids.has(id)) {
-      scene.remove(mesh);
-      bodyMeshes.delete(id);
-    }
-  }
-}
-
-function updateTop() {
-  topInfo.textContent =
-    `Игроков: ${remotePlayers.size + 1} | ${myRole === 'impostor' ? 'ПРЕДАТЕЛЬ' : 'ЭКИПАЖ'}`;
-}
-
-function updateTaskInfo() {
-  const done = assignedTasks.filter(t => t.done).length;
-  taskInfo.textContent =
-    `Мои задания: ${done}/${assignedTasks.length} | Команда: ${completedTasks}/${totalTasks}`;
-}
-
-function button(text, fn, cls = '') {
-  const b = document.createElement('button');
-  b.textContent = text;
-  if (cls) b.className = cls;
-  b.onclick = fn;
-  controls.appendChild(b);
-  return b;
-}
-
-function nearestPlayer() {
-  let best = null;
-  let bestDistance = Infinity;
-
-  for (const [id, remote] of remotePlayers) {
-    if (remote.data?.alive === false || remote.data?.inVent) continue;
-    const d = distance(player.position, remote.mesh.position);
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = { id, distance: d };
-    }
-  }
-  return best;
-}
-
-function nearestBody() {
-  let best = null;
-  let bestDistance = Infinity;
-
-  for (const [id, mesh] of bodyMeshes) {
-    const d = distance(player.position, mesh.position);
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = { id, distance: d };
-    }
-  }
-  return bestDistance < 2.8 ? best : null;
-}
-
-function nearestVent() {
-  const vents = [
-    ['vent1', -9, 14], ['vent2', 0, 6], ['vent3', 9, -5],
-    ['vent4', -9, 23], ['vent5', 0, 14], ['vent6', 9, 23]
-  ];
-
-  let best = null;
-  let bestDistance = Infinity;
-  for (const [id, x, z] of vents) {
-    const d = distance(player.position, { x, z });
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = { id, distance: d };
-    }
-  }
-  return bestDistance < 2.5 ? best : null;
-}
-
-function lockGameInput(lock) {
-  try {
-    if (stick) stick.style.pointerEvents = lock ? 'none' : 'auto';
-    if (controls) controls.style.pointerEvents = lock ? 'none' : 'auto';
-    if (lock) {
-      joyActive = false;
-      joystick.x = 0;
-      joystick.y = 0;
-      knob.style.transform = 'translate(0px,0px)';
-    }
-  } catch (e) {}
-}
-
-function closeTaskPanel() {
-  taskPanel.style.display = 'none';
-  currentTask = null;
-  if (scanTimer) { clearInterval(scanTimer); clearTimeout(scanTimer); }
-  if (cardTimer) { clearInterval(cardTimer); clearTimeout(cardTimer); }
-  scanTimer = null;
-  cardTimer = null;
-  lockGameInput(false);
+function drawFullMap() {
+  const ctx = fullMapCanvas.getContext('2d');
+  if (!ctx) return;
+  drawMapTo(ctx, fullMapCanvas.width, fullMapCanvas.height, false);
 }
 
 function showTaskList() {
@@ -1069,9 +952,7 @@ function showTaskList() {
   taskPanel.style.display = 'block';
   taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
-  if (!assignedTasks.length) {
-    list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
-  }
+  if (!assignedTasks.length) list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
   for (const task of assignedTasks) {
     const dist = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
     const b = document.createElement('button');
@@ -1080,10 +961,7 @@ function showTaskList() {
     b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left';
     b.onclick = () => {
       const d = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-      if (d > 3.2) {
-        say('Слишком далеко. Подойди к комнате «' + task.room + '»');
-        return;
-      }
+      if (d > 3.4) { say('Слишком далеко. Подойди к комнате «' + task.room + '»'); return; }
       openTask(task);
     };
     list.appendChild(b);
@@ -1405,13 +1283,8 @@ function killAttempt() {
     return;
   }
   const target = nearestPlayer();
-  if (!target || target.distance > 2.6) {
-    say('Рядом нет цели');
-    return;
-  }
+  if (!target || target.distance > 2.9) { say('Рядом нет цели'); return; }
   socket.emit('eliminatePlayer', target.id);
-  killReadyAt = Date.now() + 25000;
-  say('Убийство');
 }
 
 function nearbyAction() {
@@ -1481,24 +1354,23 @@ function refreshControls() {
   button('Задания', showTaskList);
   button('Действие', nearbyAction, 'action');
   button('Репорт', reportNearbyBody);
-  button('Собрание', () => socket.emit('callMeeting'), 'action');
+  button('Собрание', () => {
+    if (Math.hypot(player.position.x, player.position.z + 25) > 3.9) {
+      say('Собрание можно созвать только за столом в Кафетерии');
+      return;
+    }
+    socket.emit('callMeeting');
+  }, 'action');
 
   if (myRole === 'impostor') {
-    const kb = document.createElement('button');
-    kb.id = 'btnKill';
-    kb.className = 'danger';
-    kb.textContent = 'Убить';
-    kb.onclick = killAttempt;
-    controls.appendChild(kb);
-
     button('Саботаж', showSabotage, 'danger');
     if (ventId) {
       button('Выйти из люка', () => socket.emit('leaveVent'), 'good');
       button('Сменить люк', () => socket.emit('useVent', ventId));
     } else {
-      button('Вентиляция', () => {
-        const vent = nearestVent();
-        if (vent) socket.emit('useVent', vent.id);
+      button('Люк', () => {
+        const info = nearestVentInfo();
+        if (info && info.distance < 3.4) socket.emit('useVent', info.id);
         else say('Подойди к люку (зелёная решётка)');
       });
     }
@@ -1516,37 +1388,74 @@ function refreshControls() {
   button('Выйти', leaveMatch, 'danger');
 }
 
-function showMeeting(data) {
-  meetingPanel.style.display = 'block';
-  meetingPanel.innerHTML = '<h2>СОБРАНИЕ</h2><p>Выберите игрока для голосования</p>';
-
-  const players = data?.players || [];
-  for (const p of players) {
-    if (p.alive === false) continue;
-
-    const b = document.createElement('button');
-    b.textContent = 'Голос за ' + p.name;
-    b.style.cssText = 'display:block;width:100%;margin:6px 0';
-    b.onclick = () => {
-      socket.emit('castVote', p.id);
-      meetingPanel.style.display = 'none';
-    };
-    meetingPanel.appendChild(b);
+let meetingChat = [];
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function renderMeetingChat() {
+  const box = byId('meetingChat');
+  if (!box) return;
+  if (!meetingChat.length) { box.innerHTML = '<span style="color:#7c96a8">Обсудите, кто предатель...</span>'; return; }
+  let html = '';
+  for (const m of meetingChat) {
+    const col = Number.isFinite(Number(m.color)) ? '#' + Number(m.color).toString(16).padStart(6, '0') : '#9bd8ff';
+    html += '<div style="margin-bottom:5px"><b style="color:' + col + '">' + escapeHtml(m.name || 'Игрок') + ':</b> ' + escapeHtml(m.text || '') + '</div>';
   }
-
-  const skip = document.createElement('button');
-  skip.textContent = 'Пропустить голосование';
-  skip.style.marginTop = '8px';
-  skip.onclick = () => {
-    socket.emit('castVote', 'skip');
-    meetingPanel.style.display = 'none';
+  box.innerHTML = html;
+  box.scrollTop = box.scrollHeight;
+}
+function showMeeting(data) {
+  meetingChat = [];
+  meetingPanel.style.display = 'block';
+  const players = ((gameState && gameState.players) || roomPlayers).filter(p => p.alive !== false && p.id !== myId);
+  meetingPanel.innerHTML =
+    '<div style="display:flex;gap:12px;height:100%;min-height:250px">' +
+      '<div style="flex:1;display:flex;flex-direction:column;min-width:0">' +
+        '<h2 style="margin:0 0 8px">СОБРАНИЕ</h2>' +
+        '<div id="meetingChat" style="flex:1;min-height:110px;overflow:auto;background:#0d2030;border:1px solid #31516c;border-radius:10px;padding:8px;text-align:left;font-size:12px"></div>' +
+        '<div style="display:flex;gap:6px;margin-top:8px">' +
+          '<input id="chatInput" maxlength="120" placeholder="Сообщение..." style="flex:1;margin:0;padding:9px">' +
+          '<button id="chatSend" class="action">Отправить</button>' +
+        '</div>' +
+      '</div>' +
+      '<div style="flex:1;display:flex;flex-direction:column;min-width:0">' +
+        '<div style="color:#9bb8cc;margin-bottom:6px">Голосование</div>' +
+        '<div id="voteList" style="flex:1;overflow:auto"></div>' +
+      '</div>' +
+    '</div>';
+  renderMeetingChat();
+  const list = byId('voteList');
+  if (list) {
+    players.forEach(p => {
+      const b = document.createElement('button');
+      b.textContent = 'Голос за ' + (p.name || 'Игрок');
+      b.style.cssText = 'display:block;width:100%;margin:5px 0';
+      b.onclick = () => { socket.emit('castVote', p.id); b.disabled = true; };
+      list.appendChild(b);
+    });
+    const skip = document.createElement('button');
+    skip.textContent = 'Пропустить';
+    skip.style.cssText = 'display:block;width:100%;margin:5px 0';
+    skip.onclick = () => { socket.emit('castVote', 'skip'); skip.disabled = true; };
+    list.appendChild(skip);
+  }
+  const input = byId('chatInput');
+  const sendBtn = byId('chatSend');
+  const send = () => {
+    if (!input || !socket) return;
+    const t = input.value.trim();
+    if (!t) return;
+    socket.emit('meetingMessage', t);
+    input.value = '';
   };
-  meetingPanel.appendChild(skip);
+  if (sendBtn) sendBtn.onclick = send;
+  if (input) input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
 }
 
 function endMatch(data) {
   matchStarted = false;
   hud.style.display = 'none';
+  try { fullMapOverlay.style.display = 'none'; fullMapOpen = false; } catch(e) {}
   closeTaskPanel();
   meetingPanel.style.display = 'none';
   lobbyPanel.style.display = 'none';
@@ -1681,6 +1590,7 @@ function connect(mode, code) {
     matchStarted = true;
     hud.style.display = 'block';
     player.position.set(0, 0, -22);
+    discoveredRooms.add('КАФЕТЕРИЙ');
     if (socket) socket.emit('move', serverPosition());
     lobbyPanel.style.display = 'none';
     if (data?.players) syncPlayers(data.players);
@@ -1725,6 +1635,7 @@ function connect(mode, code) {
   });
 
   socket.on('meetingStarted', data => showMeeting(data));
+  socket.on('meetingMessage', msg => { meetingChat.push(msg); renderMeetingChat(); });
   socket.on('voteUpdated', data => say(`Проголосовало: ${data.votes}/${data.total}`));
 
   socket.on('meetingEnded', data => {
@@ -1742,7 +1653,7 @@ function connect(mode, code) {
     if (data.id === myId) {
       player.visible = false;
       say('Тебя устранили. Наблюдай за игрой.');
-    } else if (myRole === 'impostor') {
+    } else if (data.by === myId) {
       killReadyAt = Date.now() + 25000;
     }
   });
@@ -1765,7 +1676,7 @@ function setJoystick(event) {
   const dx = event.clientX - (rect.left + rect.width / 2);
   const dy = event.clientY - (rect.top + rect.height / 2);
   const length = Math.hypot(dx, dy);
-  const max = 46;
+  const max = 31;
   const scale = Math.min(1, max / (length || 1));
 
   joystick.x = dx * scale / max;
@@ -1858,57 +1769,71 @@ function updateHudDynamic() {
   for (const t of assignedTasks) {
     if (t.done || !Number.isFinite(Number(t.x))) continue;
     const d = distance(player.position, worldPosition(t.x, t.y));
-    if (d < 3.2) { nearTask = t; break; }
+    if (d < 3.4) { nearTask = t; break; }
   }
   if (nearTask) {
     taskHintEl.style.display = 'block';
     taskHintEl.textContent = 'Рядом: ' + nearTask.name + ' — нажми «Действие»';
-  } else {
-    taskHintEl.style.display = 'none';
-  }
+  } else if (myRole === 'impostor') {
+    const vi = nearestVentInfo();
+    if (vi && vi.distance < 3.2) {
+      taskHintEl.style.display = 'block';
+      taskHintEl.textContent = 'Рядом люк — нажми «Люк»';
+    } else taskHintEl.style.display = 'none';
+  } else taskHintEl.style.display = 'none';
 
   if (gameState && gameState.sabotage) {
     const info = SABOTAGE_INFO[gameState.sabotage.type];
     sabotageBanner.style.display = 'block';
     sabotageBanner.textContent = '⚠ САБОТАЖ: ' + (info ? info.name + ' — устранить в «' + info.loc + '»' : gameState.sabotage.type);
-  } else {
-    sabotageBanner.style.display = 'none';
-  }
+  } else sabotageBanner.style.display = 'none';
 
-  const kb = byId('btnKill');
-  if (kb) {
-    const rem = Math.max(0, killReadyAt - now);
-    if (rem > 0) {
-      kb.disabled = true;
-      kb.textContent = 'Убить ' + Math.ceil(rem / 1000) + 'с';
-    } else {
-      kb.disabled = false;
-      const target = nearestPlayer();
-      kb.textContent = target && target.distance < 2.6 ? 'Убить (цель!)' : 'Убить';
-    }
-  }
+  if (myRole === 'impostor' && matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block') {
+    const target = nearestPlayer();
+    const nearVictim = target && target.distance < 2.9;
+    if (nearVictim) {
+      const rem = Math.max(0, killReadyAt - now);
+      killBtnEl.style.display = 'block';
+      if (rem > 0) {
+        killBtnEl.disabled = true;
+        killBtnEl.textContent = Math.ceil(rem / 1000) + 'с';
+      } else {
+        killBtnEl.disabled = false;
+        killBtnEl.textContent = 'УБИТЬ';
+      }
+    } else killBtnEl.style.display = 'none';
+  } else killBtnEl.style.display = 'none';
 }
 
+function cameraBlockedAt(x, z) {
+  for (const c of colliders) {
+    if (Math.abs(x - c.x) < c.w / 2 + .25 && Math.abs(z - c.z) < c.d / 2 + .25) return true;
+  }
+  return false;
+}
+function cameraMaxDistance(tx, tz, dx, dz, desired) {
+  let d = 1.1;
+  while (d < desired) {
+    const nd = Math.min(desired, d + .3);
+    const nx = tx + dx * nd, nz = tz + dz * nd;
+    if (cameraBlockedAt(nx, nz)) return Math.max(1.0, d);
+    d = nd;
+  }
+  return desired;
+}
 function animate() {
   requestAnimationFrame(animate);
 
-  const forward =
-    (keys.w || keys.arrowup ? 1 : 0) -
-    (keys.s || keys.arrowdown ? 1 : 0) - joystick.y;
-
-  const side =
-    (keys.d || keys.arrowright ? 1 : 0) -
-    (keys.a || keys.arrowleft ? 1 : 0) + joystick.x;
+  const forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joystick.y;
+  const side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joystick.x;
 
   let movedNow = false;
   if (matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block' && (forward || side)) {
     const length = Math.hypot(forward, side) || 1;
-    const f = forward / length;
-    const s = side / length;
-    const dx = (s * Math.cos(cameraYaw) - f * Math.sin(cameraYaw)) * .105;
-    const dz = (-s * Math.sin(cameraYaw) - f * Math.cos(cameraYaw)) * .105;
-    const nx = player.position.x + dx;
-    const nz = player.position.z + dz;
+    const f = forward / length, sde = side / length;
+    const dx = (sde * Math.cos(cameraYaw) - f * Math.sin(cameraYaw)) * .105;
+    const dz = (-sde * Math.sin(cameraYaw) - f * Math.cos(cameraYaw)) * .105;
+    const nx = player.position.x + dx, nz = player.position.z + dz;
     if (!blocked(nx, player.position.z)) { player.position.x = nx; movedNow = true; }
     if (!blocked(player.position.x, nz)) { player.position.z = nz; movedNow = true; }
     player.rotation.y = Math.atan2(dx, dz);
@@ -1926,16 +1851,12 @@ function animate() {
       if (info.name && m.userData.name !== info.name) setCharacterName(m, info.name);
       if (Number.isFinite(Number(info.color)) && m.userData._color !== Number(info.color)) setCharacterColor(m, info.color);
     }
-    if (m.userData.targetPos) m.position.lerp(m.userData.targetPos, 0.22);
+    if (m.userData.targetPos) m.position.lerp(m.userData.targetPos, .22);
     const dxm = m.position.x - m.userData.lastPos.x;
     const dzm = m.position.z - m.userData.lastPos.z;
     const dd = dxm * dxm + dzm * dzm;
-    if (dd > 0.0002) {
-      m.rotation.y = Math.atan2(dxm, dzm);
-      animateCharacter(m, true);
-    } else {
-      animateCharacter(m, false);
-    }
+    if (dd > .0002) { m.rotation.y = Math.atan2(dxm, dzm); animateCharacter(m, true); }
+    else animateCharacter(m, false);
     m.userData.lastPos.copy(m.position);
   });
 
@@ -1944,16 +1865,19 @@ function animate() {
     socket.emit('move', serverPosition());
   }
 
-  const target = new THREE.Vector3(player.position.x, 0.8, player.position.z);
-  const horiz = Math.cos(cameraPitch) * cameraDistance;
-  const cx = target.x + Math.sin(cameraYaw) * horiz;
-  const cz = target.z + Math.cos(cameraYaw) * horiz;
-  const cy = Math.sin(cameraPitch) * cameraDistance + 0.6;
-  camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.16);
+  const target = new THREE.Vector3(player.position.x, .85, player.position.z);
+  const desiredHoriz = Math.cos(cameraPitch) * cameraDistance;
+  const dirX = Math.sin(cameraYaw), dirZ = Math.cos(cameraYaw);
+  const maxHoriz = cameraMaxDistance(player.position.x, player.position.z, dirX, dirZ, desiredHoriz);
+  const cx = target.x + dirX * maxHoriz;
+  const cz = target.z + dirZ * maxHoriz;
+  const cy = Math.min(4.45, .85 + Math.sin(cameraPitch) * Math.max(maxHoriz, 1.2) * 1.15);
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), .28);
   camera.lookAt(target);
 
   updateHudDynamic();
   drawMinimap();
+  if (fullMapOpen) drawFullMap();
   renderer.render(scene, camera);
 }
 
