@@ -212,9 +212,11 @@ function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
     for (const side of [-1, 1]) {
       if (horizontal) {
         box(mid, .24, fixed + side * .225, len - .08, .07, .065, wallRailMat);
+        box(mid, 2.12, fixed + side * .245, len - .08, .045, .045, trimMat);
         box(mid, 3.98, fixed + side * .225, len - .08, .07, .065, wallRailMat);
       } else {
         box(fixed + side * .225, .24, mid, .065, .07, len - .08, wallRailMat);
+        box(fixed + side * .245, 2.12, mid, .045, .045, len - .08, trimMat);
         box(fixed + side * .225, 3.98, mid, .065, .07, len - .08, wallRailMat);
       }
     }
