@@ -74,8 +74,8 @@ io.on('connection', socket => {
     const y = Number(position.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    player.x = Math.max(100, Math.min(1700, x));
-    player.y = Math.max(-800, Math.min(1950, y));
+    player.x = Math.max(-50, Math.min(40, x));
+    player.y = Math.max(-35, Math.min(32, y));
 
     game.updatePosition(socket, player);
 

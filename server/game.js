@@ -1,20 +1,28 @@
 const TASKS = [
-  { id: 'wires', name: 'Починить проводку', room: 'Электрика', x: -36, y: 12 },
-  { id: 'reactor', name: 'Запустить реактор', room: 'Реактор', x: -36, y: -4 },
-  { id: 'engine_lower', name: 'Запустить нижний двигатель', room: 'Нижний двигатель', x: -27, y: 25 },
-  { id: 'engine_upper', name: 'Запустить верхний двигатель', room: 'Верхний двигатель', x: -27, y: -24.5 },
-  { id: 'medbay', name: 'Пройти сканирование', room: 'Медблок', x: -16, y: -17 },
-  { id: 'card', name: 'Провести карту', room: 'Администрация', x: -7.5, y: 1 },
-  { id: 'cargo', name: 'Разложить припасы', room: 'Склад', x: 0, y: 14 },
-  { id: 'navigation', name: 'Настроить навигацию', room: 'Навигация', x: 23, y: -4 },
-  { id: 'weapons', name: 'Проверить оружейную', room: 'Оружейная', x: 16, y: -24 },
-  { id: 'shields', name: 'Включить щиты', room: 'Щиты', x: 17, y: 23 },
-  { id: 'comms', name: 'Настроить связь', room: 'Связь', x: 22, y: 10 },
-  { id: 'cafeteria', name: 'Пополнить запасы еды', room: 'Кафетерий', x: 0, y: -29 }
+  { id:'wires', name:'Починить проводку', room:'Электрика', x:-39.5, y:15 },
+  { id:'reactor', name:'Запустить реактор', room:'Реактор', x:-39, y:-6 },
+  { id:'engine_lower', name:'Запустить нижний двигатель', room:'Нижний двигатель', x:-29, y:15 },
+  { id:'engine_upper', name:'Запустить верхний двигатель', room:'Верхний двигатель', x:-29, y:-26 },
+  { id:'medbay', name:'Пройти сканирование', room:'Медблок', x:-16, y:-25.5 },
+  { id:'card', name:'Провести карту', room:'Администрация', x:-12, y:2 },
+  { id:'cargo', name:'Разложить припасы', room:'Склад', x:0, y:12 },
+  { id:'navigation', name:'Настроить навигацию', room:'Навигация', x:25, y:-4 },
+  { id:'weapons', name:'Проверить оружейную', room:'Оружейная', x:16, y:-25.5 },
+  { id:'shields', name:'Включить щиты', room:'Щиты', x:18, y:23 },
+  { id:'comms', name:'Настроить связь', room:'Связь', x:27, y:14 },
+  { id:'cafeteria', name:'Пополнить запасы еды', room:'Кафетерий', x:0, y:-27 }
 ];
 
-const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
-const SABOTAGE = { reactor:{x:-36,y:-4}, lights:{x:-36,y:12}, oxygen:{x:-16,y:-17}, communications:{x:22,y:10} };
+const VENTS = [
+  { id:'medbay', x:-16, y:-28, to:'electrical' },
+  { id:'electrical', x:-36.5, y:17.2, to:'security' },
+  { id:'security', x:-22, y:-10.5, to:'medbay' },
+  { id:'reactor', x:-42, y:-10, to:'admin' },
+  { id:'admin', x:-15.5, y:4.5, to:'reactor' },
+  { id:'nav', x:28, y:-7, to:'shields' },
+  { id:'shields', x:13.8, y:26.8, to:'nav' }
+];
+const SABOTAGE = { reactor:{x:-39,y:-6}, lights:{x:-39.5,y:15}, oxygen:{x:-16,y:-25.5}, communications:{x:27,y:14} };
 
 const SABOTAGES = {
   reactor: { x: 1350, y: 350 },
@@ -120,69 +128,72 @@ function createGameSystem(io, rooms) {
   if (!room) return error(socket, 'Ты не находишься в комнате');
   const old = matches.get(code);
   if (old && old.phase !== 'ended') return error(socket, 'Матч уже запущен');
-  const roomPlayersArr = [...room.values()];
-  if (!roomPlayersArr.length) return error(socket, 'Ты не находишься в комнате');
-  if (roomPlayersArr[0].id !== socket.id) return error(socket, 'Запустить матч может только создатель комнаты');
-
-  const solo = roomPlayersArr.length === 1;
-  const players = roomPlayersArr.slice();
+  const arr = [...room.values()];
+  if (!arr.length) return error(socket, 'Ты не находишься в комнате');
+  if (arr[0].id !== socket.id) return error(socket, 'Запустить матч может только создатель комнаты');
+  const solo = arr.length === 1;
+  const players = arr.slice();
   if (solo) {
-    const usedColors = new Set(players.map(p => Number(p.color)));
-    const palette = [0xff6b6b, 0x4ecdc4, 0xffe66d, 0xa29bfe, 0xfd79a8, 0x55efc4, 0x74b9ff, 0xffa502];
-    const spawns = [[-6,-25],[6,-25],[-16,-17],[16,-24]];
+    const used = new Set(players.map(p => Number(p.color)));
+    const pal = [0xff6b6b,0x4ecdc4,0xffe66d,0xa29bfe,0xfd79a8,0x55efc4,0x74b9ff,0xffa502];
+    const sp = [[-16,-24.5],[16,-24.5],[0,11],[-29,14]];
     let bi = 0;
     while (players.length < 5) {
-      const col = palette.find(c => !usedColors.has(c)) || 0xcccccc;
-      usedColors.add(col);
+      const col = pal.find(c => !used.has(c)) || 0xcccccc;
+      used.add(col);
+      const s = sp[bi] || [0,-24];
       bi++;
-      const sp = spawns[bi - 1] || [0, -25];
-      players.push({ id: 'bot_' + bi, name: 'Бот ' + bi, color: col, x: sp[0], y: sp[1] });
+      players.push({ id: 'bot_' + bi, name: 'Бот ' + bi, color: col, x: s[0], y: s[1] });
     }
   }
   const human = players.find(p => !String(p.id).startsWith('bot_')) || players[0];
-  let impostorIds;
-  if (solo) {
-    if (opts && opts.soloRole === 'impostor') impostorIds = new Set([human.id]);
-    else {
-      const botImp = players.find(p => String(p.id).startsWith('bot_'));
-      impostorIds = new Set([botImp ? botImp.id : human.id]);
-    }
-  } else {
-    const cnt = players.length >= 7 ? 2 : 1;
-    impostorIds = new Set(shuffled(players).slice(0, cnt).map(p => p.id));
-  }
+  let imps;
+  if (solo) imps = new Set([ (opts && opts.soloRole === 'impostor') ? human.id : (players.find(p => String(p.id).startsWith('bot_')) || human).id ]);
+  else { const cnt = players.length >= 7 ? 2 : 1; imps = new Set(shuffled(players).slice(0, cnt).map(p => p.id)); }
 
-  const match = {
-    started: true, phase: 'playing', players: new Map(),
-    completedTasks: 0, totalTasks: 0,
-    sabotage: null, sabotageTimer: null, meeting: null,
-    bodies: new Map(), lastSabotage: 0, lastMeeting: 0, botTimer: null
-  };
+  const match = { started: true, phase: 'playing', players: new Map(), completedTasks: 0, totalTasks: 0, sabotage: null, sabotageTimer: null, meeting: null, bodies: new Map(), lastSabotage: 0, lastMeeting: 0, botTimer: null };
 
   for (const p of players) {
-    const role = impostorIds.has(p.id) ? 'impostor' : 'crew';
+    const role = imps.has(p.id) ? 'impostor' : 'crew';
     const isBot = String(p.id).startsWith('bot_');
     const tasks = role === 'crew' ? shuffled(TASKS).slice(0, 5) : [];
     let sx = Number(p.x), sy = Number(p.y);
-    if (p.id === human.id) { sx = 0; sy = -22; }
-    if (isBot) { sx = Number.isFinite(sx) ? sx : 0; sy = Number.isFinite(sy) ? sy : -25; }
-    const player = {
-      id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false,
-      tasks: tasks.map(t => t.id), completed: new Set(),
-      x: sx, y: sy, lastKill: 0, botTarget: null, ventId: null
-    };
-    match.players.set(p.id, player);
+    if (p.id === human.id) { sx = 0; sy = -24; }
+    if (!Number.isFinite(sx)) sx = 0;
+    if (!Number.isFinite(sy)) sy = -24;
+    const pl = { id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false, tasks: tasks.map(t => t.id), completed: new Set(), x: sx, y: sy, lastKill: 0, ventId: null, botPath: [] };
+    match.players.set(p.id, pl);
     match.totalTasks += tasks.length;
-    if (!isBot) {
-      io.to(p.id).emit('roleAssigned', { role, tasks: tasks.map(t => ({ ...t })) });
-    }
+    if (!isBot) io.to(p.id).emit('roleAssigned', { role, tasks: tasks.map(t => ({ ...t })) });
   }
-
   matches.set(code, match);
 
   if (solo) {
-    const WP = [[0,-25],[-16,-17],[-27,-24.5],[16,-24],[23,-4],[-36,-4],[-20,-2],[-7.5,1],[0,14],[-36,12],[-27,25],[17,23],[22,10],[0,-5],[16,0],[-27,0],[-17,14],[0,-12],[16,12],[-27,12],[-32.5,-11],[-32.5,3]];
-    const pickTarget = () => WP[Math.floor(Math.random() * WP.length)];
+    const NODES = {
+      caf: [0,-27], h1caf: [0,-19], med_door: [-16,-19], med: [-16,-25.5], up_door: [-29,-19], up: [-29,-26],
+      wea_door: [16,-19], wea: [16,-25.5], h2_mid: [0,-6], j_adm: [0,2], adm_door: [-4.75,2], adm: [-12,2],
+      sto: [0,12], h8mid: [-15,12], low: [-29,15], elec: [-39.5,15], h6mid: [-39,5.5], reactor: [-39,-6],
+      h7mid: [-28.5,-8], sec: [-19,-8], h4mid: [-19,-14.25], h1sec: [-19,-19], h12mid: [11,-4], nav: [25,-4],
+      h11mid: [22,2.75], o2: [20,8], h10mid: [20,14.75], shields: [18,23], h13mid: [26,8], comms: [27,14]
+    };
+    const EDGES = [['caf','h1caf'],['h1caf','med_door'],['med_door','med'],['h1caf','up_door'],['up_door','up'],['h1caf','wea_door'],['wea_door','wea'],['h1caf','h2_mid'],['h2_mid','j_adm'],['j_adm','adm_door'],['adm_door','adm'],['h2_mid','sto'],['sto','h8mid'],['h8mid','low'],['low','elec'],['elec','h6mid'],['h6mid','reactor'],['reactor','h7mid'],['h7mid','sec'],['sec','h4mid'],['h4mid','h1sec'],['h1sec','h1caf'],['h2_mid','h12mid'],['h12mid','nav'],['nav','h11mid'],['h11mid','o2'],['o2','h10mid'],['h10mid','shields'],['o2','h13mid'],['h13mid','comms']];
+    const adj = {}; for (const k in NODES) adj[k] = [];
+    for (const [a,b] of EDGES) { adj[a].push(b); adj[b].push(a); }
+    function bfs(from, to) {
+      const prev = {}; const q = [from]; prev[from] = null;
+      while (q.length) {
+        const cur = q.shift(); if (cur === to) break;
+        for (const nb of adj[cur]) if (!(nb in prev)) { prev[nb] = cur; q.push(nb); }
+      }
+      const path = []; let c = to;
+      while (c) { path.unshift(c); c = prev[c]; }
+      return path;
+    }
+    function nearestNode(x, y) {
+      let best = 'caf', bd = 1e9;
+      for (const k in NODES) { const d = Math.hypot(NODES[k][0]-x, NODES[k][1]-y); if (d < bd) { bd = d; best = k; } }
+      return best;
+    }
     let tick = 0;
     match.botTimer = setInterval(() => {
       if (match.phase !== 'playing') return;
@@ -190,37 +201,34 @@ function createGameSystem(io, rooms) {
       let moved = false;
       for (const p of match.players.values()) {
         if (!String(p.id).startsWith('bot_') || !p.alive) continue;
-        if (!p.botTarget) p.botTarget = pickTarget();
-        const tx = p.botTarget[0], ty = p.botTarget[1];
-        const dx = tx - p.x, dy = ty - p.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 0.8) p.botTarget = pickTarget();
-        else { const step = 0.4; p.x += (dx / dist) * step; p.y += (dy / dist) * step; }
+        if (!p.botPath || !p.botPath.length) {
+          const names = Object.keys(NODES);
+          const from = nearestNode(p.x, p.y);
+          const to = names[Math.floor(Math.random() * names.length)];
+          p.botPath = bfs(from, to).slice(1).map(k => NODES[k]);
+        }
+        const tgt = p.botPath[0];
+        const dx = tgt[0] - p.x, dy = tgt[1] - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.6) p.botPath.shift();
+        else { const st = Math.min(0.8, d); p.x += dx / d * st; p.y += dy / d * st; }
         moved = true;
       }
-      if (tick % 64 === 0) {
-        const crewBots = [...match.players.values()].filter(p => String(p.id).startsWith('bot_') && p.alive && p.role === 'crew' && p.completed.size < p.tasks.length);
-        if (crewBots.length) {
-          const bot = crewBots[Math.floor(Math.random() * crewBots.length)];
+      if (tick % 60 === 0) {
+        const bots = [...match.players.values()].filter(p => String(p.id).startsWith('bot_') && p.alive && p.role === 'crew' && p.completed.size < p.tasks.length);
+        if (bots.length) {
+          const bot = bots[Math.floor(Math.random() * bots.length)];
           const nextId = bot.tasks.find(t => !bot.completed.has(t));
-          if (nextId) {
-            bot.completed.add(nextId);
-            match.completedTasks++;
-            io.to(code).emit('taskProgress', { completed: match.completedTasks, total: match.totalTasks });
-          }
+          if (nextId) { bot.completed.add(nextId); match.completedTasks++; io.to(code).emit('taskProgress', { completed: match.completedTasks, total: match.totalTasks }); }
         }
       }
-      if (moved) {
-        io.to(code).emit('gameState', publicState(match));
-        checkWin(code, match);
-      }
+      if (moved) { io.to(code).emit('gameState', publicState(match)); checkWin(code, match); }
     }, 250);
   }
 
   io.to(code).emit('gameStarted', publicState(match));
   broadcast(code, match);
-}
-
+  }
 function completeTask(socket, taskId) {
     const ctx = context(socket);
     if (!ctx) return error(socket, 'Матч не активен');
@@ -233,7 +241,7 @@ function completeTask(socket, taskId) {
     const task = TASKS.find(t => t.id === taskId);
     if (!task || !player.tasks.includes(taskId)) return error(socket, 'Это задание тебе не назначено');
     if (player.completed.has(taskId)) return error(socket, 'Задание уже выполнено');
-    if (distance(player, task) > 155) return error(socket, 'Подойди ближе к терминалу');
+    if (distance(player, task) > 8.0) return error(socket, 'Подойди ближе к терминалу');
 
     player.completed.add(taskId);
     match.completedTasks++;
@@ -259,6 +267,7 @@ function completeTask(socket, taskId) {
   if (!target || !target.alive || target.id === player.id || target.role === 'impostor') {
     return error(socket, 'Нельзя устранить этого игрока');
   }
+  if (distance(player, target) > 3.0) return error(socket, 'Подойди ближе к игроку');
   if (Date.now() - player.lastKill < 25000) return error(socket, 'Перезарядка ножа');
   player.lastKill = Date.now();
   target.alive = false;
@@ -341,6 +350,8 @@ function completeTask(socket, taskId) {
     return error(socket, 'Сейчас нельзя устранить саботаж');
   }
   if (match.sabotage.type !== type) return error(socket, 'Другой саботаж');
+  const spot = SABOTAGE[type];
+  if (!spot || distance(player, spot) > 4.5) return error(socket, 'Подойди к месту саботажа');
   clearTimeout(match.sabotageTimer);
   match.sabotage = null;
   io.to(code).emit('sabotageFixed', { type });
@@ -366,6 +377,8 @@ function completeTask(socket, taskId) {
     });
 
     broadcast(code, match);
+
+
   }
 
   function callMeeting(socket) {
@@ -373,7 +386,7 @@ function completeTask(socket, taskId) {
   if (!ctx) return error(socket, 'Матч не активен');
   const { code, match, player } = ctx;
   if (match.phase !== 'playing' || !player.alive) return error(socket, 'Собрание сейчас недоступно');
-  if (Math.hypot(player.x - 0, player.y + 25) > 4.5) {
+  if (Math.hypot(player.x - 0, player.y + 27) > 4.5) {
     return error(socket, 'Собрание можно созвать только за столом в Кафетерии');
   }
   if (Date.now() - match.lastMeeting < 15000) return error(socket, 'Слишком часто');
@@ -391,7 +404,7 @@ function completeTask(socket, taskId) {
     if (match.phase !== 'playing' || !player.alive || !body) {
       return error(socket, 'Нельзя сообщить об этом теле');
     }
-    if (distance(player, body) > 150) return error(socket, 'Подойди к телу');
+    if (distance(player, body) > 2.8) return error(socket, 'Подойди к телу');
 
     beginMeeting(code, match, player.id, targetId);
   }
@@ -455,7 +468,15 @@ function completeTask(socket, taskId) {
   }
 
   function attach(socket) {
-    socket.on('startGame', data => startMatch(socket, data || {}));
+        socket.on('move', pos => {
+      const ctx = context(socket);
+      if (!ctx || ctx.match.phase !== 'playing') return;
+      const pl = ctx.player;
+      if (!pl || pl.inVent) return;
+      pl.x = Number(pos && pos.x) || 0;
+      pl.y = Number(pos && pos.y) || 0;
+    });
+socket.on('startGame', data => startMatch(socket, data || {}));
     socket.on('completeTask', id => completeTask(socket, id));
     socket.on('eliminatePlayer', id => eliminatePlayer(socket, id));
     socket.on('useVent', id => useVent(socket, id));
@@ -485,8 +506,8 @@ function completeTask(socket, taskId) {
     const y = Number(position?.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    player.x = Math.max(100, Math.min(1700, x));
-    player.y = Math.max(-800, Math.min(1950, y));
+    player.x = Math.max(-50, Math.min(40, x));
+    player.y = Math.max(-35, Math.min(32, y));
   }
 
   function removePlayer(socket) {
