@@ -25,10 +25,10 @@ input{background:linear-gradient(145deg,#0b1c2b,#10283a);color:white;border:1px 
 #controls button{padding:7px 10px;font-size:11px;border-radius:9px;white-space:nowrap;box-shadow:none}
 .hud-chip{background:#071522e8!important;border:1px solid #477f9b!important;border-radius:10px!important;box-shadow:0 3px 12px #0007!important;color:#eaf7ff!important}
 #hudMenuToggle{position:absolute;top:10px;left:50%;transform:translateX(-50%);pointer-events:auto;padding:7px 13px;border-radius:10px;background:#0b1e2df2;border:1px solid #5b9ab8;color:#eaf7ff;font-size:12px}
-#stick{width:88px!important;height:88px!important;left:14px!important;bottom:14px!important}
-#knob{left:24px!important;top:24px!important;width:36px!important;height:36px!important}
-#miniWrap{top:auto!important;right:10px!important;bottom:12px!important;width:112px!important;height:112px!important;opacity:.92}
-#miniWrap canvas{width:112px!important;height:112px!important}
+#stick{width:88px!important;height:88px!important;left:14px!important;bottom:14px!important;border-color:#9edaffaa!important;box-shadow:0 0 0 5px #07152299,inset 0 0 18px #69cfff22}
+#knob{left:24px!important;top:24px!important;width:36px!important;height:36px!important;box-shadow:0 2px 10px #0009}
+#miniWrap{top:auto!important;right:10px!important;bottom:12px!important;width:144px!important;height:144px!important;opacity:.97;box-shadow:0 4px 16px #000b}
+#miniWrap canvas{width:144px!important;height:144px!important}
 @media(max-height:420px){#topInfo{top:6px!important;left:6px!important;padding:5px 8px!important;font-size:11px!important}#taskInfo{top:6px!important;right:6px!important;padding:5px 8px!important;font-size:10px!important}#locInfo{top:40px!important;left:6px!important;font-size:10px!important;padding:4px 7px!important}#miniWrap{width:94px!important;height:94px!important}#miniWrap canvas{width:94px!important;height:94px!important}#jumpBtn{width:58px!important;height:58px!important;right:16px!important;bottom:16px!important}}
 `;
 document.head.appendChild(style);
@@ -140,6 +140,7 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
       batch.frustumCulled = false;
       batch.castShadow = false; batch.receiveShadow = false;
       scene.add(batch);
+      cameraBlockMeshes.push(batch);
       instanceBatches.set(key, batch);
     }
     if (batch.count < batch.instanceMatrix.count) {
@@ -376,19 +377,19 @@ function decorateRoom(r) {
 
 function addRoomSign(r) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512; canvas.height = 128;
+  canvas.width = 384; canvas.height = 96;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#071522'; ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#061522'; ctx.fillRect(0, 0, 384, 96);
   ctx.strokeStyle = '#' + Number(r.accent).toString(16).padStart(6, '0');
-  ctx.lineWidth = 9; ctx.strokeRect(5, 5, 502, 118);
-  ctx.fillStyle = '#eaf8ff'; ctx.font = 'bold 42px Arial';
+  ctx.lineWidth = 5; ctx.strokeRect(3, 3, 378, 90);
+  ctx.fillStyle = '#eaf8ff'; ctx.font = 'bold 29px Arial';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(String(r.name || '').toUpperCase(), 256, 65, 470);
+  ctx.fillText(String(r.name || '').toUpperCase(), 192, 49, 344);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  sign.scale.set(Math.min(5.8, Math.max(3.2, r.w * .58)), .92, 1);
-  sign.position.set(r.x, 3.15, r.z - r.d / 2 + .75);
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sign.scale.set(Math.min(3.7, Math.max(2.5, r.w * .36)), .48, 1);
+  sign.position.set(r.x, 3.55, r.z - r.d / 2 + .55);
   scene.add(sign);
 }
 
@@ -567,11 +568,16 @@ function createCharacter(color = 0x21a8e8, name = '') {
   const visor = new THREE.Mesh(new THREE.SphereGeometry(.36, 20, 16), new THREE.MeshStandardMaterial({ color: 0xe6fbff, metalness: .35, roughness: .08, emissive: 0x2a7c99, emissiveIntensity: .8 }));
   visor.scale.set(1, .56, .46); visor.position.set(0, 1.49, .43);
   group.add(visor);
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(.52, .68, .3), dark);
+  const packMat = material(0x29465a, .48, .42);
+  const pack = new THREE.Mesh(new THREE.CapsuleGeometry(.22, .24, 4, 8), packMat);
+  pack.scale.set(1.05, 1.2, .72);
   pack.position.set(0, 1.18, -.48); pack.castShadow = true;
   group.add(pack);
-  const packLight = new THREE.Mesh(new THREE.BoxGeometry(.18, .14, .06), new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
-  packLight.position.set(0, 1.26, -.64);
+  const packRail = new THREE.Mesh(new THREE.BoxGeometry(.34, .055, .045), material(0x527f94, .38, .62));
+  packRail.position.set(0, 1.38, -.66);
+  group.add(packRail);
+  const packLight = new THREE.Mesh(new THREE.BoxGeometry(.13, .11, .045), new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
+  packLight.position.set(0, 1.23, -.66);
   group.add(packLight);
   group.userData = { body: torso, parts, legs, arms, phase: 0, lastPos: new THREE.Vector3(), targetPos: null, name: '', nameSprite: null, _color: color };
   if (name) setCharacterName(group, name);
@@ -600,17 +606,17 @@ hud.innerHTML =
   '<div id="message" style="position:absolute;top:150px;left:50%;transform:translateX(-50%);background:#071522ee;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:80vw;font-size:13px"></div>' +
   '<div id="sabBanner" style="position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#5a1515ee;border:1px solid #ff6b6b;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:bold;display:none;color:#ffd7d7"></div>' +
   '<button id="hudMenuToggle" type="button">☰ ДЕЙСТВИЯ</button><div id="controls" style="position:absolute;top:48px;left:50%;transform:translateX(-50%);display:none;gap:5px;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:72vw"></div>' +
-  '<div id="taskHint" style="position:absolute;bottom:104px;left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:auto"></div>' +
+  '<div id="taskHint" style="position:absolute;bottom:118px;left:50%;transform:translateX(-50%);background:#071522f2;border:1px solid #4b819b;padding:7px 12px;border-radius:10px;font-size:12px;display:none;pointer-events:none;max-width:54vw;text-align:center;box-shadow:0 4px 14px #0009"></div>' +
   '<div id="stick" style="position:absolute;bottom:16px;left:18px;width:104px;height:104px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none"><div id="knob" style="position:absolute;width:40px;height:40px;left:30px;top:30px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div></div>' +
   '<button id="jumpBtn" style="position:absolute;bottom:20px;right:20px;width:72px;height:72px;border-radius:50%;background:#1f5f7a;border:2px solid #6fd8ff;color:#eaf7ff;font-size:26px;font-weight:bold;display:none;pointer-events:auto">⤒</button>' +
   '<button id="killBtn" style="position:absolute;bottom:104px;right:18px;width:78px;height:78px;border-radius:50%;background:#8a1f2b;border:3px solid #ff7a88;font-size:13px;font-weight:bold;display:none;pointer-events:auto">УБИТЬ</button>';
 
 const miniWrap = document.createElement('div');
 miniWrap.id = 'miniWrap';
-miniWrap.style.cssText = 'position:absolute;bottom:12px;right:10px;width:112px;height:112px;background:#071522e8;border:1px solid #477f9b;border-radius:12px;overflow:hidden;pointer-events:auto;z-index:6';
+miniWrap.style.cssText = 'position:absolute;bottom:12px;right:10px;width:144px;height:144px;background:#071522e8;border:1px solid #477f9b;border-radius:12px;overflow:hidden;pointer-events:auto;z-index:6';
 const miniCanvas = document.createElement('canvas');
-miniCanvas.width = 112; miniCanvas.height = 112;
-miniCanvas.style.cssText = 'width:112px;height:112px;display:block';
+miniCanvas.width = 144; miniCanvas.height = 144;
+miniCanvas.style.cssText = 'width:144px;height:144px;display:block';
 miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
@@ -1324,10 +1330,10 @@ function nearbyAction() {
 }
 function refreshControls() {
   const controls = byId('controls');
+  const menuWasOpen = controls.classList.contains('open');
   controls.innerHTML = '';
-  controls.classList.remove('open');
   const menuToggle = byId('hudMenuToggle');
-  if (menuToggle) menuToggle.textContent = '☰ ДЕЙСТВИЯ';
+  if (menuToggle) menuToggle.textContent = menuWasOpen ? '✕ ЗАКРЫТЬ' : '☰ ДЕЙСТВИЯ';
   if (!matchStarted) return;
   button('Задания', showTaskList);
   button('Действие', nearbyAction, 'action');
@@ -1356,6 +1362,7 @@ function refreshControls() {
     controls.appendChild(fb);
   }
   button('Выйти', resetAll, 'danger');
+  controls.classList.toggle('open', menuWasOpen);
 }
 byId('hudMenuToggle').onclick = () => {
   const panel = byId('controls');
@@ -1456,9 +1463,6 @@ function drawMapTo(ctx, W, H, local) {
     if (!local) {
       ctx.fillStyle = '#e8f6ff'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(r.name, rx + rw / 2, rz + rd / 2);
-    } else if (rw > 34 && rd > 18) {
-      ctx.fillStyle = '#d5eefc'; ctx.font = 'bold 7px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(r.name.slice(0, 7), rx + rw / 2, rz + rd / 2);
     }
   }
   const cur = ROOM_DEFS.find(r => r.name === currentRoomName());
@@ -1514,9 +1518,10 @@ function drawMapTo(ctx, W, H, local) {
   const as = local ? 7 : 10;
   const fx = Math.sin(yaw) * as, fz = Math.cos(yaw) * as;
   const pxo = -fz * .45, pzo = fx * .45;
+  ctx.fillStyle = '#020b13'; ctx.beginPath(); ctx.arc(cx, cy, local ? 7.2 : 10.5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#7ef0ff';
   ctx.beginPath(); ctx.moveTo(cx + fx, cy + fz); ctx.lineTo(cx - fx * .55 + pxo, cy - fz * .55 + pzo); ctx.lineTo(cx - fx * .55 - pxo, cy - fz * .55 - pzo); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#02121c'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
 }
 function drawMinimap() { const ctx = miniCanvas.getContext('2d'); if (ctx) drawMapTo(ctx, miniCanvas.width, miniCanvas.height, true); }
 function drawFullMap() { const ctx = fullMapCanvas.getContext('2d'); if (ctx) drawMapTo(ctx, fullMapCanvas.width, fullMapCanvas.height, false); }
