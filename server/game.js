@@ -166,7 +166,7 @@ function completeTask(socket, taskId) {
     const task = TASKS.find(t => t.id === taskId);
     if (!task || !player.tasks.includes(taskId)) return error(socket, 'Это задание тебе не назначено');
     if (player.completed.has(taskId)) return error(socket, 'Задание уже выполнено');
-    if (distance(player, task) > 155) return error(socket, 'Подойди ближе к терминалу');
+    if (distance(player, task) > 8.0) return error(socket, 'Подойди ближе к терминалу');
 
     player.completed.add(taskId);
     match.completedTasks++;
@@ -192,6 +192,7 @@ function completeTask(socket, taskId) {
   if (!target || !target.alive || target.id === player.id || target.role === 'impostor') {
     return error(socket, 'Нельзя устранить этого игрока');
   }
+  if (distance(player, target) > 3.0) return error(socket, 'Подойди ближе к игроку');
   if (Date.now() - player.lastKill < 25000) return error(socket, 'Перезарядка ножа');
   player.lastKill = Date.now();
   target.alive = false;
@@ -274,6 +275,8 @@ function completeTask(socket, taskId) {
     return error(socket, 'Сейчас нельзя устранить саботаж');
   }
   if (match.sabotage.type !== type) return error(socket, 'Другой саботаж');
+  const spot = SABOTAGE[type];
+  if (!spot || distance(player, spot) > 4.5) return error(socket, 'Подойди к месту саботажа');
   clearTimeout(match.sabotageTimer);
   match.sabotage = null;
   io.to(code).emit('sabotageFixed', { type });
@@ -327,7 +330,7 @@ function completeTask(socket, taskId) {
     if (match.reportedBodies.has(targetId)) {
       return error(socket, 'Об этом теле уже сообщили');
     }
-    if (distance(player, body) > 150) return error(socket, 'Подойди к телу');
+    if (distance(player, body) > 2.8) return error(socket, 'Подойди к телу');
 
     match.reportedBodies.add(targetId);
     beginMeeting(code, match, player.id, targetId);
