@@ -89,6 +89,8 @@ const material = (color, roughness = .8, metalness = .1) => new THREE.MeshStanda
 const shipSurfaces = createShipSurfaces(THREE);
 const wallMat = shipSurfaces.wall();
 const trimMat = material(0x49bde3, .4, .5);
+const wallPanelMat = material(0x172b3a, .62, .42);
+const wallRailMat = material(0x718b9b, .34, .78);
 const darkMat = material(0x1d2d3a);
 const colliders = [];
 const cameraBlockMeshes = [];
@@ -193,6 +195,27 @@ function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
     const mid = (s0 + s1) / 2, len = s1 - s0;
     if (horizontal) box(mid, WALL_H / 2, fixed, len, WALL_H, .36, surfaceMat, true);
     else box(fixed, WALL_H / 2, mid, .36, WALL_H, len, surfaceMat, true);
+
+    // Raised, double-sided wall cladding: real geometry rather than a flat texture overlay.
+    const panelCount = Math.max(1, Math.ceil(len / 2.8));
+    const panelWidth = len / panelCount;
+    for (let p = 0; p < panelCount; p++) {
+      const px = s0 + panelWidth * (p + .5);
+      const pz = s0 + panelWidth * (p + .5);
+      for (const side of [-1, 1]) {
+        if (horizontal) {
+          box(px, 2.12, fixed + side * .205, panelWidth - .12, 2.35, .055, wallPanelMat);
+          box(px, 2.12, fixed + side * .239, panelWidth - .28, 2.16, .025, surfaceMat);
+          box(px, .24, fixed + side * .235, panelWidth - .08, .075, .07, wallRailMat);
+          box(px, 3.98, fixed + side * .235, panelWidth - .08, .075, .07, wallRailMat);
+        } else {
+          box(fixed + side * .205, 2.12, pz, .055, 2.35, panelWidth - .12, wallPanelMat);
+          box(fixed + side * .239, 2.12, pz, .025, 2.16, panelWidth - .28, surfaceMat);
+          box(fixed + side * .235, .24, pz, .07, .075, panelWidth - .08, wallRailMat);
+          box(fixed + side * .235, 3.98, pz, .07, .075, panelWidth - .08, wallRailMat);
+        }
+      }
+    }
   }
   for (const [o0, o1] of openings) {
     const mid = (o0 + o1) / 2, len = o1 - o0;
