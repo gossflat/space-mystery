@@ -757,7 +757,16 @@ function connect(mode, code) {
   });
   socket.on('gameState', state => {
     gameState = state;
-    if (state.players) syncPlayers(state.players);
+    if (state.players) {
+      syncPlayers(state.players);
+      const me = state.players.find(p => p.id === myId);
+      if (me) {
+        const wasVisible = player.visible;
+        player.visible = me.alive !== false && !me.inVent;
+        if (!me.inVent) ventId = null;
+        if (wasVisible !== player.visible) refreshControls();
+      }
+    }
     if (typeof state.completedTasks === 'number') completedTasks = state.completedTasks;
     if (typeof state.totalTasks === 'number') totalTasks = state.totalTasks;
     if (state.bodies) updateBodies(state.bodies);
