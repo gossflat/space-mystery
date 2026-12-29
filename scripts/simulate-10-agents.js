@@ -4,6 +4,7 @@
 // 10-client multiplayer stress simulation for Space Mystery.
 // Run against a dedicated test server: npm run test:agents
 const { io } = require('socket.io-client');
+const { findGridPath } = require('../shared/map-geometry.cjs');
 
 const URL = process.env.GAME_URL || process.env.SERVER_URL || 'http://127.0.0.1:3000';
 const AGENT_COUNT = 10;
@@ -70,7 +71,7 @@ function connectAgent(index, round) {
         actions: {}, completed: new Set(), meetingVoted: false,
         sabotageSent: false, killSent: false, ventSent: false,
         reportSent: new Set(), meetingCalled: false, lastMove: 0,
-        connected: true, simPosition: { x: 0, y: -22 }, moveTarget: null, lastStepAt: 0
+        connected: true, simPosition: { x: 0, y: -22 }, moveTarget: null, moveRoute: [], moveRouteIndex: 0, lastStepAt: 0
       });
     });
     socket.once('connect_error', err => {
@@ -233,20 +234,27 @@ function moveStep(agent, x, y) {
 async function moveTo(agent, x, y) {
   if (!agent.connected || agent.isInVent) return;
   agent.moveTarget = null;
+  agent.moveRoute = [];
   let pos = agent.simPosition || { x: 0, y: -22 };
   const target = { x: Number(x), y: Number(y) };
-  while (agent.connected && !agent.isInVent && (!agent.state || agent.state.phase === 'playing')) {
-    const dx = target.x - pos.x, dy = target.y - pos.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance <= 0.04) break;
-    const step = Math.min(0.55, distance);
-    pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
-    moveStep(agent, pos.x, pos.y);
-    await sleep(100);
+  const route = findGridPath(pos, target);
+  if (!route) {
+    agent.errors.push('No walkable route to ' + x + ',' + y);
+    return;
   }
-  if (!agent.isInVent) {
-    agent.simPosition = Math.hypot(target.x - pos.x, target.y - pos.y) <= 0.04 ? target : pos;
+  for (const waypoint of route.slice(1)) {
+    while (agent.connected && !agent.isInVent && (!agent.state || agent.state.phase === 'playing')) {
+      const dx = waypoint.x - pos.x, dy = waypoint.y - pos.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance <= 0.04) break;
+      const step = Math.min(0.5, distance);
+      pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
+      moveStep(agent, pos.x, pos.y);
+      await sleep(100);
+    }
+    if (!agent.connected || agent.isInVent || (agent.state && agent.state.phase !== 'playing')) break;
   }
+  if (!agent.isInVent) agent.simPosition = pos;
 }
 
 function advanceMovement(agent) {
@@ -254,8 +262,12 @@ function advanceMovement(agent) {
   const pos = agent.simPosition || { x: 0, y: -22 };
   const dx = agent.moveTarget.x - pos.x, dy = agent.moveTarget.y - pos.y;
   const distance = Math.hypot(dx, dy);
-  if (distance <= 0.08) { agent.moveTarget = null; return; }
-  const step = Math.min(0.55, distance);
+  if (distance <= 0.08) {
+    agent.moveRouteIndex++;
+    agent.moveTarget = agent.moveRoute[agent.moveRouteIndex] || null;
+    return;
+  }
+  const step = Math.min(0.5, distance);
   moveStep(agent, pos.x + dx / distance * step, pos.y + dy / distance * step);
   agent.lastStepAt = Date.now();
 }
@@ -276,7 +288,10 @@ async function runAgent(agent, shared, endAt) {
     const now = Date.now();
     if (now >= nextMoveAt && state.phase === 'playing' && !agent.moveTarget && !agent.isInVent) {
       const [x, y] = PATROL[patrolIndex++ % PATROL.length];
-      agent.moveTarget = { x: x + (Math.random() - .5) * 0.8, y: y + (Math.random() - .5) * 0.8 };
+      const target = { x: x + (Math.random() - .5) * 0.8, y: y + (Math.random() - .5) * 0.8 };
+      agent.moveRoute = findGridPath(agent.simPosition || { x: 0, y: -22 }, target) || [];
+      agent.moveRouteIndex = 1;
+      agent.moveTarget = agent.moveRoute[agent.moveRouteIndex] || null;
       nextMoveAt = now + 350 + random(450);
     }
     if (state.phase === 'playing' && !agent.isInVent) advanceMovement(agent);
@@ -500,7 +515,7 @@ async function runInvalidChecks(agents, shared, initialState) {
     if (data.id === host.socket.id) teleportBroadcast = true;
   };
   observer.socket.on('playerMoved', onMoved);
-  host.socket.emit('move', { x: 99999, y: -99999 });
+  host.socket.emit('move', { x: 8, y: -25 });
   await sleep(300);
   observer.socket.off('playerMoved', onMoved);
   shared.regressionChecks.movementRateLimited = !teleportBroadcast;
