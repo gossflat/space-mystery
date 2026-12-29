@@ -57,6 +57,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
         name: p.name,
         color: p.color,
         alive: p.alive,
+        connected: p.connected !== false,
         inVent: Boolean(p.inVent),
         x: p.x,
         y: p.y
@@ -74,7 +75,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
         callerId: match.meeting.callerId,
         bodyId: match.meeting.bodyId,
         votes: match.meeting.votes.size,
-        total: [...match.players.values()].filter(p => p.alive).length
+        total: [...match.players.values()].filter(p => p.alive && p.connected !== false).length
       } : null
     };
   }
@@ -171,7 +172,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
       p.x = sx;
       p.y = sy;
       const player = {
-        id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false,
+        id: p.id, name: p.name, color: p.color, role, alive: true, connected: true, inVent: false,
         tasks: tasks.map(t => t.id), completed: new Set(),
         x: sx, y: sy, lastKill: 0, botTarget: null, ventId: null,
         moveBudget: 1.1, lastMoveAt: Date.now()
@@ -391,7 +392,7 @@ function completeTask(socket, taskId) {
 
   function finishMeetingIfReady(code, match) {
     if (match.phase !== 'meeting' || !match.meeting) return false;
-    const alive = [...match.players.values()].filter(p => p.alive);
+    const alive = [...match.players.values()].filter(p => p.alive && p.connected !== false);
     if (match.meeting.votes.size < alive.length) return false;
 
     const counts = new Map();
@@ -433,6 +434,7 @@ function completeTask(socket, taskId) {
     if (match.meeting.votes.has(player.id)) return error(socket, 'Ты уже проголосовал');
 
     const alive = [...match.players.values()].filter(p => p.alive);
+    const eligibleVoters = alive.filter(p => p.connected !== false);
     if (targetId !== 'skip' && !alive.some(p => p.id === targetId)) {
       return error(socket, 'Игрок не найден');
     }
@@ -440,7 +442,7 @@ function completeTask(socket, taskId) {
     match.meeting.votes.set(player.id, targetId);
     io.to(code).emit('voteUpdated', {
       votes: match.meeting.votes.size,
-      total: alive.length
+      total: eligibleVoters.length
     });
     finishMeetingIfReady(code, match);
   }
@@ -450,6 +452,7 @@ function completeTask(socket, taskId) {
     if (!match) return { matchActive: false, state: null, player: null, roleData: null };
     const player = match.players.get(oldId);
     if (!player) return null;
+    player.connected = true;
 
     // Keep player ordering stable across reconnects; the first room player is the host.
     const playerEntries = [...match.players.entries()];
@@ -559,6 +562,16 @@ function completeTask(socket, taskId) {
     return true;
   }
 
+  function suspendPlayer(socket) {
+    const match = matches.get(socket.data.roomCode);
+    const player = match?.players.get(socket.id);
+    if (!player || player.connected === false) return false;
+    player.connected = false;
+    if (match.phase === 'meeting') finishMeetingIfReady(socket.data.roomCode, match);
+    else broadcast(socket.data.roomCode, match);
+    return true;
+  }
+
   function removePlayer(socket) {
     const code = socket.data.roomCode;
     const match = matches.get(code);
@@ -593,7 +606,7 @@ function completeTask(socket, taskId) {
     return player ? { x: player.x, y: player.y } : null;
   }
 
-  return { attach, updatePosition, getPosition, removePlayer, isMatchActive, rebindPlayer };
+  return { attach, updatePosition, getPosition, removePlayer, suspendPlayer, isMatchActive, rebindPlayer };
 }
 
 module.exports = { createGameSystem };
