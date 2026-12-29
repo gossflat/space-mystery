@@ -185,6 +185,8 @@ const roomFloorSeamMat = new THREE.MeshStandardMaterial({ color: 0x263b49, metal
 const hallFloorSeamMat = new THREE.MeshStandardMaterial({ color: 0x1b3444, metalness: .62, roughness: .72 });
 const doorThresholdMat = new THREE.MeshStandardMaterial({ color: 0x718b9b, metalness: .82, roughness: .3 });
 const doorThresholdGlowMat = new THREE.MeshBasicMaterial({ color: 0x55dfff });
+const roomCeilingBeamMat = new THREE.MeshStandardMaterial({ color: 0x526a7a, metalness: .76, roughness: .36 });
+const roomCeilingGlowMat = new THREE.MeshBasicMaterial({ color: 0x4abfe8 });
 
 function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
   const segs = [];
@@ -399,6 +401,18 @@ function buildRect(r, isRoom) {
     for (let dx = -r.w / 2 + 2; dx <= r.w / 2 - 2; dx += 4) box(r.x + dx, WALL_H + .02, r.z, 1.2, .04, .3, lightMat);
   } else {
     for (let dz = -r.d / 2 + 2; dz <= r.d / 2 - 2; dz += 4) box(r.x, WALL_H + .02, r.z + dz, .3, .04, 1.2, lightMat);
+  }
+  if (isRoom) {
+    // Shallow ceiling ribs create a modular service-grid above each room.
+    const cy = WALL_H - .012;
+    for (let x = R.x0 + 2.4; x < R.x1 - 1.2; x += 4.8) {
+      box(x, cy, r.z, .075, .045, r.d - .42, roomCeilingBeamMat);
+    }
+    for (let z = R.z0 + 2.4; z < R.z1 - 1.2; z += 4.8) {
+      box(r.x, cy, z, r.w - .42, .045, .075, roomCeilingBeamMat);
+    }
+    box(r.x, cy - .012, R.z0 + .28, r.w - .7, .018, .035, roomCeilingGlowMat);
+    box(r.x, cy - .012, R.z1 - .28, r.w - .7, .018, .035, roomCeilingGlowMat);
   }
   if (!isRoom) {
     // Corridor ceiling crossbeams and recessed luminous strips add depth to the passageways.
