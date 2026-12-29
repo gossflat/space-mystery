@@ -157,10 +157,13 @@ assert.equal(host.outbound.filter(x => x.event === 'meetingMessage').length, 1,
   'meeting chat must enforce a server-side anti-spam cooldown');
 host.trigger('castVote', 'skip');
 impostor.trigger('castVote', 'skip');
-sockets.get('p4').trigger('castVote', 'skip');
-game.removePlayer(sockets.get('p3'));
+game.suspendPlayer(sockets.get('p4'));
 assert.ok(host.outbound.some(x => x.event === 'meetingEnded'),
-  'a meeting must finish when a disconnected player was the only missing voter');
+  'a meeting must finish immediately when a disconnected player was the only missing voter');
+const returnedDuringMeeting = game.rebindPlayer(code, 'p4', { id: 'p4-returned' });
+assert.equal(returnedDuringMeeting.state.players.find(p => p.id === 'p4-returned')?.connected, true,
+  'a reconnecting player must become connected again without losing match state');
+game.removePlayer(sockets.get('p3'));
 
 const beforeReenter = impostor.outbound.filter(x => x.event === 'ventMoved').length;
 impostor.trigger('useVent', 'electrical');
