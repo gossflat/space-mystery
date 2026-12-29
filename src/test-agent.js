@@ -133,7 +133,7 @@ export function installTestAgent(api) {
           const distance = Math.hypot(dx, dz);
           if (distance < 0.22) { completed++; break; }
           api.setTestInput(dx / distance, dz / distance);
-          await new Promise(resolve => setTimeout(resolve, 50));
+          await new Promise(resolve => setTimeout(resolve, 16));
         }
         api.setTestInput(0, 0);
         const p = api.getPosition();
