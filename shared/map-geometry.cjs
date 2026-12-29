@@ -13,13 +13,73 @@ function isWalkablePoint(x, y) {
   );
 }
 
+function roomHasHallDoor(room, side) {
+  if (!room.doors.includes(side)) return false;
+  const doorHalf = 1.35;
+  if (side === 'N' || side === 'S') {
+    const edgeY = room.z + (side === 'N' ? -room.d / 2 : room.d / 2);
+    return MAP.halls.some(h => {
+      const x0 = h.x - h.w / 2, x1 = h.x + h.w / 2;
+      const y0 = h.z - h.d / 2, y1 = h.z + h.d / 2;
+      return room.x > x0 - doorHalf && room.x < x1 + doorHalf &&
+        edgeY > y0 - 1.1 && edgeY < y1 + 1.1;
+    });
+  }
+  const edgeX = room.x + (side === 'W' ? -room.w / 2 : room.w / 2);
+  return MAP.halls.some(h => {
+    const x0 = h.x - h.w / 2, x1 = h.x + h.w / 2;
+    const y0 = h.z - h.d / 2, y1 = h.z + h.d / 2;
+    return room.z > y0 - doorHalf && room.z < y1 + doorHalf &&
+      edgeX > x0 - 1.1 && edgeX < x1 + 1.1;
+  });
+}
+
+function roomTransitionAllowed(a, b, room) {
+  const x0 = room.x - room.w / 2, x1 = room.x + room.w / 2;
+  const y0 = room.z - room.d / 2, y1 = room.z + room.d / 2;
+  const inside = p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  const aInside = inside(a), bInside = inside(b);
+  if (aInside === bInside) return true;
+
+  const outside = aInside ? b : a;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const candidates = [];
+  if (outside.x < x0 && dx !== 0) {
+    const t = (x0 - a.x) / dx, crossY = a.y + dy * t;
+    if (t >= 0 && t <= 1 && crossY >= y0 && crossY <= y1) candidates.push(['W', crossY, room.z]);
+  }
+  if (outside.x > x1 && dx !== 0) {
+    const t = (x1 - a.x) / dx, crossY = a.y + dy * t;
+    if (t >= 0 && t <= 1 && crossY >= y0 && crossY <= y1) candidates.push(['E', crossY, room.z]);
+  }
+  if (outside.y < y0 && dy !== 0) {
+    const t = (y0 - a.y) / dy, crossX = a.x + dx * t;
+    if (t >= 0 && t <= 1 && crossX >= x0 && crossX <= x1) candidates.push(['N', crossX, room.x]);
+  }
+  if (outside.y > y1 && dy !== 0) {
+    const t = (y1 - a.y) / dy, crossX = a.x + dx * t;
+    if (t >= 0 && t <= 1 && crossX >= x0 && crossX <= x1) candidates.push(['S', crossX, room.x]);
+  }
+  return candidates.length === 1 &&
+    roomHasHallDoor(room, candidates[0][0]) &&
+    Math.abs(candidates[0][1] - candidates[0][2]) <= 1.2;
+}
+
 function isWalkablePath(from, to, spacing = 0.12) {
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   const steps = Math.max(1, Math.ceil(distance / spacing));
+  let previous = from;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    if (!isWalkablePoint(from.x + (to.x - from.x) * t,
-      from.y + (to.y - from.y) * t)) return false;
+    const current = {
+      x: from.x + (to.x - from.x) * t,
+      y: from.y + (to.y - from.y) * t
+    };
+    if (!isWalkablePoint(current.x, current.y)) return false;
+    for (const room of MAP.rooms) {
+      if (!roomTransitionAllowed(previous, current, room)) return false;
+    }
+    previous = current;
   }
   return true;
 }
