@@ -91,6 +91,8 @@ const wallMat = shipSurfaces.wall();
 const trimMat = material(0x49bde3, .4, .5);
 const darkMat = material(0x1d2d3a);
 const colliders = [];
+const cameraBlockMeshes = [];
+const cameraRaycaster = new THREE.Raycaster();
 
 function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   const geometry = new THREE.BoxGeometry(w, h, d);
@@ -110,7 +112,7 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   mesh.position.set(x, y, z);
   mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
-  if (collide) colliders.push({ x, z, w: cw, d: cd });
+  if (collide) { colliders.push({ x, z, w: cw, d: cd }); cameraBlockMeshes.push(mesh); }
   return mesh;
 }
 
@@ -334,7 +336,8 @@ function buildRect(r, isRoom) {
     else wallLine(false, R.x1, R.z0, R.z1, ops, roomWallMat);
   }
 
-  box(r.x, WALL_H + .12, r.z, r.w + .1, .16, r.d + .1, roomCeilingMat);
+  const ceiling = box(r.x, WALL_H + .12, r.z, r.w + .1, .16, r.d + .1, roomCeilingMat);
+  cameraBlockMeshes.push(ceiling);
   const lightMat = new THREE.MeshBasicMaterial({ color: 0xbfeaff });
   if (r.w >= r.d) {
     for (let dx = -r.w / 2 + 2; dx <= r.w / 2 - 2; dx += 4) box(r.x + dx, WALL_H + .02, r.z, 1.2, .04, .3, lightMat);
@@ -1458,19 +1461,27 @@ function animate() {
     socket.emit('move', serverPosition());
   }
 
-  const target = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
+  const target = new THREE.Vector3(player.position.x, .92 + jumpY * .6, player.position.z);
   const desired = Math.cos(cameraPitch) * cameraDistance;
   const dirX = Math.sin(cameraYaw), dirZ = Math.cos(cameraYaw);
-  let dist = 1.2;
-  while (dist < desired) {
-    const nd = Math.min(desired, dist + .3);
-    if (cameraBlocked(player.position.x + dirX * nd, player.position.z + dirZ * nd)) break;
-    dist = nd;
+  const desiredY = Math.min(3.92, target.y + Math.tan(cameraPitch) * desired);
+  const wanted = new THREE.Vector3(target.x + dirX * desired, desiredY, target.z + dirZ * desired);
+  const rayDirection = wanted.clone().sub(target);
+  const rayLength = rayDirection.length();
+  rayDirection.normalize();
+  cameraRaycaster.set(target, rayDirection);
+  cameraRaycaster.far = rayLength;
+  const hits = cameraRaycaster.intersectObjects(cameraBlockMeshes, false);
+  let allowed = rayLength;
+  if (hits.length) allowed = Math.max(1.35, hits[0].distance - .28);
+  let dist = Math.min(desired, allowed);
+  for (let step = .35; step < dist; step += .35) {
+    if (cameraBlocked(target.x + dirX * step, target.z + dirZ * step)) { dist = Math.max(1.35, step - .3); break; }
   }
-  const cx = target.x + dirX * dist;
-  const cz = target.z + dirZ * dist;
-  const cy = Math.min(10.5, .85 + Math.tan(cameraPitch) * dist);
-  camera.position.lerp(new THREE.Vector3(cx, Math.max(1.5, cy), cz), .28);
+  const ratio = rayLength > 0 ? dist / rayLength : 1;
+  const cameraGoal = target.clone().addScaledVector(rayDirection, dist);
+  cameraGoal.y = Math.min(3.92, cameraGoal.y);
+  camera.position.lerp(cameraGoal, .32);
   camera.lookAt(target);
 
   if (matchStarted) { updateHudDynamic(); drawMinimap(); if (fullMapOpen) drawFullMap(); }
