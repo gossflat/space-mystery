@@ -241,7 +241,11 @@ function completeTask(socket, taskId) {
   if (!vent) return error(socket, 'Люк не найден');
 
   if (player.inVent) {
-    const target = VENTS.find(v => v.id === vent.to) || vent;
+    const currentVent = VENTS.find(v => v.id === player.ventId);
+    if (!currentVent || vent.id !== currentVent.id) {
+      return error(socket, 'Нельзя перейти в этот люк');
+    }
+    const target = VENTS.find(v => v.id === currentVent.to) || currentVent;
     player.x = target.x;
     player.y = target.y;
     player.moveBudget = 1.1;
