@@ -1857,7 +1857,9 @@ function connect(mode, code, roomOptions = {}) {
   });
 
   socket.on('gameState', state => {
+    const testModeChanged = !gameState || Boolean(gameState.testMode) !== Boolean(state.testMode);
     gameState = state;
+    if (testModeChanged) refreshControls();
     if (state.players) syncPlayers(state.players);
     if (typeof state.completedTasks === 'number') completedTasks = state.completedTasks;
     if (typeof state.totalTasks === 'number') totalTasks = state.totalTasks;
