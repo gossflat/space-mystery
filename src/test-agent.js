@@ -344,16 +344,36 @@ export function installTestAgent(api) {
     const report=window.__SPACE_MYSTERY_TEST_REPORT__;
     if(!report){status.textContent='Сначала нажми «Метрики» или «Вся карта + камера»';return;}
     const json=JSON.stringify(report,null,2);
+    let copied=false;
     try {
-      await navigator.clipboard.writeText(json);
-      status.textContent='Отчёт скопирован. Вставь его сюда.';
-    } catch {
-      const blob=new Blob([json],{type:'application/json'});
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement('a');
-      a.href=url;a.download='space-mystery-test-report.json';a.click();
-      URL.revokeObjectURL(url);
-      status.textContent='Отчёт сохранён в файл.';
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(json);
+        copied=true;
+      }
+    } catch {}
+    if (!copied) {
+      const area=document.createElement('textarea');
+      area.value=json;
+      area.setAttribute('readonly','');
+      area.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;font-size:16px;z-index:99999';
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      area.setSelectionRange(0,area.value.length);
+      try { copied=document.execCommand('copy'); } catch {}
+      area.remove();
+    }
+    if (copied) {
+      status.textContent='Отчёт скопирован в буфер. Вернись в ChatGPT и вставь его в сообщение.';
+    } else {
+      const area=document.createElement('textarea');
+      area.value=json;
+      area.setAttribute('readonly','');
+      area.style.cssText='display:block;width:100%;height:130px;margin-top:8px;background:#102536;color:#fff;border:1px solid #4ba4d5;border-radius:6px;font-size:10px';
+      panel.appendChild(area);
+      area.focus();
+      area.select();
+      status.textContent='Автокопирование недоступно: текст выделен. Нажми «Копировать» в меню телефона.';
     }
   });
 }
