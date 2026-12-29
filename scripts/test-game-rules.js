@@ -157,6 +157,7 @@ assert.equal(host.outbound.filter(x => x.event === 'meetingMessage').length, 1,
   'meeting chat must enforce a server-side anti-spam cooldown');
 host.trigger('castVote', 'skip');
 impostor.trigger('castVote', 'skip');
+sockets.get('p3').trigger('castVote', 'skip');
 game.suspendPlayer(sockets.get('p4'));
 assert.ok(host.outbound.some(x => x.event === 'meetingEnded'),
   'a meeting must finish immediately when a disconnected player was the only missing voter');
