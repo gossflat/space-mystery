@@ -45,13 +45,19 @@ overlay.innerHTML = '<div class="panel" style="width:min(560px,96vw);margin:auto
     '<button id="onlineMode" class="action" style="flex:1;padding:8px 10px;font-size:14px">Интернет</button>' +
     '<button id="lanMode" style="flex:1;padding:8px 10px;font-size:14px">Локальный Wi-Fi</button>' +
   '</div>' +
-  '<input id="roomCode" maxlength="8" placeholder="Код комнаты" style="margin:3px 0;padding:8px 10px;font-size:14px">' +
+  '<input id="roomCode" maxlength="8" placeholder="Код приватной комнаты" style="margin:3px 0;padding:8px 10px;font-size:14px">' +
+  '<div style="display:flex;gap:8px;margin:5px 0">' +
+    '<select id="roomVisibility" style="flex:1;min-width:0;background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:9px;padding:8px"><option value="private">Приватная · по коду</option><option value="public">Открытая · общий список</option></select>' +
+    '<select id="roomMaxPlayers" style="width:112px;background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:9px;padding:8px">' + [4,5,6,7,8,9,10].map(n=>'<option value="'+n+'"'+(n===10?' selected':'')+'>'+n+' игроков</option>').join('') + '</select>' +
+  '</div>' +
   '<div style="display:flex;gap:8px;margin-top:6px">' +
     '<button id="createRoom" class="good" style="flex:1;padding:9px 10px;font-size:14px">Создать комнату</button>' +
-    '<button id="joinRoom" class="action" style="flex:1;padding:9px 10px;font-size:14px">Войти</button>' +
+    '<button id="joinRoom" class="action" style="flex:1;padding:9px 10px;font-size:14px">Войти по коду</button>' +
   '</div>' +
+  '<div style="display:flex;gap:8px;margin-top:6px"><button id="refreshRooms" style="flex:1;padding:8px">Обновить открытые комнаты</button><button id="openSettings" style="padding:8px">⚙ Настройки</button></div>' +
+  '<div id="publicRooms" style="text-align:left;background:#10283b;border-radius:10px;padding:8px;margin-top:6px;max-height:105px;overflow:auto;font-size:12px;color:#c5d8e6">Нажми «Обновить открытые комнаты»</div>' +
   '<div id="connectInfo" style="font-size:12px;color:#9bb8cc;margin-top:6px">Выбери режим подключения</div>' +
-  '<div style="font-size:11px;color:#829caf;margin-top:5px">Для соло: сервер в Termux, адрес http://127.0.0.1:3000. Для Wi-Fi между телефонами — IP хоста:3000.</div>' +
+  '<div style="font-size:11px;color:#829caf;margin-top:5px">Для игры нужно минимум 4 реальных игрока. Приватные комнаты доступны по коду.</div>' +
 '</div>';
 
 let localMode = false;
@@ -99,6 +105,69 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
 document.body.appendChild(renderer.domElement);
+
+const savedSettings = (() => { try { return JSON.parse(localStorage.getItem('sm_settings') || '{}'); } catch { return {}; } })();
+const gameSettings = {
+  quality: ['low','medium','high'].includes(savedSettings.quality) ? savedSettings.quality : 'medium',
+  resolution: Math.max(0.5, Math.min(1, Number(savedSettings.resolution) || 0.85)),
+  sound: savedSettings.sound !== false,
+  volume: Math.max(0, Math.min(1, Number(savedSettings.volume ?? 0.55)))
+};
+let audioContext = null;
+function saveSettings() { localStorage.setItem('sm_settings', JSON.stringify(gameSettings)); }
+function applyGraphicsSettings() {
+  const qualityScale = gameSettings.quality === 'low' ? 0.65 : gameSettings.quality === 'high' ? 1 : 0.85;
+  const scale = Math.min(1, gameSettings.resolution * qualityScale / 0.85);
+  renderer.setPixelRatio(Math.max(0.5, Math.min(devicePixelRatio * scale, 1.6)));
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.shadowMap.enabled = gameSettings.quality === 'high';
+  renderer.shadowMap.needsUpdate = true;
+  if (typeof qualitySelect !== 'undefined' && qualitySelect) qualitySelect.value = gameSettings.quality;
+  if (typeof resolutionSlider !== 'undefined' && resolutionSlider) resolutionSlider.value = String(gameSettings.resolution);
+}
+function playSound(kind = 'tap') {
+  if (!gameSettings.sound || gameSettings.volume <= 0) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioContext) audioContext = new AC();
+    if (audioContext.state === 'suspended') audioContext.resume();
+    const now = audioContext.currentTime;
+    const osc = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const tones = { tap:520, success:760, alert:260, join:640, error:180 };
+    osc.type = kind === 'alert' ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(tones[kind] || 520, now);
+    if (kind === 'success') osc.frequency.exponentialRampToValueAtTime(980, now + 0.12);
+    gain.gain.setValueAtTime(Math.max(0.001, gameSettings.volume * 0.08), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain); gain.connect(audioContext.destination);
+    osc.start(now); osc.stop(now + 0.17);
+  } catch {}
+}
+const settingsPanel = $('div', 'display:none;position:fixed;inset:0;z-index:60;background:#020914eF;align-items:center;justify-content:center;padding:16px');
+settingsPanel.innerHTML = '<div class="panel" style="width:min(380px,94vw);max-height:90vh;overflow:auto"><h2 style="margin:0 0 14px;color:#67d8ff">НАСТРОЙКИ</h2><label>Качество графики<select id="qualitySelect" style="width:100%;padding:10px;margin:6px 0;background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:8px"><option value="low">Низкое · FPS</option><option value="medium">Среднее · баланс</option><option value="high">Высокое · тени</option></select></label><label>Разрешение рендеринга: <b id="resolutionValue"></b><input id="resolutionSlider" type="range" min="0.5" max="1" step="0.05" style="width:100%"></label><label style="display:flex;align-items:center;gap:10px;margin:12px 0"><input id="soundToggle" type="checkbox" style="width:auto"> Звуковые эффекты</label><label>Громкость<input id="volumeSlider" type="range" min="0" max="1" step="0.05" style="width:100%"></label><button id="settingsClose" class="good" style="width:100%;margin-top:12px">ГОТОВО</button></div>';
+const qualitySelect = settingsPanel.querySelector('#qualitySelect');
+const resolutionSlider = settingsPanel.querySelector('#resolutionSlider');
+const resolutionValue = settingsPanel.querySelector('#resolutionValue');
+const soundToggle = settingsPanel.querySelector('#soundToggle');
+const volumeSlider = settingsPanel.querySelector('#volumeSlider');
+function syncSettingsUI() {
+  qualitySelect.value = gameSettings.quality;
+  resolutionSlider.value = String(gameSettings.resolution);
+  resolutionValue.textContent = Math.round(gameSettings.resolution * 100) + '%';
+  soundToggle.checked = gameSettings.sound;
+  volumeSlider.value = String(gameSettings.volume);
+}
+function openSettings() { syncSettingsUI(); settingsPanel.style.display = 'flex'; }
+function closeSettings() { settingsPanel.style.display = 'none'; saveSettings(); }
+qualitySelect.onchange = () => { gameSettings.quality = qualitySelect.value; applyGraphicsSettings(); saveSettings(); playSound('tap'); };
+resolutionSlider.oninput = () => { gameSettings.resolution = Number(resolutionSlider.value); resolutionValue.textContent = Math.round(gameSettings.resolution * 100) + '%'; applyGraphicsSettings(); saveSettings(); };
+soundToggle.onchange = () => { gameSettings.sound = soundToggle.checked; saveSettings(); playSound('success'); };
+volumeSlider.oninput = () => { gameSettings.volume = Number(volumeSlider.value); saveSettings(); };
+settingsPanel.querySelector('#settingsClose').onclick = closeSettings;
+byId('openSettings').onclick = openSettings;
+applyGraphicsSettings();
 
 scene.add(new THREE.HemisphereLight(0xa9c4d8, 0x111a22, 2.2));
 const sun = new THREE.DirectionalLight(0xc8e2ff, 1.8);
@@ -731,6 +800,9 @@ let matchStarted = false;
 let roomPlayers = [];
 let isRoomHost = false;
 let currentRoomCode = '';
+let roomMaxPlayers = 10;
+let roomIsPublic = false;
+let publicRooms = [];
 let assignedTasks = [];
 let completedTasks = 0;
 let totalTasks = 0;
@@ -790,6 +862,8 @@ lobbyPanel.innerHTML = '<div class="panel" style="width:min(420px,96vw);text-ali
   '<div id="lobbyCount" style="color:#9bb8cc;margin:12px"></div>' +
   '<div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>' +
   '<p id="lobbyHint" style="color:#9bb8cc;font-size:13px;margin:12px">Ожидание игроков...</p>' +
+  '<div id="lobbyRoomMeta" style="color:#9bb8cc;font-size:12px"></div>' +
+  '<button id="lobbySettings" style="width:100%;margin-top:8px">⚙ НАСТРОЙКИ</button>' +
   '<button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>' +
   '<button id="lobbyLeave" class="danger" style="width:100%;margin-top:8px">ВЫЙТИ ИЗ ЛОББИ</button>' +
 '</div>';
@@ -819,7 +893,9 @@ function renderLobby() {
   const codeEl = byId('lobbyCode');
   if (codeEl) codeEl.textContent = currentRoomCode || '';
   const countEl = byId('lobbyCount');
-  if (countEl) countEl.textContent = 'Игроков: ' + roomPlayers.length + '/10';
+  if (countEl) countEl.textContent = 'Игроков: ' + roomPlayers.length + '/' + roomMaxPlayers;
+  const metaEl = byId('lobbyRoomMeta');
+  if (metaEl) metaEl.textContent = (roomIsPublic ? 'Открытая комната · видна в общем списке' : 'Приватная комната · вход только по коду') + ' · минимум 4 игрока';
   const listEl = byId('lobbyPlayers');
   if (listEl) {
     listEl.innerHTML = '';
@@ -836,30 +912,22 @@ function renderLobby() {
     });
   }
   const hint = byId('lobbyHint');
-  if (hint) hint.textContent = roomPlayers.length === 1 ? 'Соло: можно начинать, добавится 4 бота' : 'Можно начинать матч';
+  if (hint) hint.textContent = roomPlayers.length < 4 ? 'Нужно ещё ' + (4-roomPlayers.length) + ' игрока для старта' : 'Комната готова к запуску';
   isRoomHost = roomPlayers[0] && roomPlayers[0].id === myId;
   const start = byId('lobbyStart');
   if (start) {
-    start.disabled = !isRoomHost || roomPlayers.length < 1;
+    start.disabled = !isRoomHost || roomPlayers.length < 4;
     start.textContent = isRoomHost ? 'НАЧАТЬ МАТЧ' : 'ОЖИДАНИЕ ХОЗЯИНА';
     start.onclick = () => { if (isRoomHost) socket.emit('startGame'); };
   }
-  let soloBtn = byId('lobbySoloImpostor');
-  if (!soloBtn) {
-    soloBtn = document.createElement('button');
-    soloBtn.id = 'lobbySoloImpostor';
-    soloBtn.className = 'danger';
-    soloBtn.style.cssText = 'width:100%;margin-top:8px;display:none';
-    soloBtn.textContent = 'СОЛО: Я ПРЕДАТЕЛЬ';
-    const leave = byId('lobbyLeave');
-    if (leave && leave.parentNode) leave.parentNode.insertBefore(soloBtn, leave);
-  }
-  soloBtn.style.display = (isRoomHost && roomPlayers.length === 1) ? 'block' : 'none';
-  soloBtn.onclick = () => { if (isRoomHost) socket.emit('startGame', { soloRole: 'impostor' }); };
+  const settingsButton = byId('lobbySettings');
+  if (settingsButton) settingsButton.onclick = openSettings;
 }
 
 function openLobby(data) {
   currentRoomCode = data.code || '';
+  roomMaxPlayers = Math.max(4, Math.min(10, Number(data.maxPlayers) || 10));
+  roomIsPublic = Boolean(data.isPublic);
   roomPlayers = data.players || [];
   isRoomHost = roomPlayers[0] && roomPlayers[0].id === myId;
   if (overlay) overlay.style.display = 'none';
@@ -869,6 +937,7 @@ function openLobby(data) {
 
 let sayTimer = null;
 function say(text) {
+  playSound(/ошиб|не удалось|нужно|заполнена/i.test(String(text)) ? 'error' : 'tap');
   const el = byId('message');
   if (!el) return;
   el.textContent = text;
@@ -1418,6 +1487,7 @@ function refreshControls() {
   if (!matchStarted) return;
 
   button('Задания', showTaskList);
+  button('Настройки', openSettings);
 button('Действие', nearbyAction, 'action');
   button('Репорт', reportNearbyBody);
   button('Собрание', () => {
@@ -1581,7 +1651,7 @@ function endMatch(data) {
   };
 }
 
-function connect(mode, code) {
+function connect(mode, code, roomOptions = {}) {
   const name = byId('playerName').value.trim() || 'Игрок';
   const url = byId('serverUrl').value.trim().replace(/\/+$/, '');
 
@@ -1601,7 +1671,8 @@ function connect(mode, code) {
 
   socket.on('connect', () => {
     myId = socket.id;
-    socket.emit(mode, { name, code });
+    socket.emit('requestRoomList');
+    socket.emit(mode, { name, code, ...roomOptions });
     byId('connectInfo').textContent = 'Соединение установлено';
   });
 
@@ -1610,11 +1681,14 @@ function connect(mode, code) {
   });
 
   socket.on('roomError', e => say(typeof e === 'string' ? e : 'Ошибка комнаты'));
+  socket.on('roomList', list => { publicRooms = Array.isArray(list) ? list : []; renderPublicRooms(); });
   socket.on('gameError', e => say(typeof e === 'string' ? e : 'Ошибка игры'));
 
   socket.on('roomJoined', data => {
     try {
       currentRoomCode = data.code || '';
+      roomMaxPlayers = Math.max(4, Math.min(10, Number(data.maxPlayers) || 10));
+      roomIsPublic = Boolean(data.isPublic);
       if (byId('roomCode')) byId('roomCode').value = data.code || '';
       if (overlay) overlay.style.display = 'none';
       if (lobbyPanel) lobbyPanel.style.display = 'flex';
@@ -1659,6 +1733,7 @@ function connect(mode, code) {
   });
 
   socket.on('gameStarted', data => {
+    playSound('success');
     matchStarted = true;
     hud.style.display = 'block';
     player.position.set(0, 0, -22);
@@ -2183,6 +2258,10 @@ if (!document.getElementById('jumpBtn')) {
 }
 
 installTestAgent({
+  getSettings: () => ({ ...gameSettings, appliedPixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled }),
+  getRoomConfig: () => ({ code: currentRoomCode, isPublic: roomIsPublic, maxPlayers: roomMaxPlayers, players: roomPlayers.length }),
+  getPublicRooms: () => publicRooms,
+  getAudioState: () => ({ enabled: gameSettings.sound, volume: gameSettings.volume, audioSupported: Boolean(window.AudioContext || window.webkitAudioContext) }),
   getPlayer: () => player,
   getColliders: () => colliders,
   isBlocked: blocked,
@@ -2213,9 +2292,43 @@ installTestAgent({
 animate();
 
 
-byId('createRoom').onclick = () => { if (typeof connect === 'function') connect('createRoom', ''); };
+byId('createRoom').onclick = () => {
+  const isPublic = byId('roomVisibility').value === 'public';
+  const maxPlayers = Number(byId('roomMaxPlayers').value);
+  connect('createRoom', '', { isPublic, maxPlayers });
+};
 byId('joinRoom').onclick = () => {
   const code = (byId('roomCode')?.value || '').trim();
   if (!code) { if (byId('connectInfo')) byId('connectInfo').textContent = 'Введи код комнаты'; return; }
-  if (typeof connect === 'function') connect('joinRoom', code);
+  connect('joinRoom', code);
+};
+function renderPublicRooms() {
+  const box = byId('publicRooms');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!publicRooms.length) { box.textContent = 'Сейчас нет открытых комнат'; return; }
+  publicRooms.forEach(room => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid #29445a';
+    const label = document.createElement('span');
+    label.style.cssText = 'flex:1;min-width:0';
+    label.textContent = room.hostName + ' · ' + room.count + '/' + room.maxPlayers + ' · ' + room.code;
+    const join = document.createElement('button');
+    join.textContent = 'Войти';
+    join.style.cssText = 'padding:5px 8px;font-size:11px';
+    join.onclick = () => connect('joinPublicRoom', room.code);
+    row.append(label, join);
+    box.appendChild(row);
+  });
+}
+byId('refreshRooms').onclick = () => {
+  if (socket?.connected) socket.emit('requestRoomList');
+  else {
+    const url = byId('serverUrl').value.trim().replace(/\/+$/, '');
+    if (!url) { byId('connectInfo').textContent = 'Укажи сервер'; return; }
+    socket = io(url, { transports: ['websocket','polling'], timeout: 25000 });
+    socket.once('connect', () => socket.emit('requestRoomList'));
+    socket.on('roomList', list => { publicRooms = Array.isArray(list) ? list : []; renderPublicRooms(); });
+    socket.on('connect_error', e => { byId('connectInfo').textContent = 'Ошибка: ' + e.message; });
+  }
 };
