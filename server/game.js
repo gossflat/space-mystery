@@ -516,6 +516,9 @@ function completeTask(socket, taskId) {
       if (!match.meeting || match.phase !== 'meeting' || !player.alive) return;
       const t = String(text || '').trim().slice(0, 140);
       if (!t) return;
+      const now = Date.now();
+      if (now - (player.lastMeetingMessageAt || 0) < 700) return;
+      player.lastMeetingMessageAt = now;
       io.to(code).emit('meetingMessage', { id: player.id, name: player.name, color: player.color, text: t });
     });
   }
