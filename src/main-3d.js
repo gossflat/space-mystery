@@ -2191,7 +2191,12 @@ installTestAgent({
   getCamera: () => camera,
   isMatchStarted: () => matchStarted,
   getRoom: () => currentRoomName(),
-  getPosition: () => ({ x: player.position.x, z: player.position.z })
+  getPosition: () => ({ x: player.position.x, z: player.position.z }),
+  setTestInput: (x, z) => {
+    const c = Math.cos(cameraYaw), s = Math.sin(cameraYaw);
+    joystick.x = x * c - z * s;
+    joystick.y = x * s + z * c;
+  }
 });
 
 animate();
