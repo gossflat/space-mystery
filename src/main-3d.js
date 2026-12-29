@@ -1667,6 +1667,7 @@ function connect(mode, code, roomOptions = {}) {
 
   byId('connectInfo').textContent = 'Подключение...';
   if (socket) socket.disconnect();
+  currentRoomCode = '';
 
   socket = io(url, {
     auth: { sessionToken },
@@ -1678,24 +1679,31 @@ function connect(mode, code, roomOptions = {}) {
     reconnectionDelayMax: 8000
   });
 
-  let hasConnectedBefore = false;
+  let initialIntentSent = false;
+  let lastJoinSocketId = '';
+  let lastJoinCode = '';
+  const requestJoin = roomCode => {
+    if (!roomCode || (lastJoinSocketId === socket.id && lastJoinCode === roomCode)) return;
+    lastJoinSocketId = socket.id;
+    lastJoinCode = roomCode;
+    socket.emit('joinRoom', { name, code: roomCode });
+    byId('connectInfo').textContent = 'Возвращаем в комнату...';
+  };
+  socket.on('sessionRestored', data => {
+    currentRoomCode = data?.code || '';
+    if (currentRoomCode) requestJoin(currentRoomCode);
+  });
+  socket.on('sessionMissing', () => {
+    if (initialIntentSent) return;
+    initialIntentSent = true;
+    socket.emit(mode, { name, code, ...roomOptions });
+  });
   socket.on('connect', () => {
     myId = socket.id;
     socket.emit('requestRoomList');
-    if (hasConnectedBefore) {
-      // Do not create a second room after Socket.IO automatically reconnects.
-      // Rejoin the previous lobby when it still exists.
-      if (currentRoomCode) {
-        socket.emit('joinRoom', { name, code: currentRoomCode });
-        byId('connectInfo').textContent = 'Связь восстановлена. Возвращаем в комнату...';
-      } else {
-        byId('connectInfo').textContent = 'Связь восстановлена. Подключись к комнате снова.';
-      }
-    } else {
-      hasConnectedBefore = true;
-      socket.emit(mode, { name, code, ...roomOptions });
-      byId('connectInfo').textContent = 'Соединение установлено';
-    }
+    if (currentRoomCode) requestJoin(currentRoomCode);
+    else socket.emit('checkSession');
+    byId('connectInfo').textContent = 'Соединение установлено';
   });
 
   socket.on('disconnect', reason => {
