@@ -71,6 +71,8 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
         id, x: body.x, y: body.y
       })),
       meeting: match.meeting ? {
+        callerId: match.meeting.callerId,
+        bodyId: match.meeting.bodyId,
         votes: match.meeting.votes.size,
         total: [...match.players.values()].filter(p => p.alive).length
       } : null
@@ -442,6 +444,55 @@ function completeTask(socket, taskId) {
     finishMeetingIfReady(code, match);
   }
 
+  function rebindPlayer(code, oldId, newSocket) {
+    const match = matches.get(code);
+    if (!match) return { matchActive: false, state: null, player: null, roleData: null };
+    const player = match.players.get(oldId);
+    if (!player) return null;
+
+    match.players.delete(oldId);
+    player.id = newSocket.id;
+    match.players.set(newSocket.id, player);
+
+    if (match.meeting) {
+      if (match.meeting.votes.has(oldId)) {
+        const vote = match.meeting.votes.get(oldId);
+        match.meeting.votes.delete(oldId);
+        match.meeting.votes.set(newSocket.id, vote);
+      }
+      for (const [voterId, targetId] of match.meeting.votes) {
+        if (targetId === oldId) match.meeting.votes.set(voterId, newSocket.id);
+      }
+      if (match.meeting.callerId === oldId) match.meeting.callerId = newSocket.id;
+      if (match.meeting.bodyId === oldId) match.meeting.bodyId = newSocket.id;
+    }
+
+    if (match.bodies.has(oldId)) {
+      const body = match.bodies.get(oldId);
+      match.bodies.delete(oldId);
+      body.id = newSocket.id;
+      match.bodies.set(newSocket.id, body);
+    }
+    if (match.reportedBodies.has(oldId)) {
+      match.reportedBodies.delete(oldId);
+      match.reportedBodies.add(newSocket.id);
+    }
+
+    return {
+      matchActive: match.started && match.phase !== 'ended',
+      state: publicState(match),
+      player: {
+        id: player.id, x: player.x, y: player.y,
+        alive: player.alive, inVent: Boolean(player.inVent), ventId: player.ventId || null
+      },
+      roleData: {
+        role: player.role,
+        tasks: player.tasks.map(id => TASKS.find(task => task.id === id)).filter(Boolean).map(task => ({ ...task })),
+        completed: [...player.completed]
+      }
+    };
+  }
+
   function isMatchActive(code) { const m = matches.get(code); return Boolean(m && m.phase !== "ended"); }
 
   function attach(socket) {
@@ -532,7 +583,7 @@ function completeTask(socket, taskId) {
     return player ? { x: player.x, y: player.y } : null;
   }
 
-  return { attach, updatePosition, getPosition, removePlayer, isMatchActive };
+  return { attach, updatePosition, getPosition, removePlayer, isMatchActive, rebindPlayer };
 }
 
 module.exports = { createGameSystem };
