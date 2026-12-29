@@ -64,6 +64,10 @@ assert.equal(isWalkablePath({ x: -4.8, y: -30.5 }, { x: -4.8, y: -23.5 }), false
   'the server must reject movement through cafeteria tables');
 assert.equal(isWalkablePath({ x: 0, y: -27 }, { x: 0, y: -23 }), true,
   'the player must still be able to pass through the gap between cafeteria tables');
+assert.equal(isWalkablePath({ x: -6, y: 14.4 }, { x: 0, y: 14.4 }), false,
+  'the server must reject movement through storage crates');
+assert.equal(isWalkablePath({ x: 19, y: -7.2 }, { x: 27, y: -7.2 }), false,
+  'the server must reject movement through the navigation console');
 assert.ok(findGridPath({ x: 0, y: -25 }, { x: 2, y: -29 }),
   'pathfinding must route around solid furniture instead of making the task area unreachable');
 assert.ok(findGridPath({ x: 0, y: -22 }, { x: 19, y: -5.5 }),
