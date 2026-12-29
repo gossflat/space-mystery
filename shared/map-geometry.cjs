@@ -21,12 +21,9 @@ const OBSTACLES = [
   ...[13.4, 18.6].map(x => ({ x, z: -26.4, w: 1.8, d: 1.1 })),
   // Navigation console.
   { x: 23, z: -7.2, w: 5.5, d: 1.2 },
-  // Storage crates (same layout as decorateRoom).
-  ...[-4, -1.8, 0.4, 2.6, 4.8].flatMap(dx =>
-    [-4, -1.8, 0.4, 2.6, 4.8]
-      .filter(dz => !(Math.abs(dx) < 1.6 && Math.abs(dz) < 1.6))
-      .map(dz => ({ x: dx, z: 14 + dz, w: 1.25, d: 1.1 }))
-  ),
+  // Storage crates: six perimeter props, leaving a broad central cross.
+  ...[[-4.1,-4.1],[4.1,-4.1],[-4.1,4.1],[4.1,4.1],[-4.1,0],[4.1,0]]
+    .map(([x,z]) => ({ x, z: 14 + z, w: 1.25, d: 1.1 })),
   // Admin, engine, communications and security consoles.
   { x: -7.5, z: 1, w: 3.6, d: 1.6 },
   ...[-29.5, -24.5].map(x => ({ x, z: -24.5, w: 2.4, d: 1.5 })),
