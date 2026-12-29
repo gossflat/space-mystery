@@ -530,17 +530,17 @@ function decorateRoom(r) {
   if (n.includes('кафетер')) {
     for (const dz of [-27, -24.5, -22]) {
       for (const dx of [-4.8, 4.8]) {
-        box(x + dx, .75, dz, 4.0, .22, 1.15, material(0x8aa4b5), false, 3.7, 1.0);
+        box(x + dx, .75, dz, 4.0, .22, 1.15, material(0x8aa4b5), true, 3.7, 1.0);
         box(x + dx, .15, dz, 4.0, .3, .8, material(0x355268));
       }
     }
-    box(0, .82, -29, 3.0, .24, 1.7, material(0x4e6070, .55, .3), false, 2.6, 1.4);
+    box(0, .82, -29, 3.0, .24, 1.7, material(0x4e6070, .55, .3), true, 2.6, 1.4);
     box(0, 1.04, -29, .78, .22, .78, material(0x7a2a31));
     box(0, 1.3, -29, .38, .3, .38, new THREE.MeshBasicMaterial({ color: 0xffd54a }));
     for (let i = -2; i <= 2; i++) box(x + i * 3, 4.5, z - d * .3, .3, .18, 2.0, new THREE.MeshBasicMaterial({ color: 0x7fcbe5 }));
   } else if (n.includes('мед')) {
     for (const dx of [-2.2, 2.2]) {
-      box(x + dx, .55, z + 2.6, 2.0, .45, 1.1, material(0xb2c7d2), false, 1.7, .9);
+      box(x + dx, .55, z + 2.6, 2.0, .45, 1.1, material(0xb2c7d2), true, 1.7, .9);
       box(x + dx, .82, z + 2.6, 1.8, .16, .9, material(0x4687a0));
       box(x + dx, 1.4, z - 1.4, .5, .8, .15, new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
     }
@@ -557,7 +557,7 @@ function decorateRoom(r) {
     }
   } else if (n.includes('электр')) {
     for (let dx = -3; dx <= 3; dx += 3) {
-      box(x + dx, 1.1, z - d * .34, 2, 2.0, .5, material(0x30485a), false, 1.8, .45);
+      box(x + dx, 1.1, z - d * .34, 2, 2.0, .5, material(0x30485a), true, 1.8, .45);
       box(x + dx, 1.4, z - d * .34 + .28, 1.2, .5, .08, new THREE.MeshBasicMaterial({ color: dx === 0 ? 0xffc65c : 0x5ff0c0 }));
     }
     box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x3f5546 }));
@@ -570,11 +570,11 @@ function decorateRoom(r) {
     }
   } else if (n.includes('оруж')) {
     for (const dx of [-2.6, 2.6]) {
-      box(x + dx, .75, z - d * .3, 2.0, .3, 1.3, material(0x3d5a6e), false, 1.8, 1.1);
+      box(x + dx, .75, z - d * .3, 2.0, .3, 1.3, material(0x3d5a6e), true, 1.8, 1.1);
       box(x + dx, 1.25, z - d * .3 - 1.0, 1.5, .5, .18, new THREE.MeshBasicMaterial({ color: 0xffc65c }));
     }
   } else if (n.includes('навигац')) {
-    box(x, .8, z - d * .32, w * .6, .3, 1.4, material(0x37566b), false, w * .55, 1.2);
+    box(x, .8, z - d * .32, w * .6, .3, 1.4, material(0x37566b), true, w * .55, 1.2);
     box(x, 1.15, z - d * .32, w * .5, .3, .25, new THREE.MeshBasicMaterial({ color: 0x5cc5e5 }));
   } else if (n.includes('щит')) {
     for (let i = 0; i < 3; i++) {
@@ -583,7 +583,7 @@ function decorateRoom(r) {
       scene.add(ring);
     }
   } else if (n.includes('админ')) {
-    box(x, .75, z, 4.0, .3, 2.0, material(0x3b586d), false, 3.6, 1.6);
+    box(x, .75, z, 4.0, .3, 2.0, material(0x3b586d), true, 3.6, 1.6);
     box(x, 1.05, z, 3.2, .35, .3, new THREE.MeshBasicMaterial({ color: 0x5cc5e5 }));
   } else if (n.includes('двигател')) {
     for (const dx of [-2.5, 2.5]) {
@@ -596,10 +596,10 @@ function decorateRoom(r) {
       box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xf08a5c }));
     }
   } else if (n.includes('связ')) {
-    box(x, .85, z - d * .3, w * .55, 1.1, 1.2, material(0x30485a), false, w * .5, 1.0);
+    box(x, .85, z - d * .3, w * .55, 1.1, 1.2, material(0x30485a), true, w * .5, 1.0);
     box(x, 1.1, z - d * .3 + .65, w * .42, .5, .1, new THREE.MeshBasicMaterial({ color: 0x52e6bb }));
   } else if (n.includes('безопасн')) {
-    box(x, .8, z - d * .3, w * .5, .3, 1.4, material(0x37566b), false, w * .45, 1.2);
+    box(x, .8, z - d * .3, w * .5, .3, 1.4, material(0x37566b), true, w * .45, 1.2);
     box(x, 1.15, z - d * .3, w * .4, .35, .25, new THREE.MeshBasicMaterial({ color: 0x5cc5e5 }));
   }
 }
