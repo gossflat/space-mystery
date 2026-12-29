@@ -158,7 +158,8 @@ async function setupRound(round) {
       deadPlayerCannotVote: false, duplicateBodyReportBlocked: false,
       farVentBlocked: false, validVentWorks: false, validSabotageRepairWorks: false,
       movementClamped: false
-    }
+    },
+    securityFindings: { teleportPossible: false }
   };
   const agents = await Promise.all(
     Array.from({ length: AGENT_COUNT }, (_, i) => connectAgent(i, round))
@@ -441,12 +442,18 @@ async function runInvalidChecks(agents, shared, initialState) {
   const duplicateReport = await expectError(reporter, 'reportBody', target.socket.id, 'Об этом теле уже сообщили');
   shared.regressionChecks.duplicateBodyReportBlocked = duplicateReport === 'Об этом теле уже сообщили';
 
-  // Server clamps extreme coordinates instead of accepting out-of-map positions.
+  // Boundary clamp and anti-teleport audit. The first check only proves map bounds;
+  // the second records whether the server also limits impossible movement speed.
   const observer = agents.find(a => a !== host && a !== target);
+  const beforeMove = shared.lastState?.players?.find(p => p.id === host.socket.id);
   const movement = waitFor(observer.socket, 'playerMoved');
   host.socket.emit('move', { x: 99999, y: -99999 });
   const [moved] = await movement;
   shared.regressionChecks.movementClamped = moved.id === host.socket.id && moved.x === 30 && moved.y === -31;
+  if (beforeMove && moved.id === host.socket.id) {
+    const displacement = Math.hypot(moved.x - beforeMove.x, moved.y - beforeMove.y);
+    shared.securityFindings.teleportPossible = displacement > 1.5;
+  }
 }
 
 async function runRound(round) {
@@ -481,6 +488,7 @@ async function runRound(round) {
       proximityChecks: shared.proximityChecks,
       proximityChecksPassed: Object.values(shared.proximityChecks).every(Boolean),
       regressionChecks: shared.regressionChecks,
+      securityFindings: shared.securityFindings,
       regressionChecksPassed: Object.values(shared.regressionChecks).every(Boolean),
       gameEnd: shared.gameEnded,
       disconnects: shared.disconnects,
@@ -525,7 +533,8 @@ async function runRound(round) {
       stateUpdates: reports.reduce((n, r) => n + (r.stateUpdates || 0), 0),
       rejectedActions: reports.reduce((n, r) => n + (r.rejectedActions || 0), 0),
       failedProximityChecks: reports.reduce((n, r) => n + (r.proximityChecksPassed === false ? 1 : 0), 0),
-      failedRegressionRounds: reports.reduce((n, r) => n + (r.regressionChecksPassed === false ? 1 : 0), 0)
+      failedRegressionRounds: reports.reduce((n, r) => n + (r.regressionChecksPassed === false ? 1 : 0), 0),
+      teleportVulnerabilityRounds: reports.reduce((n, r) => n + (r.securityFindings?.teleportPossible ? 1 : 0), 0)
     }
   };
   const fs = require('fs');
