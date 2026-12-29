@@ -183,6 +183,8 @@ function sideOpenings(A, side) {
 const WALL_H = 4.4;
 const roomFloorSeamMat = new THREE.MeshStandardMaterial({ color: 0x263b49, metalness: .62, roughness: .72 });
 const hallFloorSeamMat = new THREE.MeshStandardMaterial({ color: 0x1b3444, metalness: .62, roughness: .72 });
+const doorThresholdMat = new THREE.MeshStandardMaterial({ color: 0x718b9b, metalness: .82, roughness: .3 });
+const doorThresholdGlowMat = new THREE.MeshBasicMaterial({ color: 0x55dfff });
 
 function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
   const segs = [];
@@ -230,14 +232,16 @@ function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
       box(mid, (3.2 + WALL_H) / 2, fixed, len, WALL_H - 3.2, .42, wallMat);
       box(o0 + .18, 1.6, fixed, .3, 3.2, .42, trimMat);
       box(o1 - .18, 1.6, fixed, .3, 3.2, .42, trimMat);
-      box(mid, 3.14, fixed, len * .8, .07, .5, new THREE.MeshBasicMaterial({ color: 0x8be6ff }));
-      box(mid, .02, fixed, len, .04, .8, new THREE.MeshBasicMaterial({ color: 0x2f7f9c }));
+      box(mid, 3.14, fixed, len * .8, .07, .5, doorThresholdGlowMat);
+      box(mid, .045, fixed, len, .09, .76, doorThresholdMat);
+      box(mid, .096, fixed, len * .72, .018, .055, doorThresholdGlowMat);
     } else {
       box(fixed, (3.2 + WALL_H) / 2, mid, .42, WALL_H - 3.2, len, wallMat);
       box(fixed, 1.6, o0 + .18, .42, 3.2, .3, trimMat);
       box(fixed, 1.6, o1 - .18, .42, 3.2, .3, trimMat);
-      box(fixed, 3.14, mid, .5, .07, len * .8, new THREE.MeshBasicMaterial({ color: 0x8be6ff }));
-      box(fixed, .02, mid, .8, .04, len, new THREE.MeshBasicMaterial({ color: 0x2f7f9c }));
+      box(fixed, 3.14, mid, .5, .07, len * .8, doorThresholdGlowMat);
+      box(fixed, .045, mid, .76, .09, len, doorThresholdMat);
+      box(fixed, .096, mid, .055, .018, len * .72, doorThresholdGlowMat);
     }
   }
 }
