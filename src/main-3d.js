@@ -501,7 +501,7 @@ function buildShip() {
   }
 }
 buildShip();
-const updateShipPack = installFullMapPack({ THREE, scene, box, material, ROOM_DEFS });
+const updateShipPack = installFullMapPack({ THREE, scene, box, material, ROOM_DEFS, cameraBlockMeshes });
 
 const stars = [];
 for (let i = 0; i < 700; i++) stars.push((Math.random() - .5) * 200, Math.random() * 80 - 10, (Math.random() - .5) * 200);
@@ -526,10 +526,14 @@ function setCharacterName(group, name) {
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 128;
   const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(3,14,24,.88)'; ctx.fillRect(22, 18, 468, 92);
+  ctx.strokeStyle = '#4b91ad'; ctx.lineWidth = 3; ctx.strokeRect(22, 18, 468, 92);
   ctx.font = 'bold 62px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 12; ctx.strokeStyle = '#02101a'; ctx.strokeText(name, 256, 64);
-  ctx.fillStyle = '#eaf7ff'; ctx.fillText(name, 256, 64);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true }));
+  ctx.lineWidth = 10; ctx.strokeStyle = '#020912'; ctx.strokeText(name, 256, 64);
+  ctx.fillStyle = '#f2fbff'; ctx.fillText(name, 256, 64);
+  const nameTexture = new THREE.CanvasTexture(canvas);
+  nameTexture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthWrite: false }));
   sprite.scale.set(3.4, .9, 1);
   sprite.position.set(0, 2.65, 0);
   group.add(sprite);
@@ -540,6 +544,9 @@ function createCharacter(color = 0x21a8e8, name = '') {
   const parts = [];
   const suit = material(color, .45, .2);
   const dark = material(0x182b3a, .7, .3);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.62, 20), new THREE.MeshBasicMaterial({ color: 0x02070c, transparent: true, opacity: .3, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .025; shadow.renderOrder = 1;
+  group.add(shadow);
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.46, .48, 6, 14), suit);
   torso.position.y = 1.22; torso.castShadow = true;
   group.add(torso); parts.push(torso);
@@ -579,7 +586,7 @@ function createCharacter(color = 0x21a8e8, name = '') {
   const packLight = new THREE.Mesh(new THREE.BoxGeometry(.13, .11, .045), new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
   packLight.position.set(0, 1.23, -.66);
   group.add(packLight);
-  group.userData = { body: torso, parts, legs, arms, phase: 0, lastPos: new THREE.Vector3(), targetPos: null, name: '', nameSprite: null, _color: color };
+  group.userData = { body: torso, parts, legs, arms, shadow, phase: 0, lastPos: new THREE.Vector3(), targetPos: null, name: '', nameSprite: null, _color: color };
   if (name) setCharacterName(group, name);
   return group;
 }
@@ -587,6 +594,12 @@ function animateCharacter(group, moving) {
   const d = group && group.userData;
   if (!d || !d.legs) return;
   if (moving) d.phase += 0.24;
+  if (d.shadow) {
+    d.shadow.material.opacity = moving ? .24 : .32;
+    const jump = Math.max(0, group.position.y || 0);
+    d.shadow.scale.setScalar(1 + jump * .22);
+    d.shadow.material.opacity *= Math.max(.18, 1 - jump * .32);
+  }
   const swing = moving ? Math.sin(d.phase) * 0.75 : 0;
   d.legs[0].rotation.x = swing; d.legs[1].rotation.x = -swing;
   d.arms[0].rotation.x = -swing * 0.6; d.arms[1].rotation.x = swing * 0.6;
