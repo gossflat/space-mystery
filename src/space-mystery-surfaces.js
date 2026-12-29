@@ -86,6 +86,7 @@ export function createShipSurfaces(THREE) {
       metalness: kind === 'floor' ? .68 : .74,
       roughness: kind === 'ceiling' ? .62 : .43
     });
+    mat.userData.tileWorldUV = true;
     cache.set(key, mat);
     return mat;
   }
