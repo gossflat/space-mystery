@@ -110,6 +110,20 @@ assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false,
 assert.deepEqual(game.getPosition(host), { x: 0, y: -22 });
 assert.equal(game.updatePosition(host, { x: 0.3, y: -22 }), true);
 
+// A modified client can send legal-speed coordinates straight through furniture.
+// The server must reject the first step entering the serving table's collision box.
+const furnitureAttacker = sockets.get('p4');
+let furniturePosition = game.getPosition(furnitureAttacker);
+for (let y = -22.5; y >= -27.5; y -= 0.5) {
+  assert.equal(game.updatePosition(furnitureAttacker, { x: 0, y }), true,
+    'movement toward the serving table should be accepted before reaching its hitbox');
+  furniturePosition = game.getPosition(furnitureAttacker);
+}
+assert.equal(game.updatePosition(furnitureAttacker, { x: 0, y: -28 }), false,
+  'server must reject a legal-speed move into the serving table');
+assert.deepEqual(game.getPosition(furnitureAttacker), furniturePosition,
+  'rejected furniture collision must preserve authoritative coordinates');
+
 impostor.trigger('eliminatePlayer', 'p2');
 assert.ok(bodyOwner.outbound.some(x => x.event === 'playerEliminated'));
 impostor.trigger('useVent', 'medbay');
