@@ -16,7 +16,7 @@ button{border:1px solid #477f9b;background:linear-gradient(145deg,#1b3d55,#10263
 button:active{background:linear-gradient(145deg,#287ca0,#16415d);transform:translateY(1px)}
 button:disabled{opacity:.45}
 input{background:linear-gradient(145deg,#0b1c2b,#10283a);color:white;border:1px solid #54718c;border-radius:10px;padding:10px;width:100%;margin:4px 0}
-.panel{background:linear-gradient(145deg,#0b1e2df2,#06111df2);border:1px solid #3b6b85;border-radius:15px;padding:12px;box-shadow:inset 0 1px #ffffff12,0 10px 34px #000a;backdrop-filter:blur(8px)}
+.panel{background:linear-gradient(145deg,#0b1e2df2,#06111df2);border:1px solid #3b6b85;border-radius:15px;padding:12px;box-shadow:inset 0 1px #ffffff12,0 5px 16px #0008}
 .action{background:#164f70;border-color:#4ba4d5}
 .danger{background:#792c38;border-color:#dc6877}
 .good{background:#17634f;border-color:#54c9a2}
@@ -67,14 +67,16 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a1622);
 scene.fog = new THREE.Fog(0x0a1622, 70, 150);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 220);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
+// Keep the internal render target close to the phone's physical viewport instead of supersampling it.
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Per-mesh real-time shadows are too expensive on mid-range Android GPUs.
+// The scene uses authored panel relief, emissive strips and ambient/directional lighting instead.
+renderer.shadowMap.enabled = false;
 renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
 document.body.appendChild(renderer.domElement);
 
@@ -82,7 +84,7 @@ scene.add(new THREE.HemisphereLight(0xd8efff, 0x182b3b, 2.0));
 scene.add(new THREE.AmbientLight(0x91c7e8, 0.55));
 const sun = new THREE.DirectionalLight(0xe4f5ff, 2.1);
 sun.position.set(-18, 30, 14);
-sun.castShadow = true;
+sun.castShadow = false;
 scene.add(sun);
 
 const material = (color, roughness = .8, metalness = .1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -115,7 +117,7 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   const mesh = new THREE.Mesh(geometry, mat);
   if (!tiled) mesh.scale.set(w, h, d);
   mesh.position.set(x, y, z);
-  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.castShadow = false; mesh.receiveShadow = false;
   scene.add(mesh);
   if (collide) { colliders.push({ x, z, w: cw, d: cd }); cameraBlockMeshes.push(mesh); }
   return mesh;
@@ -279,9 +281,10 @@ function decorateRoom(r) {
   } else if (n.includes('реактор')) {
     const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 3.0, 16), new THREE.MeshStandardMaterial({ color: 0xf06a6a, emissive: 0xc23535, emissiveIntensity: 1.3 }));
     core.position.set(x - 3.0, 1.5, z);
-    core.castShadow = true;
+    core.castShadow = false; core.receiveShadow = false;
     scene.add(core);
     colliders.push({ x: x - 3.0, z, w: 2.0, d: 2.0 });
+    cameraBlockMeshes.push(core);
   } else if (n.includes('электр')) {
     for (const dx of [-2.6, 0, 2.6]) {
       box(x + dx, 1.2, z + 3.4, 1.9, 2.0, .45, material(0x3a566b), true, 1.7, .4);
@@ -312,9 +315,10 @@ function decorateRoom(r) {
       const eng = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, 2.6, 14), material(0x516b80, .4, .6));
       eng.rotation.z = Math.PI / 2;
       eng.position.set(x + dx, .95, z + zOff);
-      eng.castShadow = true;
+      eng.castShadow = false; eng.receiveShadow = false;
       scene.add(eng);
       colliders.push({ x: x + dx, z: z + zOff, w: 2.4, d: 1.6 });
+      cameraBlockMeshes.push(eng);
       box(x + dx, 1.5, z + zOff, 1.4, .2, 1.4, new THREE.MeshBasicMaterial({ color: 0xff9a66 }));
     }
   } else if (n.includes('связ')) {
@@ -557,7 +561,7 @@ hud.innerHTML =
   '<div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:36vw;padding:8px 12px">Задания: 0/0</div>' +
   '<div id="message" style="position:absolute;top:150px;left:50%;transform:translateX(-50%);background:#071522ee;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:80vw;font-size:13px"></div>' +
   '<div id="sabBanner" style="position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#5a1515ee;border:1px solid #ff6b6b;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:bold;display:none;color:#ffd7d7"></div>' +
-  '<div id="controls" style="position:absolute;top:64px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:56vw"></div>' +
+  '<div id="controls" style="position:absolute;top:34px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:64vw"></div>' +
   '<div id="taskHint" style="position:absolute;bottom:104px;left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:auto"></div>' +
   '<div id="stick" style="position:absolute;bottom:16px;left:18px;width:104px;height:104px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none"><div id="knob" style="position:absolute;width:40px;height:40px;left:30px;top:30px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div></div>' +
   '<button id="jumpBtn" style="position:absolute;bottom:20px;right:20px;width:72px;height:72px;border-radius:50%;background:#1f5f7a;border:2px solid #6fd8ff;color:#eaf7ff;font-size:26px;font-weight:bold;display:none;pointer-events:auto">⤒</button>' +
@@ -577,6 +581,8 @@ fullMapCanvas.width = 700; fullMapCanvas.height = 470;
 fullMapCanvas.style.cssText = 'width:min(700px,94vw);height:min(470px,84vh);background:#040d15;border:1px solid #31516c;border-radius:12px';
 fullMapOverlay.appendChild(fullMapCanvas);
 let fullMapOpen = false;
+let lastMapDraw = 0;
+let lastFullMapDraw = 0;
 fullMapOverlay.onclick = () => { fullMapOpen = false; fullMapOverlay.style.display = 'none'; };
 miniWrap.onclick = () => { fullMapOpen = !fullMapOpen; fullMapOverlay.style.display = fullMapOpen ? 'flex' : 'none'; if (fullMapOpen) drawFullMap(); };
 
@@ -1585,7 +1591,12 @@ function animate() {
   camera.position.lerp(cameraGoal, .32);
   camera.lookAt(target);
 
-  if (matchStarted) { updateHudDynamic(); drawMinimap(); if (fullMapOpen) drawFullMap(); }
+  if (matchStarted) {
+    updateHudDynamic();
+    const mapNow = performance.now();
+    if (mapNow - lastMapDraw >= 140) { lastMapDraw = mapNow; drawMinimap(); }
+    if (fullMapOpen && mapNow - lastFullMapDraw >= 220) { lastFullMapDraw = mapNow; drawFullMap(); }
+  }
   updateShipPack(performance.now() * 0.001);
   renderer.render(scene, camera);
 }
