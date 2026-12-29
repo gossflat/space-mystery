@@ -1187,9 +1187,8 @@ function showTaskList() {
 }
 
 function finishTask(task) {
-  if (!task || task.done) return;
-  task.done = true;
-  updateTaskInfo();
+  if (!task || task.done || !socket?.connected) return;
+  // Completion is authoritative: only taskCompleted from the server may increment the UI.
   socket.emit('completeTask', task.id);
   closeTaskPanel();
 }
