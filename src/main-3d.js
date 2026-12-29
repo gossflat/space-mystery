@@ -87,7 +87,12 @@ sun.position.set(-18, 30, 14);
 sun.castShadow = false;
 scene.add(sun);
 
-const material = (color, roughness = .8, metalness = .1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const standardMaterialCache = new Map();
+const material = (color, roughness = .8, metalness = .1) => {
+  const key = [color, roughness, metalness].join(':');
+  if (!standardMaterialCache.has(key)) standardMaterialCache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness }));
+  return standardMaterialCache.get(key);
+};
 const shipSurfaces = createShipSurfaces(THREE);
 const wallMat = shipSurfaces.wall();
 const trimMat = material(0x49bde3, .4, .5);
@@ -99,6 +104,8 @@ const cameraBlockMeshes = [];
 const cameraRaycaster = new THREE.Raycaster();
 
 const unitBoxGeometry = new THREE.BoxGeometry(1, 1, 1);
+const instanceBatches = new Map();
+const instanceTransform = new THREE.Object3D();
 function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   const tiled = !!(mat && mat.userData && mat.userData.tileWorldUV);
   const geometry = tiled ? new THREE.BoxGeometry(w, h, d) : unitBoxGeometry;
@@ -113,6 +120,28 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
       }
     }
     uv.needsUpdate = true;
+  }
+  // Batch non-colliding, non-tiled decoration into InstancedMeshes to reduce draw calls.
+  if (!collide && !tiled) {
+    const key = mat.uuid;
+    let batch = instanceBatches.get(key);
+    if (!batch) {
+      batch = new THREE.InstancedMesh(unitBoxGeometry, mat, 2048);
+      batch.count = 0;
+      batch.frustumCulled = false;
+      batch.castShadow = false; batch.receiveShadow = false;
+      scene.add(batch);
+      instanceBatches.set(key, batch);
+    }
+    if (batch.count < batch.instanceMatrix.count) {
+      instanceTransform.position.set(x, y, z);
+      instanceTransform.scale.set(w, h, d);
+      instanceTransform.rotation.set(0, 0, 0);
+      instanceTransform.updateMatrix();
+      batch.setMatrixAt(batch.count++, instanceTransform.matrix);
+      batch.instanceMatrix.needsUpdate = true;
+    }
+    return batch;
   }
   const mesh = new THREE.Mesh(geometry, mat);
   if (!tiled) mesh.scale.set(w, h, d);
