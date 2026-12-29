@@ -974,7 +974,6 @@ function showTaskList() {
   taskPanel.innerHTML = '<h2 style="margin:6px">ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
   if (!assignedTasks.length) list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
-  const roomNow = currentRoomName().toLowerCase();
   for (const task of assignedTasks) {
     const dist = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
     const b = document.createElement('button');
@@ -1260,13 +1259,11 @@ function nearbyAction() {
     say('Подойди к игроку или телу');
     return;
   }
-  const roomNow = currentRoomName().toLowerCase();
   let best = null;
   for (const t of assignedTasks) {
     if (t.done || !Number.isFinite(Number(t.x))) continue;
     const d = distance(player.position, worldPosition(t.x, t.y));
-    const sameRoom = roomNow !== 'коридор' && (t.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
-    if (d < 7.5 || sameRoom) { if (!best || d < best.d) best = { task: t, d }; }
+    if (d < 7.5 && (!best || d < best.d)) best = { task: t, d };
   }
   if (best) { openTask(best.task); return; }
   const body = nearestBody();
