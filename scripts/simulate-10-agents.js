@@ -474,6 +474,10 @@ async function runInvalidChecks(agents, shared, initialState) {
   await moveTo(impostor, exitVent.x, exitVent.y);
   await expectEvent(impostor.socket, 'ventMoved',
     () => impostor.socket.emit('useVent', exitVent.id));
+  const ventKill = await expectError(impostor, 'eliminatePlayer',
+    (crew.find(a => a !== target) || taskOwner).socket.id, 'Нельзя убивать из вентиляции');
+  shared.regressionChecks.impostorCannotKillFromVent =
+    ventKill === 'Нельзя убивать из вентиляции';
   const forcedVentExit = waitFor(impostor.socket, 'ventMoved');
   await moveTo(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
   await expectEvent(reporter.socket, 'meetingStarted',
@@ -481,10 +485,6 @@ async function runInvalidChecks(agents, shared, initialState) {
   const ventExitEvent = await forcedVentExit;
   shared.regressionChecks.meetingEjectsVentPlayers =
     ventExitEvent.inVent === false && ventExitEvent.ventId === null;
-  const ventKill = await expectError(impostor, 'eliminatePlayer',
-    (crew.find(a => a !== target) || taskOwner).socket.id, 'Нельзя убивать из вентиляции');
-  shared.regressionChecks.impostorCannotKillFromVent =
-    ventKill === 'Нельзя убивать из вентиляции';
   const reportVoters = agents.filter(a => a !== target);
   const reportMeetingEnded = waitFor(host.socket, 'meetingEnded');
   for (const voter of reportVoters) {
