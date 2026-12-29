@@ -27,9 +27,11 @@ input{background:linear-gradient(145deg,#0b1c2b,#10283a);color:white;border:1px 
 #hudMenuToggle{position:absolute;top:10px;left:50%;transform:translateX(-50%);pointer-events:auto;padding:7px 13px;border-radius:10px;background:#0b1e2df2;border:1px solid #5b9ab8;color:#eaf7ff;font-size:12px}
 #stick{width:88px!important;height:88px!important;left:14px!important;bottom:14px!important;border-color:#9edaffaa!important;box-shadow:0 0 0 5px #07152299,inset 0 0 18px #69cfff22}
 #knob{left:24px!important;top:24px!important;width:36px!important;height:36px!important;box-shadow:0 2px 10px #0009}
+#stick:after{content:'▲';position:absolute;top:5px;left:50%;transform:translateX(-50%);font-size:10px;color:#d9f4ff99;pointer-events:none;text-shadow:0 1px 3px #000}
+#stick:before{content:'◀     ▶';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:68px;display:flex;justify-content:space-between;font-size:10px;color:#d9f4ff99;pointer-events:none;text-shadow:0 1px 3px #000}
 #miniWrap{top:auto!important;right:10px!important;bottom:12px!important;width:144px!important;height:144px!important;opacity:.97;box-shadow:0 4px 16px #000b}
 #miniWrap canvas{width:144px!important;height:144px!important}
-@media(max-height:420px){#topInfo{top:6px!important;left:6px!important;padding:5px 8px!important;font-size:11px!important}#taskInfo{top:6px!important;right:6px!important;padding:5px 8px!important;font-size:10px!important}#locInfo{top:40px!important;left:6px!important;font-size:10px!important;padding:4px 7px!important}#miniWrap{width:94px!important;height:94px!important}#miniWrap canvas{width:94px!important;height:94px!important}#jumpBtn{width:58px!important;height:58px!important;right:16px!important;bottom:16px!important}}
+@media(max-height:420px){#topInfo{top:6px!important;left:6px!important;padding:5px 8px!important;font-size:11px!important}#taskInfo{top:6px!important;right:6px!important;padding:5px 8px!important;font-size:10px!important}#locInfo{top:40px!important;left:6px!important;font-size:10px!important;padding:4px 7px!important}#miniWrap{width:124px!important;height:124px!important}#miniWrap canvas{width:124px!important;height:124px!important}#jumpBtn{width:58px!important;height:58px!important;right:16px!important;bottom:16px!important}}
 `;
 document.head.appendChild(style);
 
@@ -1642,13 +1644,13 @@ function animate() {
   cameraRaycaster.far = rayLength;
   const hits = cameraRaycaster.intersectObjects(cameraBlockMeshes, false);
   let allowed = rayLength;
-  if (hits.length) allowed = Math.max(1.35, hits[0].distance - .28);
+  if (hits.length) allowed = Math.max(.58, hits[0].distance - .34);
   // Raycaster distances are measured along the full 3D ray, not only on the XZ plane.
   let dist = Math.min(rayLength, allowed);
   for (let step = .35; step < dist; step += .35) {
     const horizontalStep = rayLength > 0 ? step * desired / rayLength : 0;
     if (cameraBlocked(target.x + dirX * horizontalStep, target.z + dirZ * horizontalStep)) {
-      dist = Math.max(1.35, step - .3);
+      dist = Math.max(.58, step - .3);
       break;
     }
   }
