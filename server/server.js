@@ -78,9 +78,11 @@ io.on('connection', socket => {
     if (!player || !position) return;
     const x = Number(position.x), y = Number(position.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    player.x = Math.max(-41, Math.min(30, x));
-    player.y = Math.max(-31, Math.min(30, y));
-    game.updatePosition(socket, player);
+    const nextX = Math.max(-41, Math.min(30, x));
+    const nextY = Math.max(-31, Math.min(30, y));
+    if (!game.updatePosition(socket, { x: nextX, y: nextY })) return;
+    player.x = nextX;
+    player.y = nextY;
     socket.to(code).emit('playerMoved', { id: player.id, x: player.x, y: player.y, color: player.color });
   });
   socket.on('startGame', () => setTimeout(broadcastRoomList, 50));
