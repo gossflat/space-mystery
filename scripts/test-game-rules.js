@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { createGameSystem } = require('../server/game');
+const { findGridPath } = require('../shared/map-geometry.cjs');
 
 const code = 'UNIT01';
 const sockets = new Map();
@@ -57,12 +58,16 @@ let fakeNow = realDateNow();
 Date.now = () => (fakeNow += 100);
 function walk(socket, targetX, targetY) {
   let pos = game.getPosition(socket);
-  while (Math.hypot(targetX - pos.x, targetY - pos.y) > 0.01) {
-    const dx = targetX - pos.x, dy = targetY - pos.y;
-    const distance = Math.hypot(dx, dy);
-    const step = Math.min(0.5, distance);
-    pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
-    assert.equal(game.updatePosition(socket, pos), true, 'legitimate walking step must be accepted');
+  const route = findGridPath(pos, { x: targetX, y: targetY });
+  assert.ok(route, 'a walkable route must exist to the test destination');
+  for (const waypoint of route.slice(1)) {
+    while (Math.hypot(waypoint.x - pos.x, waypoint.y - pos.y) > 0.01) {
+      const dx = waypoint.x - pos.x, dy = waypoint.y - pos.y;
+      const distance = Math.hypot(dx, dy);
+      const step = Math.min(0.5, distance);
+      pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
+      assert.equal(game.updatePosition(socket, pos), true, 'legitimate corridor movement must be accepted');
+    }
   }
 }
 walk(impostor, -16, -20);
