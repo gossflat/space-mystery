@@ -80,7 +80,11 @@ io.on('connection', socket => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const nextX = Math.max(-41, Math.min(30, x));
     const nextY = Math.max(-31, Math.min(30, y));
-    if (!game.updatePosition(socket, { x: nextX, y: nextY })) return;
+    if (!game.updatePosition(socket, { x: nextX, y: nextY })) {
+      const authoritative = game.getPosition(socket);
+      if (authoritative) socket.emit('movementRejected', authoritative);
+      return;
+    }
     player.x = nextX;
     player.y = nextY;
     socket.to(code).emit('playerMoved', { id: player.id, x: player.x, y: player.y, color: player.color });
