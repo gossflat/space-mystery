@@ -112,6 +112,7 @@ io.on('connection', socket => {
     }
     player.x = nextX;
     player.y = nextY;
+    socket.emit('positionAccepted', { x: player.x, y: player.y });
     socket.to(code).emit('playerMoved', { id: player.id, x: player.x, y: player.y, color: player.color });
   });
   socket.on('startGame', () => setTimeout(broadcastRoomList, 50));
