@@ -87,6 +87,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
     if (match.phase === 'ended') return;
     match.phase = 'ended';
     match.started = false;
+    match.result = { winner, reason };
     for (const p of match.players.values()) {
       if (p.inVent) {
         p.inVent = false;
@@ -480,6 +481,7 @@ function completeTask(socket, taskId) {
 
     return {
       matchActive: match.started && match.phase !== 'ended',
+      result: match.result || null,
       state: publicState(match),
       player: {
         id: player.id, x: player.x, y: player.y,
