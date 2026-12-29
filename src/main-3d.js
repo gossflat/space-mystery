@@ -203,9 +203,9 @@ function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
       const center = s0 + panelWidth * (p + .5);
       for (const side of [-1, 1]) {
         if (horizontal) {
-          box(center, 2.12, fixed + side * .205, panelWidth - .18, 2.32, .05, wallPanelMat);
+          box(center, 2.12, fixed + side * .225, .12, 2.32, .07, wallPanelMat);
         } else {
-          box(fixed + side * .205, 2.12, center, .05, 2.32, panelWidth - .18, wallPanelMat);
+          box(fixed + side * .225, 2.12, center, .07, 2.32, .12, wallPanelMat);
         }
       }
     }
