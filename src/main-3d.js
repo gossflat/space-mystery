@@ -1,3 +1,4 @@
+import { installFullMapPack } from './space-mystery-pack.js';
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
 
@@ -323,7 +324,6 @@ function buildRect(r, isRoom) {
     for (let dz = -r.d / 2 + 2; dz <= r.d / 2 - 2; dz += 4) box(r.x, WALL_H + .02, r.z + dz, .3, .04, 1.2, lightMat);
   }
   if (isRoom) {
-    decorateRoom(r);
     addRoomSign(r);
   }
 }
@@ -348,6 +348,7 @@ function buildShip() {
   }
 }
 buildShip();
+installFullMapPack({ THREE, scene, box, material, ROOM_DEFS });
 
 const stars = [];
 for (let i = 0; i < 700; i++) stars.push((Math.random() - .5) * 200, Math.random() * 80 - 10, (Math.random() - .5) * 200);
