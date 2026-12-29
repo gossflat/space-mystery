@@ -50,6 +50,9 @@ finally { Math.random = originalRandom; }
 
 assert.ok(findGridPath({ x: 0, y: -22 }, { x: -36, y: 12 }),
   'the map must provide a route from Cafeteria to Electrical');
+const offsetStartRoute = findGridPath({ x: 0.3, y: -22 }, { x: -16, y: -17 });
+assert.deepEqual(offsetStartRoute?.[0], { x: 0.3, y: -22 },
+  'pathfinding must preserve the player actual position instead of snapping through a wall');
 assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: 8, y: -25 }), true,
   'movement inside Cafeteria should remain walkable');
 assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: -16, y: -17 }), false,
