@@ -746,6 +746,224 @@ miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
 let discoveredRooms = new Set();
+
+const lobbyPanel = $('div', 'display:none;position:fixed;inset:0;z-index:25;background:#030b13ed;align-items:center;justify-content:center;padding:18px;overflow:auto');
+lobbyPanel.innerHTML = '<div class="panel" style="width:min(420px,96vw);text-align:center;padding:22px">' +
+  '<h2 style="color:#67d8ff">ЛОББИ КОМНАТЫ</h2>' +
+  '<p style="color:#9bb8cc;margin:8px">Код для подключения друзей</p>' +
+  '<div id="lobbyCode" style="font-size:30px;font-weight:bold;letter-spacing:5px;color:white;margin:8px"></div>' +
+  '<div id="lobbyCount" style="color:#9bb8cc;margin:12px"></div>' +
+  '<div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>' +
+  '<p id="lobbyHint" style="color:#9bb8cc;font-size:13px;margin:12px">Ожидание игроков...</p>' +
+  '<button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>' +
+  '<button id="lobbyLeave" class="danger" style="width:100%;margin-top:8px">ВЫЙТИ ИЗ ЛОББИ</button>' +
+'</div>';
+lobbyPanel.addEventListener('click', e => {
+  if (e.target && e.target.id === 'lobbyLeave') {
+    try { if (socket) { socket.disconnect(); socket = null; } } catch (err) {}
+    matchStarted = false;
+    gameState = null;
+    myRole = 'crew';
+    assignedTasks = [];
+    completedTasks = 0;
+    totalTasks = 0;
+    roomPlayers = [];
+    isRoomHost = false;
+    currentRoomCode = '';
+    try { remotePlayers.forEach(r => scene.remove(r.mesh)); remotePlayers.clear(); } catch (err) {}
+    try { bodyMeshes.forEach(m => scene.remove(m)); bodyMeshes.clear(); } catch (err) {}
+    try { lobbyPanel.style.display = 'none'; } catch (err) {}
+    try { taskPanel.style.display = 'none'; } catch (err) {}
+    try { meetingPanel.style.display = 'none'; } catch (err) {}
+    try { hud.style.display = 'none'; } catch (err) {}
+    try { overlay.style.display = 'flex'; } catch (err) {}
+  }
+});
+
+function renderLobby() {
+  const codeEl = byId('lobbyCode');
+  if (codeEl) codeEl.textContent = currentRoomCode || '';
+  const countEl = byId('lobbyCount');
+  if (countEl) countEl.textContent = 'Игроков: ' + roomPlayers.length + '/10';
+  const listEl = byId('lobbyPlayers');
+  if (listEl) {
+    listEl.innerHTML = '';
+    roomPlayers.forEach(p => {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:8px 6px;border-bottom:1px solid #1c364a;display:flex;align-items:center;gap:10px';
+      const dot = document.createElement('span');
+      dot.style.cssText = 'width:14px;height:14px;border-radius:50%;display:inline-block;background:#' + Number(p.color || 0x21a8e8).toString(16).padStart(6, '0');
+      const name = document.createElement('span');
+      name.textContent = (p.id === myId ? '★ ' : '') + (p.name || 'Игрок') + (p.id === myId ? ' (ты)' : '');
+      row.appendChild(dot);
+      row.appendChild(name);
+      listEl.appendChild(row);
+    });
+  }
+  const hint = byId('lobbyHint');
+  if (hint) hint.textContent = roomPlayers.length === 1 ? 'Соло: можно начинать, добавится 4 бота' : 'Можно начинать матч';
+  isRoomHost = roomPlayers[0] && roomPlayers[0].id === myId;
+  const start = byId('lobbyStart');
+  if (start) {
+    start.disabled = !isRoomHost || roomPlayers.length < 1;
+    start.textContent = isRoomHost ? 'НАЧАТЬ МАТЧ' : 'ОЖИДАНИЕ ХОЗЯИНА';
+    start.onclick = () => { if (isRoomHost) socket.emit('startGame'); };
+  }
+  let soloBtn = byId('lobbySoloImpostor');
+  if (!soloBtn) {
+    soloBtn = document.createElement('button');
+    soloBtn.id = 'lobbySoloImpostor';
+    soloBtn.className = 'danger';
+    soloBtn.style.cssText = 'width:100%;margin-top:8px;display:none';
+    soloBtn.textContent = 'СОЛО: Я ПРЕДАТЕЛЬ';
+    const leave = byId('lobbyLeave');
+    if (leave && leave.parentNode) leave.parentNode.insertBefore(soloBtn, leave);
+  }
+  soloBtn.style.display = (isRoomHost && roomPlayers.length === 1) ? 'block' : 'none';
+  soloBtn.onclick = () => { if (isRoomHost) socket.emit('startGame', { soloRole: 'impostor' }); };
+}
+
+function openLobby(data) {
+  currentRoomCode = data.code || '';
+  roomPlayers = data.players || [];
+  isRoomHost = roomPlayers[0] && roomPlayers[0].id === myId;
+  if (overlay) overlay.style.display = 'none';
+  if (lobbyPanel) lobbyPanel.style.display = 'flex';
+  renderLobby();
+}
+
+let sayTimer = null;
+function say(text) {
+  const el = byId('message');
+  if (!el) return;
+  el.textContent = text;
+  el.style.display = 'block';
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { el.style.display = 'none'; }, 2600);
+}
+
+function button(text, fn, cls = '') {
+  const b = document.createElement('button');
+  b.textContent = text;
+  if (cls) b.className = cls;
+  b.onclick = fn;
+  const c = byId('controls');
+  if (c) c.appendChild(b);
+  return b;
+}
+
+function updateTop() {
+  const el = byId('topInfo');
+  if (!el) return;
+  const roleText = myRole === 'impostor' ? 'ПРЕДАТЕЛЬ' : 'ЭКИПАЖ';
+  el.textContent = 'Игроков: ' + Math.max(1, roomPlayers.length) + ' | ' + roleText;
+}
+
+function updateTaskInfo() {
+  const el = byId('taskInfo');
+  if (!el) return;
+  const done = assignedTasks.filter(t => t.done).length;
+  el.textContent = 'Мои задания: ' + done + '/' + assignedTasks.length + ' | Команда: ' + completedTasks + '/' + totalTasks;
+}
+
+function distance(a, b) {
+  if (!a || !b) return 0;
+  const ax = a.x ?? 0, az = a.z ?? 0;
+  const bx = b.x ?? 0, bz = b.z ?? 0;
+  return Math.hypot(ax - bx, az - bz);
+}
+
+function worldPosition(x, y) {
+  return new THREE.Vector3(Number(x) || 0, 0, Number(y) || 0);
+}
+
+function serverPosition() {
+  return { x: player.position.x, y: player.position.z };
+}
+
+function addRemote(p) {
+  if (!p || !p.id || p.id === myId) return;
+  let remote = remotePlayers.get(p.id);
+  if (!remote) {
+    const mesh = createCharacter(p.color || 0xcccccc, p.name || 'Игрок');
+    mesh.position.set(Number(p.x) || 0, 0, Number(p.y) || 0);
+    scene.add(mesh);
+    remote = { mesh };
+    remotePlayers.set(p.id, remote);
+  } else {
+    if (p.color) setCharacterColor(remote.mesh, p.color);
+    if (p.name) setCharacterName(remote.mesh, p.name);
+  }
+}
+
+function updateRemote(data) {
+  if (!data || !data.id || data.id === myId) return;
+  const remote = remotePlayers.get(data.id);
+  if (remote && remote.mesh) {
+    remote.mesh.position.set(Number(data.x) || 0, 0, Number(data.y) || 0);
+  }
+}
+
+function updateBodies(bodies) {
+  const ids = new Set();
+  for (const b of bodies || []) {
+    ids.add(b.id);
+    let mesh = bodyMeshes.get(b.id);
+    if (!mesh) {
+      mesh = new THREE.Mesh(new THREE.CapsuleGeometry(.4, .5, 4, 8), material(0x777777, .7, .2));
+      mesh.position.set(Number(b.x) || 0, .5, Number(b.y) || 0);
+      scene.add(mesh);
+      bodyMeshes.set(b.id, mesh);
+    } else {
+      mesh.position.set(Number(b.x) || 0, .5, Number(b.y) || 0);
+    }
+  }
+  for (const [id, mesh] of [...bodyMeshes.entries()]) {
+    if (!ids.has(id)) { scene.remove(mesh); bodyMeshes.delete(id); }
+  }
+}
+
+function nearestPlayer() {
+  let best = null;
+  remotePlayers.forEach((r, id) => {
+    if (!r.mesh || !r.mesh.visible) return;
+    const d = distance(player.position, r.mesh.position);
+    if (!best || d < best.distance) best = { id, distance: d, mesh: r.mesh };
+  });
+  return best;
+}
+
+function syncPlayers(players) {
+  if (!Array.isArray(players)) return;
+  const ids = new Set();
+  for (const p of players) {
+    if (!p || !p.id) continue;
+    ids.add(p.id);
+    if (p.id === myId) continue;
+    let remote = remotePlayers.get(p.id);
+    if (!remote) {
+      addRemote(p);
+      remote = remotePlayers.get(p.id);
+    }
+    if (remote && remote.mesh) {
+      if (!remote.mesh.userData.targetPos) remote.mesh.userData.targetPos = new THREE.Vector3();
+      if (Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) {
+        remote.mesh.userData.targetPos.set(Number(p.x), 0, Number(p.y));
+      }
+      if (Number.isFinite(Number(p.color))) setCharacterColor(remote.mesh, p.color);
+      if (p.name) setCharacterName(remote.mesh, p.name);
+      remote.mesh.visible = p.alive !== false;
+    }
+  }
+  for (const [id, remote] of [...remotePlayers.entries()]) {
+    if (!ids.has(id)) {
+      if (remote && remote.mesh) scene.remove(remote.mesh);
+      remotePlayers.delete(id);
+    }
+  }
+}
+
+
 let killReadyAt = 0;
 let lastHudTick = 0;
 let fullMapOpen = false;
