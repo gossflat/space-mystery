@@ -159,8 +159,12 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
     for (const p of players) {
       const role = impostorIds.has(p.id) ? 'impostor' : 'crew';
       const tasks = role === 'crew' ? shuffled(TASKS).slice(0, 5) : [];
-      const sx = Number.isFinite(Number(p.x)) ? Number(p.x) : 0;
-      const sy = Number.isFinite(Number(p.y)) ? Number(p.y) : -22;
+      // Every new match starts from the same authoritative spawn point.
+      // Do not carry positions from the previous match or vent network.
+      const sx = 0;
+      const sy = -22;
+      p.x = sx;
+      p.y = sy;
       const player = {
         id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false,
         tasks: tasks.map(t => t.id), completed: new Set(),
