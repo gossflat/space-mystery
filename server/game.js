@@ -133,7 +133,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
       started: true, phase: 'playing', testMode, players: new Map(),
       completedTasks: 0, totalTasks: 0,
       sabotage: null, sabotageTimer: null, meeting: null,
-      bodies: new Map(), lastSabotage: 0, lastMeeting: 0, botTimer: null
+      bodies: new Map(), reportedBodies: new Set(), lastSabotage: 0, lastMeeting: 0, botTimer: null
     };
     for (const p of players) {
       const role = impostorIds.has(p.id) ? 'impostor' : 'crew';
@@ -324,8 +324,12 @@ function completeTask(socket, taskId) {
     if (match.phase !== 'playing' || !player.alive || !body) {
       return error(socket, 'Нельзя сообщить об этом теле');
     }
+    if (match.reportedBodies.has(targetId)) {
+      return error(socket, 'Об этом теле уже сообщили');
+    }
     if (distance(player, body) > 150) return error(socket, 'Подойди к телу');
 
+    match.reportedBodies.add(targetId);
     beginMeeting(code, match, player.id, targetId);
   }
 
