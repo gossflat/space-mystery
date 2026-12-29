@@ -9,9 +9,10 @@ const room = new Map([
   ['p0', { id: 'p0', name: 'Host', color: 1, x: 0, y: -25 }],
   ['p1', { id: 'p1', name: 'VentTest', color: 2, x: -16, y: -20 }],
   ['p2', { id: 'p2', name: 'BodyTest', color: 3, x: -16, y: -20 }],
-  ['p3', { id: 'p3', name: 'CrewTest', color: 4, x: 0, y: -22 }]
+  ['p3', { id: 'p3', name: 'CrewTest', color: 4, x: 0, y: -22 }],
+  ['p4', { id: 'p4', name: 'CrewReserve', color: 5, x: 0, y: -22 }]
 ]);
-room.maxPlayers = 4;
+room.maxPlayers = 5;
 
 function makeSocket(id) {
   return {
@@ -124,6 +125,7 @@ assert.ok(impostor.outbound.some(x => x.event === 'ventMoved' && x.payload?.inVe
 assert.ok(host.outbound.some(x => x.event === 'meetingStarted'));
 host.trigger('castVote', 'skip');
 impostor.trigger('castVote', 'skip');
+sockets.get('p4').trigger('castVote', 'skip');
 game.removePlayer(sockets.get('p3'));
 assert.ok(host.outbound.some(x => x.event === 'meetingEnded'),
   'a meeting must finish when a disconnected player was the only missing voter');
