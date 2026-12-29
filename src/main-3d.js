@@ -68,6 +68,17 @@ const LAN_DEFAULT = 'http://127.0.0.1:3000';
 const ONLINE_DEFAULT = 'https://space-mystery-vc57.onrender.com';
 const savedName = localStorage.getItem('sm_name');
 const savedUrl = localStorage.getItem('sm_url');
+const sessionToken = (() => {
+  let token = localStorage.getItem('sm_session_token');
+  if (!token) {
+    const bytes = new Uint8Array(24);
+    if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    token = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('sm_session_token', token);
+  }
+  return token;
+})();
 const savedLan = localStorage.getItem('sm_lan_url') || LAN_DEFAULT;
 if (savedName) byId('playerName').value = savedName;
 if (savedUrl) byId('serverUrl').value = savedUrl;
@@ -1658,6 +1669,7 @@ function connect(mode, code, roomOptions = {}) {
   if (socket) socket.disconnect();
 
   socket = io(url, {
+    auth: { sessionToken },
     transports: ['websocket', 'polling'],
     timeout: 25000,
     reconnection: true,
@@ -1707,10 +1719,16 @@ function connect(mode, code, roomOptions = {}) {
       roomIsPublic = Boolean(data.isPublic);
       if (byId('roomCode')) byId('roomCode').value = data.code || '';
       if (overlay) overlay.style.display = 'none';
+      try { syncPlayers(data.players || []); } catch (err) {}
+      if (matchStarted) {
+        if (lobbyPanel) lobbyPanel.style.display = 'none';
+        hud.style.display = 'block';
+        updateTop();
+        return;
+      }
       if (lobbyPanel) lobbyPanel.style.display = 'flex';
       try { openLobby(data); } catch (err) { console.error('openLobby error', err); }
       try { renderLobby(); } catch (err) { console.error('renderLobby error', err); }
-      try { syncPlayers(data.players || []); } catch (err) {}
       say('Ты в комнате. Код: ' + data.code);
     } catch (e) { console.error(e); }
   });
@@ -1737,6 +1755,39 @@ function connect(mode, code, roomOptions = {}) {
       renderLobby();
     }
     updateTop();
+  });
+
+  socket.on('matchResumed', data => {
+    if (!data?.state || !data?.player || !data?.roleData) return;
+    const state = data.state;
+    const resumedPlayer = data.player;
+    gameState = state;
+    matchStarted = true;
+    myRole = data.roleData.role || 'crew';
+    const completed = new Set(data.roleData.completed || []);
+    assignedTasks = (data.roleData.tasks || []).map(task => ({ ...task, done: completed.has(task.id) }));
+    completedTasks = Number(state.completedTasks) || 0;
+    totalTasks = Number(state.totalTasks) || 0;
+    ventId = resumedPlayer.ventId || null;
+    player.position.set(Number(resumedPlayer.x) || 0, 0, Number(resumedPlayer.y) || 0);
+    player.visible = Boolean(resumedPlayer.alive) && !resumedPlayer.inVent;
+    if (overlay) overlay.style.display = 'none';
+    if (lobbyPanel) lobbyPanel.style.display = 'none';
+    hud.style.display = 'block';
+    meetingPanel.style.display = 'none';
+    if (state.players) syncPlayers(state.players);
+    if (state.bodies) updateBodies(state.bodies);
+    if (state.meeting) {
+      showMeeting({
+        callerId: state.meeting.callerId,
+        bodyId: state.meeting.bodyId,
+        players: state.players.filter(p => p.alive).map(p => ({ id: p.id, name: p.name, color: p.color }))
+      });
+    }
+    refreshControls();
+    updateTaskInfo();
+    updateTop();
+    say('Связь восстановлена. Ты вернулся в матч.');
   });
 
   socket.on('roleAssigned', data => {
