@@ -228,7 +228,7 @@ async function moveTo(agent, x, y) {
   agent.moveTarget = null;
   let pos = agent.simPosition || { x: 0, y: -22 };
   const target = { x: Number(x), y: Number(y) };
-  while (agent.connected) {
+  while (agent.connected && !agent.isInVent) {
     const dx = target.x - pos.x, dy = target.y - pos.y;
     const distance = Math.hypot(dx, dy);
     if (distance <= 0.04) break;
