@@ -50,6 +50,23 @@ async function main() {
     assert.equal(visibleRooms.length, 1,
       'a rejected duplicate room creation must not leak an orphan public room');
 
+    // The host reconnects while still in the lobby; it must remain first in room order.
+    const originalHostId = host.socket.id;
+    const hostDisconnected = waitFor(host.socket, 'disconnect', 5000);
+    const hostRoomJoined = waitFor(host.socket, 'roomJoined', 12000);
+    host.socket.on('connect', () => {
+      if (host.socket.id !== originalHostId) {
+        host.socket.emit('joinRoom', { code, name: host.name });
+      }
+    });
+    host.socket.io.engine.transport.close();
+    await hostDisconnected;
+    const hostRoomAfterReconnect = await hostRoomJoined;
+    assert.notEqual(host.socket.id, originalHostId,
+      'host reconnect must receive a fresh socket identity');
+    assert.equal(hostRoomAfterReconnect.players[0]?.id, host.socket.id,
+      'reconnecting host must retain the first room slot and host privileges');
+
     for (const agent of agents.slice(1)) {
       const joined = waitFor(agent.socket, 'roomJoined');
       agent.socket.emit('joinRoom', { code, name: agent.name });
