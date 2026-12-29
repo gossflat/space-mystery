@@ -73,6 +73,10 @@ io.on('connection', socket => {
   socket.data.sessionToken = String(socket.handshake.auth?.sessionToken || '').slice(0, 128);
   game.attach(socket);
   socket.on('requestRoomList', () => socket.emit('roomList', publicRoomList()));
+  socket.on('checkSession', () => {
+    if (socket.data.roomCode) socket.emit('sessionRestored', { code: socket.data.roomCode });
+    else socket.emit('sessionMissing');
+  });
   socket.on('createRoom', data => {
     const maxPlayers = Math.max(4, Math.min(10, Math.round(Number(data?.maxPlayers) || 10)));
     const isPublic = Boolean(data?.isPublic);
@@ -155,9 +159,10 @@ io.on('connection', socket => {
       socket.data.roomCode = pending.code;
       socket.join(pending.code);
       const resume = game.rebindPlayer(pending.code, pending.oldId, socket);
+      io.to(pending.code).emit('playerLeft', pending.oldId);
       socket.to(pending.code).emit('playerJoined', restoredPlayer);
       if (resume?.matchActive) {
-        socket.emit('matchResumed', resume);
+        socket.emit('matchResumed', { ...resume, code: pending.code });
         io.to(pending.code).emit('gameState', resume.state);
       }
       broadcastRoomList();
