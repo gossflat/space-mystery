@@ -14,7 +14,12 @@ const TASKS = [
 ];
 
 const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
-const SABOTAGE = { reactor:{x:-36,y:-4}, lights:{x:-36,y:12}, oxygen:{x:-16,y:-17}, communications:{x:22,y:10} };
+const SABOTAGE = {
+  reactor: { x: -36, y: -4 },
+  lights: { x: -36, y: 12 },
+  oxygen: { x: -16, y: -17 },
+  communications: { x: 22, y: 10 }
+};
 
 const SABOTAGES = {
   reactor: { x: 1350, y: 350 },
