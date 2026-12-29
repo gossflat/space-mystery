@@ -2123,12 +2123,12 @@ function cameraMaxDistance(tx, tz, dx, dz, desired) {
   // Also test the complete 3D camera ray: a valid endpoint can still be behind a wall or beam.
   cameraRayOrigin.set(tx, .85 + jumpY * .6, tz);
   cameraRayDirection.set(dx, Math.sin(cameraPitch) * 1.15, dz).normalize();
-  const rayLength = Math.hypot(desired, Math.sin(cameraPitch) * desired * 1.15);
+  const rayScale = Math.sqrt(1 + Math.pow(Math.sin(cameraPitch) * 1.15, 2));
   cameraRaycaster.set(cameraRayOrigin, cameraRayDirection);
   cameraRaycaster.near = .35;
-  cameraRaycaster.far = rayLength;
+  cameraRaycaster.far = desired * rayScale;
   const hit = cameraRaycaster.intersectObjects(cameraOccluders, false)[0];
-  return hit ? Math.max(.85, Math.min(desired, hit.distance - .4) / Math.max(.01, Math.cos(cameraPitch))) : desired;
+  return hit ? Math.max(.85, Math.min(desired, (hit.distance - .4) / rayScale)) : desired;
 }
 function animate() {
   requestAnimationFrame(animate);
