@@ -13,6 +13,8 @@ const TASKS = [
   { id: 'cafeteria', name: 'Пополнить запасы еды', room: 'Кафетерий', x: 0, y: -29 }
 ];
 
+const { isWalkablePath } = require('../shared/map-geometry.cjs');
+
 const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
 const SABOTAGE = {
   reactor: { x: -36, y: -4 },
@@ -475,6 +477,9 @@ function completeTask(socket, taskId) {
 
     const x = Math.max(-41, Math.min(30, rawX));
     const y = Math.max(-31, Math.min(30, rawY));
+    // Validate the entire movement segment against the shared ship floor map.
+    // Client-side collision is for feel; this server check is authoritative.
+    if (!isWalkablePath(player, { x, y })) return false;
     const now = Date.now();
     const elapsed = Math.max(0, Math.min(1, (now - player.lastMoveAt) / 1000));
     // Token bucket: normal speed is 7.2 world units/sec, with a small burst
