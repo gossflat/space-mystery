@@ -2257,6 +2257,68 @@ if (!document.getElementById('jumpBtn')) {
   jb.onclick = () => { if (typeof doJump === 'function') doJump(); };
 }
 
+async function runRoomMechanicsTest() {
+  const url = byId('serverUrl').value.trim().replace(/\/+$/, '');
+  if (!url) throw new Error('Не указан адрес сервера');
+  const clients = [];
+  const connectClient = () => new Promise((resolve, reject) => {
+    const client = io(url, { transports: ['websocket','polling'], timeout: 12000, reconnection: false });
+    clients.push(client);
+    const timer = setTimeout(() => reject(new Error('Тайм-аут подключения тестового клиента')), 14000);
+    client.once('connect', () => { clearTimeout(timer); resolve(client); });
+    client.once('connect_error', err => { clearTimeout(timer); reject(err); });
+  });
+  const waitEvent = (client, event, timeout = 7000) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { client.off(event, handler); reject(new Error('Нет ответа: ' + event)); }, timeout);
+    const handler = data => { clearTimeout(timer); resolve(data); };
+    client.once(event, handler);
+  });
+  try {
+    const privateHost = await connectClient();
+    const privateJoined = waitEvent(privateHost, 'roomJoined');
+    privateHost.emit('createRoom', { name: 'Тест приватной', isPublic: false, maxPlayers: 4 });
+    const privateRoom = await privateJoined;
+
+    const publicHost = await connectClient();
+    const publicJoined = waitEvent(publicHost, 'roomJoined');
+    publicHost.emit('createRoom', { name: 'Тест открытой', isPublic: true, maxPlayers: 10 });
+    const publicRoom = await publicJoined;
+
+    const listWait = waitEvent(publicHost, 'roomList');
+    publicHost.emit('requestRoomList');
+    const list = await listWait;
+
+    const privateGuests = [];
+    for (let i = 0; i < 3; i++) {
+      const guest = await connectClient();
+      const joined = waitEvent(guest, 'roomJoined');
+      guest.emit('joinRoom', { code: privateRoom.code, name: 'Тест гость ' + (i + 1) });
+      await joined;
+      privateGuests.push(guest);
+    }
+    const overflow = await connectClient();
+    const fullWait = waitEvent(overflow, 'roomError');
+    overflow.emit('joinRoom', { code: privateRoom.code, name: 'Лишний игрок' });
+    const fullMessage = await fullWait;
+
+    const publicGuest = await connectClient();
+    const publicJoinWait = waitEvent(publicGuest, 'roomJoined');
+    publicGuest.emit('joinPublicRoom', { code: publicRoom.code, name: 'Тест открытый гость' });
+    const publicJoinedGuest = await publicJoinWait;
+
+    return {
+      timestamp: new Date().toISOString(),
+      server: url,
+      privateRoom: { created: !privateRoom.isPublic && privateRoom.maxPlayers === 4, codeHiddenFromList: !list.some(r => r.code === privateRoom.code), capacityFour: privateGuests.length === 3 && /заполнена/i.test(String(fullMessage)) },
+      publicRoom: { created: publicRoom.isPublic && publicRoom.maxPlayers === 10, visibleInList: list.some(r => r.code === publicRoom.code), joinFromList: publicJoinedGuest.code === publicRoom.code },
+      checks: 6,
+      passed: [!privateRoom.isPublic && privateRoom.maxPlayers === 4, !list.some(r => r.code === privateRoom.code), privateGuests.length === 3, /заполнена/i.test(String(fullMessage)), publicRoom.isPublic && publicRoom.maxPlayers === 10, list.some(r => r.code === publicRoom.code) && publicJoinedGuest.code === publicRoom.code].filter(Boolean).length
+    };
+  } finally {
+    clients.forEach(client => { try { client.disconnect(); } catch {} });
+  }
+}
+
 installTestAgent({
   getSettings: () => ({ ...gameSettings, appliedPixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled }),
   getRoomConfig: () => ({ code: currentRoomCode, isPublic: roomIsPublic, maxPlayers: roomMaxPlayers, players: roomPlayers.length }),
