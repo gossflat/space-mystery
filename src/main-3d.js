@@ -859,6 +859,7 @@ lobbyPanel.innerHTML = '<div class="panel" style="width:min(420px,96vw);text-ali
   '<h2 style="color:#67d8ff">ЛОББИ КОМНАТЫ</h2>' +
   '<p style="color:#9bb8cc;margin:8px">Код для подключения друзей</p>' +
   '<div id="lobbyCode" style="font-size:30px;font-weight:bold;letter-spacing:5px;color:white;margin:8px"></div>' +
+  '<button id="lobbyCopyCode" style="padding:6px 12px;font-size:12px">КОПИРОВАТЬ КОД</button>' +
   '<div id="lobbyCount" style="color:#9bb8cc;margin:12px"></div>' +
   '<div id="lobbyPlayers" style="text-align:left;background:#10283b;padding:12px;border-radius:10px;min-height:55px"></div>' +
   '<p id="lobbyHint" style="color:#9bb8cc;font-size:13px;margin:12px">Ожидание игроков...</p>' +
@@ -892,6 +893,19 @@ lobbyPanel.addEventListener('click', e => {
 function renderLobby() {
   const codeEl = byId('lobbyCode');
   if (codeEl) codeEl.textContent = currentRoomCode || '';
+  const copyCode = byId('lobbyCopyCode');
+  if (copyCode) copyCode.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(currentRoomCode);
+      say('Код комнаты скопирован');
+    } catch {
+      const field = document.createElement('textarea');
+      field.value = currentRoomCode;
+      document.body.appendChild(field); field.select();
+      try { document.execCommand('copy'); say('Код комнаты скопирован'); } catch { say('Код: ' + currentRoomCode); }
+      field.remove();
+    }
+  };
   const countEl = byId('lobbyCount');
   if (countEl) countEl.textContent = 'Игроков: ' + roomPlayers.length + '/' + roomMaxPlayers;
   const metaEl = byId('lobbyRoomMeta');
