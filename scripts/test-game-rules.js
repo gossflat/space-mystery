@@ -89,4 +89,11 @@ const afterEndEvents = impostor.outbound.filter(x => x.event === 'ventMoved');
 assert.ok(afterEndEvents.length > beforeEnd && afterEndEvents.at(-1).payload?.inVent === false,
   'match end must eject the vent occupant');
 
-console.log('PASS: anti-teleport, normal movement, vent kill/report restrictions, meeting eject, match-end eject');
+host.trigger('startGame');
+const restarted = host.outbound.filter(x => x.event === 'gameStarted').at(-1)?.payload;
+assert.ok(restarted?.players?.every(p => p.x === 0 && p.y === -22),
+  'a rematch must reset every player to the shared spawn point');
+assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y }, { x: 0, y: -22 },
+  'room positions must be reset before the next match');
+
+console.log('PASS: anti-teleport, movement, vent restrictions/ejection, room sync, rematch spawn reset');
