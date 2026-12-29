@@ -15,9 +15,19 @@ export function installTestAgent(api) {
 
   const panel = document.createElement('div');
   panel.id = 'smTestAgent';
-  panel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:40;width:min(300px,82vw);padding:10px;background:#071522ed;border:1px solid #4ba4d5;border-radius:12px;color:#eaf7ff;font:12px Arial;box-shadow:0 6px 24px #0009;pointer-events:auto';
-  panel.innerHTML = '<div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ 2.0</div><div id="smAgentStatus">Ожидание запуска матча</div><div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Метрики</button><button id="smAgentMap" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Вся карта + камера</button><button id="smAgentFeatures" style="flex:1;padding:8px;background:#394c76;color:white;border:1px solid #829bd4;border-radius:8px">Механики</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div>';
+  panel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:40;width:38px;padding:3px;background:#071522ed;border:1px solid #4ba4d5;border-radius:10px;color:#eaf7ff;font:12px Arial;box-shadow:0 4px 14px #0008;pointer-events:auto';
+  panel.innerHTML = '<button id="smAgentToggle" aria-label="Открыть тестовый агент" style="width:30px;height:30px;padding:0;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:7px;font-weight:bold">QA</button><div id="smAgentBody" style="display:none;width:min(300px,82vw);padding:8px 0 2px"><div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ 2.1</div><div id="smAgentStatus">Ожидание запуска матча</div><div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Метрики</button><button id="smAgentMap" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Карта + камера</button><button id="smAgentFeatures" style="flex:1;padding:8px;background:#394c76;color:white;border:1px solid #829bd4;border-radius:8px">Механики</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div></div>';
   document.body.appendChild(panel);
+  const toggleButton = panel.querySelector('#smAgentToggle');
+  const body = panel.querySelector('#smAgentBody');
+  toggleButton.addEventListener('click', () => {
+    const open = body.style.display === 'none';
+    body.style.display = open ? 'block' : 'none';
+    panel.style.width = open ? 'min(320px,86vw)' : '38px';
+    panel.style.padding = open ? '8px' : '3px';
+    toggleButton.textContent = open ? '×' : 'QA';
+    toggleButton.setAttribute('aria-label', open ? 'Свернуть тестовый агент' : 'Открыть тестовый агент');
+  });
   const status = panel.querySelector('#smAgentStatus');
   const runButton = panel.querySelector('#smAgentRun');
   const mapButton = panel.querySelector('#smAgentMap');
