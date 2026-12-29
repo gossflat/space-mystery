@@ -483,18 +483,30 @@ async function runInvalidChecks(agents, shared, initialState) {
 
   // A teleport-sized request must be rejected and never broadcast.
   const observer = agents.find(a => a !== host && a !== target);
-  const beforeMove = { ...host.simPosition };
+  const beforeMove = shared.lastState?.players?.find(p => p.id === host.socket.id);
+  if (!beforeMove) throw new Error('Missing authoritative host position before teleport test');
+  const expectedPosition = { x: beforeMove.x, y: beforeMove.y };
   let teleportBroadcast = false;
   const onMoved = data => {
     if (data.id === host.socket.id) teleportBroadcast = true;
   };
   observer.socket.on('playerMoved', onMoved);
   host.socket.emit('move', { x: 99999, y: -99999 });
-  await sleep(350);
+  await sleep(300);
   observer.socket.off('playerMoved', onMoved);
   shared.regressionChecks.movementRateLimited = !teleportBroadcast;
-  shared.securityFindings.teleportPossible = teleportBroadcast ||
-    Math.hypot(host.simPosition.x - beforeMove.x, host.simPosition.y - beforeMove.y) > 1.5;
+
+  // A normal zero-distance update must still be accepted at the pre-attack
+  // authoritative position; this detects silent server-side coordinate changes.
+  const restoredPosition = await expectEvent(observer.socket, 'playerMoved', () => {
+    host.socket.emit('move', expectedPosition);
+  });
+  shared.regressionChecks.movementStatePreserved =
+    restoredPosition.id === host.socket.id &&
+    Math.abs(restoredPosition.x - expectedPosition.x) < 0.001 &&
+    Math.abs(restoredPosition.y - expectedPosition.y) < 0.001;
+  shared.securityFindings.teleportPossible =
+    teleportBroadcast || !shared.regressionChecks.movementStatePreserved;
 }
 
 async function runRound(round) {
