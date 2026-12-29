@@ -73,6 +73,33 @@ export function createShipSurfaces(THREE) {
     for (let i = 0; i < room.length; i++) roomHash = Math.imul(roomHash ^ room.charCodeAt(i), 16777619) >>> 0;
     let seed = (accent ^ (kind.length * 7919) ^ roomHash) >>> 0;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    // Subtle wear, machining marks and service details break the repeated clean-panel look.
+    g.save();
+    g.globalAlpha = .22;
+    for (let i = 0; i < 95; i++) {
+      const x = rand() * 1024, y = rand() * 1024;
+      const len = 8 + rand() * 54;
+      g.strokeStyle = rand() > .52 ? '#d5e4eb' : '#020b13';
+      g.lineWidth = .7 + rand() * 1.5;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y + (rand() - .5) * 2.8); g.stroke();
+    }
+    g.globalAlpha = .16;
+    for (let y = 70; y < 1024; y += 86) for (let x = 70; x < 1024; x += 86) {
+      if (rand() < .38) continue;
+      g.fillStyle = '#06111a';
+      g.beginPath(); g.arc(x + rand() * 10, y + rand() * 10, 2.4 + rand() * 2.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#a8bdc9';
+      g.beginPath(); g.arc(x - 1, y - 1, 1.1, 0, Math.PI * 2); g.fill();
+    }
+    if (kind === 'floor') {
+      g.globalAlpha = .32;
+      for (let i = 0; i < 12; i++) {
+        const x = rand() * 900, y = rand() * 900;
+        g.fillStyle = i % 2 ? '#0a1720' : '#b5c5ce';
+        g.fillRect(x, y, 42 + rand() * 90, 2 + rand() * 3);
+      }
+    }
+    g.restore();
     g.globalAlpha = .12;
     for (let i = 0; i < 1800; i++) {
       const x = rand() * 1024, y = rand() * 1024;
