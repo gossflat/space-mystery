@@ -31,7 +31,7 @@ input{background:linear-gradient(145deg,#0b1c2b,#10283a);color:white;border:1px 
 #stick:before{content:'◀     ▶';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:68px;display:flex;justify-content:space-between;font-size:10px;color:#d9f4ff99;pointer-events:none;text-shadow:0 1px 3px #000}
 #miniWrap{top:auto!important;right:10px!important;bottom:12px!important;width:144px!important;height:144px!important;opacity:.97;box-shadow:0 4px 16px #000b}
 #miniWrap canvas{width:144px!important;height:144px!important}
-@media(max-height:420px){#topInfo{top:6px!important;left:6px!important;padding:5px 8px!important;font-size:11px!important}#taskInfo{top:6px!important;right:6px!important;padding:5px 8px!important;font-size:10px!important}#locInfo{top:40px!important;left:6px!important;font-size:10px!important;padding:4px 7px!important}#miniWrap{width:124px!important;height:124px!important}#miniWrap canvas{width:124px!important;height:124px!important}#jumpBtn{width:58px!important;height:58px!important;right:16px!important;bottom:16px!important}}
+@media(max-height:420px){#topInfo{top:6px!important;left:6px!important;padding:5px 8px!important;font-size:11px!important}#taskInfo{top:6px!important;right:6px!important;padding:5px 8px!important;font-size:10px!important}#locInfo{top:40px!important;left:6px!important;font-size:10px!important;padding:4px 7px!important}#miniWrap{width:124px!important;height:124px!important}#miniWrap canvas{width:124px!important;height:124px!important}#jumpBtn{width:54px!important;height:54px!important;right:142px!important;bottom:14px!important}#actionBtn{width:58px!important;height:58px!important;right:14px!important;bottom:146px!important}}
 `;
 document.head.appendChild(style);
 
@@ -142,7 +142,6 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
       batch.frustumCulled = false;
       batch.castShadow = false; batch.receiveShadow = false;
       scene.add(batch);
-      cameraBlockMeshes.push(batch);
       instanceBatches.set(key, batch);
     }
     if (batch.count < batch.instanceMatrix.count) {
@@ -296,8 +295,13 @@ function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
 
 function crate(x, z) {
   box(x, .55, z, 1.2, 1.1, 1.2, material(0x6b5339), true, 1.05, 1.05);
-  box(x, .57, z, .14, 1.12, 1.24, material(0x93714a));
-  box(x, .57, z, 1.24, 1.12, .14, material(0x93714a));
+  box(x, 1.12, z, 1.12, .08, 1.12, material(0x8c704e));
+  for (const side of [-1, 1]) {
+    box(x + side * .43, .57, z, .075, 1.08, 1.24, material(0xb18a56));
+    box(x, .57, z + side * .43, 1.24, 1.08, .075, material(0xb18a56));
+  }
+  box(x, .58, z - .625, .34, .28, .025, material(0x263b4a));
+  box(x, .58, z - .645, .22, .16, .018, new THREE.MeshBasicMaterial({ color: 0xffc45a }));
 }
 
 function decorateRoom(r) {
@@ -536,8 +540,8 @@ function setCharacterName(group, name) {
   const nameTexture = new THREE.CanvasTexture(canvas);
   nameTexture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthWrite: false }));
-  sprite.scale.set(3.4, .9, 1);
-  sprite.position.set(0, 2.65, 0);
+  sprite.scale.set(2.35, .58, 1);
+  sprite.position.set(0, 2.12, 0);
   group.add(sprite);
   group.userData.nameSprite = sprite;
 }
@@ -585,8 +589,11 @@ function createCharacter(color = 0x21a8e8, name = '') {
   const packRail = new THREE.Mesh(new THREE.BoxGeometry(.34, .055, .045), material(0x527f94, .38, .62));
   packRail.position.set(0, 1.38, -.66);
   group.add(packRail);
-  const packLight = new THREE.Mesh(new THREE.BoxGeometry(.13, .11, .045), new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
-  packLight.position.set(0, 1.23, -.66);
+  const packInset = new THREE.Mesh(new THREE.BoxGeometry(.27, .32, .055), material(0x102331, .55, .35));
+  packInset.position.set(0, 1.2, -.69);
+  group.add(packInset);
+  const packLight = new THREE.Mesh(new THREE.BoxGeometry(.075, .075, .035), new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
+  packLight.position.set(0, 1.2, -.73);
   group.add(packLight);
   group.userData = { body: torso, parts, legs, arms, shadow, phase: 0, lastPos: new THREE.Vector3(), targetPos: null, name: '', nameSprite: null, _color: color };
   if (name) setCharacterName(group, name);
@@ -623,7 +630,8 @@ hud.innerHTML =
   '<button id="hudMenuToggle" type="button">☰ ДЕЙСТВИЯ</button><div id="controls" style="position:absolute;top:48px;left:50%;transform:translateX(-50%);display:none;gap:5px;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:72vw"></div>' +
   '<div id="taskHint" style="position:absolute;bottom:118px;left:50%;transform:translateX(-50%);background:#071522f2;border:1px solid #4b819b;padding:7px 12px;border-radius:10px;font-size:12px;display:none;pointer-events:none;max-width:54vw;text-align:center;box-shadow:0 4px 14px #0009"></div>' +
   '<div id="stick" style="position:absolute;bottom:16px;left:18px;width:104px;height:104px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none"><div id="knob" style="position:absolute;width:40px;height:40px;left:30px;top:30px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div></div>' +
-  '<button id="jumpBtn" style="position:absolute;bottom:20px;right:20px;width:72px;height:72px;border-radius:50%;background:#1f5f7a;border:2px solid #6fd8ff;color:#eaf7ff;font-size:26px;font-weight:bold;display:none;pointer-events:auto">⤒</button>' +
+  '<button id="actionBtn" style="position:absolute;bottom:166px;right:18px;width:66px;height:66px;border-radius:50%;background:#17634f;border:2px solid #67e0b5;color:#f0fff9;font-size:11px;font-weight:bold;display:none;pointer-events:auto;z-index:9">ДЕЙСТВИЕ</button>' +
+  '<button id="jumpBtn" style="position:absolute;bottom:18px;right:164px;width:62px;height:62px;border-radius:50%;background:#1f5f7a;border:2px solid #6fd8ff;color:#eaf7ff;font-size:24px;font-weight:bold;display:none;pointer-events:auto;z-index:9">⤒</button>' +
   '<button id="killBtn" style="position:absolute;bottom:104px;right:18px;width:78px;height:78px;border-radius:50%;background:#8a1f2b;border:3px solid #ff7a88;font-size:13px;font-weight:bold;display:none;pointer-events:auto">УБИТЬ</button>';
 
 const miniWrap = document.createElement('div');
@@ -1386,6 +1394,7 @@ byId('hudMenuToggle').onclick = () => {
   byId('hudMenuToggle').textContent = open ? '✕ ЗАКРЫТЬ' : '☰ ДЕЙСТВИЯ';
 };
 byId('jumpBtn').onclick = doJump;
+byId('actionBtn').onclick = nearbyAction;
 
 /* ===== ВВОД ===== */
 const stick = byId('stick'), knob = byId('knob');
@@ -1451,7 +1460,7 @@ function drawMapTo(ctx, W, H, local) {
   ctx.fillRect(0, 0, W, H);
   const minX = -45, maxX = 31, minZ = -34, maxZ = 29;
   const px = player.position.x, pz = player.position.z;
-  const localScale = 4.6;
+  const localScale = 3.15;
   const fullScale = Math.min((W - 16) / (maxX - minX), (H - 16) / (maxZ - minZ));
   const scale = local ? localScale : fullScale;
   const ox = (W - (maxX - minX) * fullScale) / 2;
@@ -1478,6 +1487,14 @@ function drawMapTo(ctx, W, H, local) {
     if (!local) {
       ctx.fillStyle = '#e8f6ff'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(r.name, rx + rw / 2, rz + rd / 2);
+    } else {
+      const cx = rx + rw / 2, cy = rz + rd / 2;
+      if (cx > 8 && cx < W - 8 && cy > 8 && cy < H - 8 && rw > 18 && rd > 12) {
+        const shortName = ({'КАФЕТЕРИЙ':'КАФЕ','МЕДБЛОК':'МЕД','БЕЗОПАСНОСТЬ':'БЕЗОП.','РЕАКТОР':'РЕАКТОР','ЭЛЕКТРИКА':'ЭЛЕКТР.','НИЖНИЙ ДВИГАТЕЛЬ':'ДВИГ.','ВЕРХНИЙ ДВИГАТЕЛЬ':'ДВИГ.','СКЛАД':'СКЛАД','НАВИГАЦИЯ':'НАВИГ.','ОРУЖЕЙНАЯ':'ОРУЖ.','АДМИНИСТРАЦИЯ':'АДМИН','ЩИТЫ':'ЩИТЫ','СВЯЗЬ':'СВЯЗЬ','O2':'O2'})[r.name] || r.name.slice(0,6);
+        ctx.font = 'bold 7px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 2.4; ctx.strokeStyle = '#07121b'; ctx.strokeText(shortName,cx,cy);
+        ctx.fillStyle = '#f2fbff'; ctx.fillText(shortName,cx,cy);
+      }
     }
   }
   const cur = ROOM_DEFS.find(r => r.name === currentRoomName());
@@ -1570,7 +1587,10 @@ function updateHudDynamic() {
     } else sb.style.display = 'none';
   }
   const jb = byId('jumpBtn');
-  if (jb) jb.style.display = (matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block') ? 'block' : 'none';
+  const activePlay = matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block';
+  if (jb) jb.style.display = activePlay ? 'block' : 'none';
+  const ab = byId('actionBtn');
+  if (ab) ab.style.display = activePlay ? 'block' : 'none';
   const kb = byId('killBtn');
   if (kb) {
     const show = myRole === 'impostor' && matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block';
@@ -1644,19 +1664,19 @@ function animate() {
   cameraRaycaster.far = rayLength;
   const hits = cameraRaycaster.intersectObjects(cameraBlockMeshes, false);
   let allowed = rayLength;
-  if (hits.length) allowed = Math.max(.58, hits[0].distance - .34);
+  if (hits.length) allowed = Math.max(.22, hits[0].distance - .48);
   // Raycaster distances are measured along the full 3D ray, not only on the XZ plane.
   let dist = Math.min(rayLength, allowed);
   for (let step = .35; step < dist; step += .35) {
     const horizontalStep = rayLength > 0 ? step * desired / rayLength : 0;
     if (cameraBlocked(target.x + dirX * horizontalStep, target.z + dirZ * horizontalStep)) {
-      dist = Math.max(.58, step - .3);
+      dist = Math.max(.22, step - .48);
       break;
     }
   }
   const cameraGoal = target.clone().addScaledVector(rayDirection, dist);
   cameraGoal.y = Math.min(3.92, cameraGoal.y);
-  camera.position.lerp(cameraGoal, .32);
+  camera.position.lerp(cameraGoal, .42);
   camera.lookAt(target);
 
   if (matchStarted) {
