@@ -355,6 +355,29 @@ function buildRect(r, isRoom) {
   box(R.x0 + .28, .018, r.z, .055, .025, Math.max(.5, r.d - .8), edgeMat);
   box(R.x1 - .28, .018, r.z, .055, .025, Math.max(.5, r.d - .8), edgeMat);
 
+  // Fine recessed panel joints break up large uninterrupted floor surfaces.
+  const seamMat = new THREE.MeshStandardMaterial({ color: isRoom ? 0x263b49 : 0x1b3444, metalness: .62, roughness: .72 });
+  const seamY = .009;
+  if (r.w >= r.d) {
+    for (let x = R.x0 + 3.6; x < R.x1 - 1.8; x += 3.6) {
+      box(x, seamY, r.z, .025, .018, r.d - .72, seamMat);
+    }
+    if (r.d > 5.5) {
+      for (let z = R.z0 + 3.2; z < R.z1 - 1.5; z += 3.2) {
+        box(r.x, seamY, z, r.w - .72, .018, .025, seamMat);
+      }
+    }
+  } else {
+    for (let z = R.z0 + 3.6; z < R.z1 - 1.8; z += 3.6) {
+      box(r.x, seamY, z, r.w - .72, .018, .025, seamMat);
+    }
+    if (r.w > 5.5) {
+      for (let x = R.x0 + 3.2; x < R.x1 - 1.5; x += 3.2) {
+        box(x, seamY, r.d - .72, .025, .018, .025, seamMat);
+      }
+    }
+  }
+
   for (const side of ['N', 'S', 'E', 'W']) {
     const ops = sideOpenings(r, side);
     if (side === 'N') wallLine(true, R.z0, R.x0, R.x1, ops, roomWallMat);
