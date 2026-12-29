@@ -451,9 +451,14 @@ function completeTask(socket, taskId) {
     const player = match.players.get(oldId);
     if (!player) return null;
 
-    match.players.delete(oldId);
+    // Keep player ordering stable across reconnects; the first room player is the host.
+    const playerEntries = [...match.players.entries()];
+    match.players.clear();
     player.id = newSocket.id;
-    match.players.set(newSocket.id, player);
+    for (const [id, existingPlayer] of playerEntries) {
+      match.players.set(id === oldId ? newSocket.id : id,
+        id === oldId ? player : existingPlayer);
+    }
 
     if (match.meeting) {
       if (match.meeting.votes.has(oldId)) {
