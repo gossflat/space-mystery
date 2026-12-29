@@ -3,6 +3,7 @@
 export function installTestAgent(api) {
   const samples = [];
   const errors = [];
+  let movementTest = null;
   let running = false;
   let lastFrame = performance.now();
   let frameCount = 0;
@@ -13,10 +14,11 @@ export function installTestAgent(api) {
   const panel = document.createElement('div');
   panel.id = 'smTestAgent';
   panel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:40;width:min(270px,75vw);padding:10px;background:#071522ed;border:1px solid #4ba4d5;border-radius:12px;color:#eaf7ff;font:12px Arial;box-shadow:0 6px 24px #0009;pointer-events:auto';
-  panel.innerHTML = '<div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ</div><div id="smAgentStatus">Ожидание запуска</div><div style="display:flex;gap:6px;margin-top:8px"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Проверить</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div>';
+  panel.innerHTML = '<div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ</div><div id="smAgentStatus">Ожидание запуска</div><div style="display:flex;gap:6px;margin-top:8px"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Проверить</button><button id="smAgentMove" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Тест движения</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div>';
   document.body.appendChild(panel);
   const status = panel.querySelector('#smAgentStatus');
   const runButton = panel.querySelector('#smAgentRun');
+  const moveButton = panel.querySelector('#smAgentMove');
   const copyButton = panel.querySelector('#smAgentCopy');
 
   const onError = event => {
@@ -98,6 +100,82 @@ export function installTestAgent(api) {
     running = false;
     return result;
   }
+
+  async function runMovementTest() {
+    if (movementTest) return;
+    if (!api.isMatchStarted()) {
+      status.textContent = 'Сначала начни матч и появись на карте';
+      return;
+    }
+    const start = api.getPosition();
+    if (Math.abs(start.x) > 4 || start.z < -27 || start.z > -19) {
+      status.textContent = 'Для безопасного теста вернись в центр кафетерия';
+      return;
+    }
+    movementTest = true;
+    moveButton.disabled = true;
+    runButton.disabled = true;
+    const points = [
+      { x: start.x + 1.5, z: start.z },
+      { x: start.x + 1.5, z: start.z + 1.5 },
+      { x: start.x, z: start.z + 1.5 },
+      { x: start.x, z: start.z }
+    ];
+    const trace = [];
+    let completed = 0;
+    let failure = null;
+    try {
+      for (const point of points) {
+        const began = performance.now();
+        while (performance.now() - began < 5000) {
+          const p = api.getPosition();
+          const dx = point.x - p.x, dz = point.z - p.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance < 0.22) { completed++; break; }
+          api.setTestInput(dx / distance, dz / distance);
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        api.setTestInput(0, 0);
+        const p = api.getPosition();
+        trace.push({
+          target: { x: Number(point.x.toFixed(2)), z: Number(point.z.toFixed(2)) },
+          actual: { x: Number(p.x.toFixed(2)), z: Number(p.z.toFixed(2)) },
+          reached: Math.hypot(point.x - p.x, point.z - p.z) < 0.22
+        });
+        if (!trace[trace.length - 1].reached) {
+          failure = 'Не удалось достичь контрольной точки — возможна блокировка или остановка движения';
+          break;
+        }
+      }
+    } finally {
+      api.setTestInput(0, 0);
+      movementTest = false;
+      moveButton.disabled = false;
+      runButton.disabled = false;
+    }
+    const result = {
+      timestamp: new Date().toISOString(),
+      game: 'Space Mystery',
+      test: 'movement-route',
+      start: { x: Number(start.x.toFixed(2)), z: Number(start.z.toFixed(2)) },
+      checkpointsCompleted: completed,
+      checkpointsTotal: points.length,
+      passed: completed === points.length && !failure,
+      failure,
+      trace,
+      note: 'Автоматический маршрут по небольшому квадрату внутри кафетерия; игровой матч должен быть запущен.'
+    };
+    window.__SPACE_MYSTERY_MOVEMENT_REPORT__ = result;
+    window.__SPACE_MYSTERY_TEST_REPORT__ = {
+      ...(window.__SPACE_MYSTERY_TEST_REPORT__ || {}),
+      movementTest: result
+    };
+    status.textContent = result.passed
+      ? 'Маршрут пройден: ' + completed + '/' + points.length
+      : 'Маршрут: ' + completed + '/' + points.length + '. ' + (failure || 'Тест остановлен');
+  }
+
+  moveButton.addEventListener('click', runMovementTest);
 
   runButton.addEventListener('click', () => {
     status.textContent = 'Сбор метрик…';
