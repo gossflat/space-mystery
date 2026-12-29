@@ -468,9 +468,19 @@ async function runInvalidChecks(agents, shared, initialState) {
   await moveTo(reporter, 5, -22);
   const farReport = await expectError(reporter, 'reportBody', target.socket.id, 'Подойди к телу');
   shared.proximityChecks.bodyReport = farReport === 'Подойди к телу';
+
+  // An impostor hiding in a vent must be made visible when a meeting begins.
+  const exitVent = VENTS[0];
+  await moveTo(impostor, exitVent.x, exitVent.y);
+  await expectEvent(impostor.socket, 'ventMoved',
+    () => impostor.socket.emit('useVent', exitVent.id));
+  const forcedVentExit = waitFor(impostor.socket, 'ventMoved');
   await moveTo(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
   await expectEvent(reporter.socket, 'meetingStarted',
     () => reporter.socket.emit('reportBody', target.socket.id));
+  const ventExitEvent = await forcedVentExit;
+  shared.regressionChecks.meetingEjectsVentPlayers =
+    ventExitEvent.inVent === false && ventExitEvent.ventId === null;
   const reportVoters = agents.filter(a => a !== target);
   const reportMeetingEnded = waitFor(host.socket, 'meetingEnded');
   for (const voter of reportVoters) {
