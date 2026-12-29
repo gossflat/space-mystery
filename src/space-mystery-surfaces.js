@@ -67,7 +67,9 @@ export function createShipSurfaces(THREE) {
       }
     }
     // Fine brushed-metal grain, kept subtle to avoid noisy mobile rendering.
-    let seed = (accent ^ (kind.length * 7919)) >>> 0;
+    let roomHash = 2166136261;
+    for (let i = 0; i < room.length; i++) roomHash = Math.imul(roomHash ^ room.charCodeAt(i), 16777619) >>> 0;
+    let seed = (accent ^ (kind.length * 7919) ^ roomHash) >>> 0;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     g.globalAlpha = .12;
     for (let i = 0; i < 1800; i++) {
@@ -76,15 +78,58 @@ export function createShipSurfaces(THREE) {
       g.fillRect(x, y, 1 + rand() * 18, 1);
     }
     g.globalAlpha = 1;
+    // Build compact tangent-space normal and roughness maps from the authored panel relief.
+    // These are independent linear data maps (not color textures).
+    const detail = document.createElement('canvas');
+    detail.width = detail.height = 512;
+    const dg = detail.getContext('2d', { willReadFrequently: true });
+    dg.drawImage(c, 0, 0, 512, 512);
+    const pixels = dg.getImageData(0, 0, 512, 512);
+    const src = pixels.data;
+    const normalPixels = new Uint8ClampedArray(src.length);
+    const roughPixels = new Uint8ClampedArray(src.length);
+    const heightAt = (x, y) => {
+      const i = (Math.max(0, Math.min(511, y)) * 512 + Math.max(0, Math.min(511, x))) * 4;
+      return (src[i] * .2126 + src[i + 1] * .7152 + src[i + 2] * .0722) / 255;
+    };
+    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+      const i = (y * 512 + x) * 4;
+      const dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * 1.8;
+      const dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * 1.8;
+      let nx = -dx, ny = -dy, nz = 1;
+      const inv = 1 / Math.hypot(nx, ny, nz);
+      nx *= inv; ny *= inv; nz *= inv;
+      normalPixels[i] = Math.round((nx * .5 + .5) * 255);
+      normalPixels[i + 1] = Math.round((ny * .5 + .5) * 255);
+      normalPixels[i + 2] = Math.round((nz * .5 + .5) * 255);
+      normalPixels[i + 3] = 255;
+      const luminance = (src[i] * .2126 + src[i + 1] * .7152 + src[i + 2] * .0722) / 255;
+      const grain = ((x * 17 + y * 31 + accent) % 19) / 19;
+      const rough = kind === 'floor' ? .62 : kind === 'ceiling' ? .72 : .54;
+      const value = Math.max(0, Math.min(255, Math.round((rough + (grain - .5) * .12 + (luminance - .5) * .08) * 255)));
+      roughPixels[i] = roughPixels[i + 1] = roughPixels[i + 2] = value;
+      roughPixels[i + 3] = 255;
+    }
+    const normalCanvas = document.createElement('canvas');
+    normalCanvas.width = normalCanvas.height = 512;
+    normalCanvas.getContext('2d').putImageData(new ImageData(normalPixels, 512, 512), 0, 0);
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = roughCanvas.height = 512;
+    roughCanvas.getContext('2d').putImageData(new ImageData(roughPixels, 512, 512), 0, 0);
     const map = new THREE.CanvasTexture(c);
+    const normalMap = new THREE.CanvasTexture(normalCanvas);
+    const roughnessMap = new THREE.CanvasTexture(roughCanvas);
     map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = 8;
-    map.generateMipmaps = true;
+    for (const texture of [map, normalMap, roughnessMap]) {
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = 8;
+      texture.generateMipmaps = true;
+    }
     const mat = new THREE.MeshStandardMaterial({
-      map, color: 0xffffff,
-      metalness: kind === 'floor' ? .68 : .74,
-      roughness: kind === 'ceiling' ? .62 : .43
+      map, normalMap, roughnessMap, color: 0xffffff,
+      normalScale: new THREE.Vector2(.42, .42),
+      metalness: kind === 'floor' ? .48 : .38,
+      roughness: kind === 'ceiling' ? .72 : .56
     });
     mat.userData.tileWorldUV = true;
     cache.set(key, mat);
