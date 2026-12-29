@@ -80,6 +80,7 @@ io.on('connection', socket => {
     if (accepted) {
       player.x = accepted.x;
       player.y = accepted.y;
+      if (accepted.corrected) socket.emit('positionCorrected', { x: player.x, y: player.y });
     } else {
       player.x = Math.max(-50, Math.min(40, x));
       player.y = Math.max(-35, Math.min(32, y));
