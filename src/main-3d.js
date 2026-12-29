@@ -1699,7 +1699,19 @@ function connect(mode, code, roomOptions = {}) {
       currentRoomCode = '';
       lastJoinSocketId = '';
       lastJoinCode = '';
+      matchStarted = false;
+      gameState = null;
+      assignedTasks = [];
+      completedTasks = 0;
+      totalTasks = 0;
+      ventId = null;
+      player.visible = false;
+      if (hud) hud.style.display = 'none';
+      if (lobbyPanel) lobbyPanel.style.display = 'none';
+      if (meetingPanel) meetingPanel.style.display = 'none';
+      if (overlay) overlay.style.display = 'flex';
       byId('connectInfo').textContent = 'Время возврата истекло. Подключись к комнате заново.';
+      say('Время возврата истекло. Подключись к комнате заново.');
       return;
     }
     if (initialIntentSent) return;
