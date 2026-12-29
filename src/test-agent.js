@@ -144,7 +144,7 @@ export function installTestAgent(api) {
     return null;
   }
 
-  function findPath(start,target) {
+  function findPath(start,target,maxTargetDistance=4.5) {
     const safeStart = findNearestFree(start.x,start.z);
     if (!safeStart) return null;
     const startId=indexAt(safeStart.x,safeStart.z);
@@ -174,7 +174,7 @@ export function installTestAgent(api) {
         parent[ni]=id; queue[tail++]=ni;
       }
     }
-    if(parent[best]===-2) return null;
+    if(parent[best]===-2 || bestD>maxTargetDistance*maxTargetDistance) return null;
     const raw=[];
     for(let id=best;id!==-1;id=parent[id]) raw.push(world(id));
     raw.reverse();
@@ -233,7 +233,8 @@ export function installTestAgent(api) {
       for(let i=0;i<rooms.length;i++) {
         const room=rooms[i];
         const target={x:room.x,z:room.z};
-        const planned=findPath(current,target);
+        const reachRadius=Math.min(4.5,Math.max(room.w,room.d)*0.4);
+        const planned=findPath(current,target,reachRadius);
         if(!planned) {
           roomResults.push({room:room.name,passed:false,reason:'Нет доступного маршрута'});
           failed++; continue;
@@ -246,13 +247,16 @@ export function installTestAgent(api) {
         await wait(180);
         const actual=api.getPosition();
         const distance=Math.hypot(planned.destination.x-actual.x,planned.destination.z-actual.z);
-        const ok=reached && distance<0.65;
+        const distanceToRoomCenter=Math.hypot(target.x-actual.x,target.z-actual.z);
+        const ok=reached && distance<0.65 && distanceToRoomCenter<=reachRadius;
         roomResults.push({
           room:room.name,passed:ok,
           target:{x:round(target.x),z:round(target.z)},
           reached:{x:round(actual.x),z:round(actual.z)},
           detectedLocation:api.getRoom(),
           distance:round(distance),
+          distanceToRoomCenter:round(distanceToRoomCenter),
+          allowedRoomRadius:round(reachRadius),
           routeNodes:planned.gridNodes
         });
         routeTrace.push({room:room.name,position:{x:round(actual.x),z:round(actual.z)}});
