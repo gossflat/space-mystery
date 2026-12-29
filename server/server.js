@@ -10,7 +10,7 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 const rooms = new Map();
 const roomMeta = new Map();
-const game = createGameSystem(io, rooms);
+let game;
 const COLORS = [0x21a8e8,0xe84b58,0x50c878,0xe6b83f,0x9b70df,0xf28b42,0x48c9b0,0xe779bd,0xb6c4d2,0x8caa42];
 
 function makeCode() {
@@ -26,6 +26,7 @@ function publicRoomList() {
   });
 }
 function broadcastRoomList() { io.emit('roomList', publicRoomList()); }
+game = createGameSystem(io, rooms, broadcastRoomList);
 
 function joinRoom(socket, code, name, requirePublic = false) {
   const room = rooms.get(code);
