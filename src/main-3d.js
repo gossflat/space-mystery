@@ -1767,6 +1767,8 @@ function connect(mode, code, roomOptions = {}) {
 
   socket.on('matchResumed', data => {
     if (!data?.state || !data?.player || !data?.roleData) return;
+    currentRoomCode = data.code || currentRoomCode;
+    if (byId('roomCode')) byId('roomCode').value = currentRoomCode;
     const state = data.state;
     const resumedPlayer = data.player;
     gameState = state;
@@ -1779,6 +1781,8 @@ function connect(mode, code, roomOptions = {}) {
     ventId = resumedPlayer.ventId || null;
     player.position.set(Number(resumedPlayer.x) || 0, 0, Number(resumedPlayer.y) || 0);
     player.visible = Boolean(resumedPlayer.alive) && !resumedPlayer.inVent;
+    moveVelocityX = 0;
+    moveVelocityZ = 0;
     if (overlay) overlay.style.display = 'none';
     if (lobbyPanel) lobbyPanel.style.display = 'none';
     hud.style.display = 'block';
