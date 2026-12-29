@@ -62,7 +62,7 @@ function roomTransitionAllowed(a, b, room) {
   }
   return candidates.length === 1 &&
     roomHasHallDoor(room, candidates[0][0]) &&
-    Math.abs(candidates[0][1] - candidates[0][2]) <= 1.2;
+    Math.abs(candidates[0][1] - candidates[0][2]) <= 0.58;
 }
 
 function isWalkablePath(from, to, spacing = 0.12) {
