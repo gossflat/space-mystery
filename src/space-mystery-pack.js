@@ -1,5 +1,5 @@
 // Space Mystery — detailed room equipment, lighting and animated machinery.
-export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS }) {
+export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS, cameraBlockMeshes = [] }) {
   const animated = [];
   const lights = [];
   const std = (color, roughness=.38, metalness=.72) => material(color, roughness, metalness);
@@ -14,7 +14,7 @@ export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS }) {
   const red=glow(0xff405d,2.4), violet=glow(0x9878ff,2.0), blue=glow(0x438cff,2.1);
 
   function mesh(geo, mat, x,y,z, cast=true) {
-    const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); return m;
+    const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); cameraBlockMeshes.push(m); return m;
   }
   function cyl(x,y,z,r,h,mat,sides=24) { return mesh(new THREE.CylinderGeometry(r,r,h,sides),mat,x,y,z); }
   function torus(x,y,z,r,t,mat,axis='horizontal') {
@@ -167,9 +167,14 @@ export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS }) {
       for(let i=-1;i<=1;i++) makeMonitor(r.x+i*2.0,1.85,r.z+2.65,1.2,.82,i===0?mint:cyan);
     } else if(n.includes('навигац')){
       console(r.x,r.z+2.5,4.4,cyan,1.0);
-      const globe=mesh(new THREE.SphereGeometry(.9,32,24),new THREE.MeshStandardMaterial({color:0x1d7ca5,emissive:0x0b5c8a,emissiveIntensity:.75,wireframe:true}),r.x,1.65,r.z-1.25);
+      const globeMat=new THREE.MeshStandardMaterial({color:0x176b91,emissive:0x073b59,emissiveIntensity:.72,metalness:.22,roughness:.34});
+      const globe=mesh(new THREE.SphereGeometry(.9,32,24),globeMat,r.x,1.65,r.z-1.25,false);
       const orbit=torus(r.x,1.65,r.z-1.25,1.22,.035,cyan,'verticalX');
-      animated.push({type:'globe',globe,orbit});
+      const latitude=torus(r.x,1.65,r.z-1.25,.64,.025,blue,'verticalX');
+      latitude.rotation.z=.58;
+      const longitude=torus(r.x,1.65,r.z-1.25,.98,.022,mint);
+      longitude.rotation.z=.72;
+      animated.push({type:'globe',globe,orbit,latitude,longitude});
       light(r.x,1.8,r.z-1.25,0x32baff,1.4,8);
     } else if(n.includes('щит')){
       for(let i=0;i<3;i++){
@@ -188,8 +193,17 @@ export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS }) {
       }
     } else if(n.includes('оруж')){
       for(let i=-1;i<=1;i++){
-        box(r.x+i*2.7,1.3,r.z-3.25,1.55,2.1,.42,hull);
-        for(let k=0;k<3;k++) box(r.x+i*2.7-.42+k*.42,1.35,r.z-3.5,.18,.82,.08,amber);
+        const rackX=r.x+i*2.7;
+        box(rackX,1.3,r.z-3.25,1.55,2.1,.42,hull);
+        box(rackX,2.38,r.z-3.25,1.68,.09,.5,edge);
+        for(let k=0;k<3;k++){
+          const wx=rackX-.42+k*.42;
+          box(wx,1.42,r.z-3.53,.12,1.15,.09,edge);
+          box(wx,1.72,r.z-3.58,.22,.11,.13,amber);
+          box(wx,1.03,r.z-3.56,.19,.3,.14,rubber);
+          cyl(wx,1.92,r.z-3.55,.055,.58,cyan,10);
+        }
+        box(rackX,.34,r.z-3.25,1.72,.12,.58,rubber);
       }
       console(r.x,r.z+2.5,3.3,red,.9);
     } else if(n.includes('связ')){
@@ -221,7 +235,7 @@ export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS }) {
         a.core.scale.setScalar(pulse); a.inner.material.emissiveIntensity=2.2+Math.sin(time*4)*.65;
         a.light.intensity=4.4+Math.sin(time*2.6)*1.3;
       } else if(a.type==='fan') a.blades.rotation.x=time*2.4;
-      else if(a.type==='globe'){a.globe.rotation.y=time*.24;a.orbit.rotation.z=time*.55;}
+      else if(a.type==='globe'){a.globe.rotation.y=time*.24;a.orbit.rotation.z=time*.55;a.latitude.rotation.y=time*-.28;a.longitude.rotation.z=.72+Math.sin(time*.3)*.08;}
       else if(a.type==='shield'){a.a.rotation.y=time*.7+a.phase;a.b.rotation.x=-time*.9;}
       else if(a.type==='dish') a.dish.rotation.y=Math.sin(time*.28)*.18;
       else if(a.type==='arc'){a.mesh.rotation.z=time*.7+a.phase;a.mesh.material.emissiveIntensity=1.2+Math.sin(time*5+a.phase)*.8;}
