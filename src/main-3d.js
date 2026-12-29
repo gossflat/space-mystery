@@ -197,6 +197,10 @@ const wallMat = material(0x4f6372);
 const trimMat = material(0x3aa6c9, .4, .5);
 const darkMat = material(0x16232e);
 const colliders = [];
+const cameraOccluders = [];
+const cameraRaycaster = new THREE.Raycaster();
+const cameraRayDirection = new THREE.Vector3();
+const cameraRayOrigin = new THREE.Vector3();
 const labels = [];
 
 function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
@@ -205,6 +209,7 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   scene.add(mesh);
+  if (h >= .7 && y >= .7) cameraOccluders.push(mesh);
   if (collide) colliders.push({ x, z, w: cw, d: cd });
   return mesh;
 }
@@ -2110,12 +2115,20 @@ function cameraBlockedAt(x, z) {
 function cameraMaxDistance(tx, tz, dx, dz, desired) {
   let d = 1.1;
   while (d < desired) {
-    const nd = Math.min(desired, d + .3);
+    const nd = Math.min(desired, d + .2);
     const nx = tx + dx * nd, nz = tz + dz * nd;
-    if (cameraBlockedAt(nx, nz)) return Math.max(1.0, d);
+    if (cameraBlockedAt(nx, nz)) return Math.max(.85, d);
     d = nd;
   }
-  return desired;
+  // Also test the complete 3D camera ray: a valid endpoint can still be behind a wall or beam.
+  cameraRayOrigin.set(tx, .85 + jumpY * .6, tz);
+  cameraRayDirection.set(dx, Math.sin(cameraPitch) * 1.15, dz).normalize();
+  const rayLength = Math.hypot(desired, Math.sin(cameraPitch) * desired * 1.15);
+  cameraRaycaster.set(cameraRayOrigin, cameraRayDirection);
+  cameraRaycaster.near = .35;
+  cameraRaycaster.far = rayLength;
+  const hit = cameraRaycaster.intersectObjects(cameraOccluders, false)[0];
+  return hit ? Math.max(.85, Math.min(desired, hit.distance - .4) / Math.max(.01, Math.cos(cameraPitch))) : desired;
 }
 function animate() {
   requestAnimationFrame(animate);
