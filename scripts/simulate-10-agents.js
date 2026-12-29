@@ -290,6 +290,8 @@ async function moveTo(agent, x, y, endAt = Infinity) {
       }
       pos = { x: agent.simPosition.x, y: agent.simPosition.y };
       if (Math.hypot(pos.x - requested.x, pos.y - requested.y) > 0.12) break;
+      // Respect the server's 7.2 units/sec token bucket instead of flooding it.
+      await sleep(100);
     }
     if (!agent.connected || agent.isInVent || (agent.state && agent.state.phase !== 'playing')) break;
     while (agent.movementPending && Date.now() < endAt) await sleep(20);
