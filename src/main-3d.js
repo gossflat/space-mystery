@@ -1499,14 +1499,16 @@ function refreshControls() {
   button('Задания', showTaskList);
   button('Настройки', openSettings);
 button('Действие', nearbyAction, 'action');
-  button('Репорт', reportNearbyBody);
-  button('Собрание', () => {
-    if (Math.hypot(player.position.x, player.position.z + 25) > 3.9) {
-      say('Собрание можно созвать только за столом в Кафетерии');
-      return;
-    }
-    socket.emit('callMeeting');
-  }, 'action');
+  if (!(gameState && gameState.testMode)) {
+    button('Репорт', reportNearbyBody);
+    button('Собрание', () => {
+      if (Math.hypot(player.position.x, player.position.z + 25) > 3.9) {
+        say('Собрание можно созвать только за столом в Кафетерии');
+        return;
+      }
+      socket.emit('callMeeting');
+    }, 'action');
+  }
 
   if (myRole === 'impostor') {
     button('Саботаж', showSabotage, 'danger');
@@ -2013,7 +2015,17 @@ renderer.domElement.addEventListener('wheel', event => {
   cameraDistance = THREE.MathUtils.clamp(cameraDistance + event.deltaY * .015, 3.2, 7.5);
 }, { passive: true });
 
+function insideWalkableFloor(x, z) {
+  return ROOM_DEFS.some(r =>
+    x >= r.x - r.w / 2 && x <= r.x + r.w / 2 &&
+    z >= r.z - r.d / 2 && z <= r.z + r.d / 2
+  ) || HALL_DEFS.some(h =>
+    x >= h.x - h.w / 2 && x <= h.x + h.w / 2 &&
+    z >= h.z - h.d / 2 && z <= h.z + h.d / 2
+  );
+}
 function blocked(x, z, radius = .48) {
+  if (!insideWalkableFloor(x, z)) return true;
   for (const c of colliders) {
     if (Math.abs(x - c.x) < c.w / 2 + radius &&
         Math.abs(z - c.z) < c.d / 2 + radius) return true;
@@ -2088,8 +2100,10 @@ function updateHudDynamic() {
 }
 
 function cameraBlockedAt(x, z) {
+  // Camera must stay over the ship's walkable footprint and outside solid props.
+  if (!insideWalkableFloor(x, z)) return true;
   for (const c of colliders) {
-    if (Math.abs(x - c.x) < c.w / 2 + .25 && Math.abs(z - c.z) < c.d / 2 + .25) return true;
+    if (Math.abs(x - c.x) < c.w / 2 + .38 && Math.abs(z - c.z) < c.d / 2 + .38) return true;
   }
   return false;
 }
