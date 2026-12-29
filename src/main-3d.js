@@ -1688,14 +1688,36 @@ function connect(mode, code, roomOptions = {}) {
   socket = io(url, {
     transports: ['websocket', 'polling'],
     timeout: 25000,
-    reconnection: true
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 8000
   });
 
+  let hasConnectedBefore = false;
   socket.on('connect', () => {
     myId = socket.id;
     socket.emit('requestRoomList');
-    socket.emit(mode, { name, code, ...roomOptions });
-    byId('connectInfo').textContent = 'Соединение установлено';
+    if (hasConnectedBefore) {
+      // Do not create a second room after Socket.IO automatically reconnects.
+      // Rejoin the previous lobby when it still exists.
+      if (currentRoomCode) {
+        socket.emit('joinRoom', { name, code: currentRoomCode });
+        byId('connectInfo').textContent = 'Связь восстановлена. Возвращаем в комнату...';
+      } else {
+        byId('connectInfo').textContent = 'Связь восстановлена. Подключись к комнате снова.';
+      }
+    } else {
+      hasConnectedBefore = true;
+      socket.emit(mode, { name, code, ...roomOptions });
+      byId('connectInfo').textContent = 'Соединение установлено';
+    }
+  });
+
+  socket.on('disconnect', reason => {
+    if (currentRoomCode) {
+      byId('connectInfo').textContent = 'Связь потеряна (' + reason + '). Переподключаемся...';
+    }
   });
 
   socket.on('connect_error', e => {
