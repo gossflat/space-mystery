@@ -26,6 +26,21 @@ const VENTS = [
   { id: 'admin', x: -11, y: 3.5 }, { id: 'nav', x: 20, y: -8 },
   { id: 'shields', x: 14, y: 26 }
 ];
+const TASK_APPROACH = {
+  reactor: { x: -32, y: -4 },
+  card: { x: -7.5, y: -1.5 },
+  cafeteria: { x: 0, y: -26.5 }
+};
+const SABOTAGE_APPROACH = {
+  reactor: { x: -32, y: -4 },
+  lights: { x: -36, y: 12 },
+  oxygen: { x: -16, y: -17 },
+  communications: { x: 22, y: 10 }
+};
+const VENT_APPROACH = {
+  reactor: { x: -32.5, y: -11.5 },
+  nav: { x: 19, y: -5.5 }
+};
 const SABOTAGES = ['reactor', 'lights', 'oxygen', 'communications'];
 const PATROL = [
   [0, -27], [0, -19], [-16, -19], [-29, -19], [0, -6], [0, 2],
@@ -313,7 +328,8 @@ async function runAgent(agent, shared, endAt) {
         if (task) {
           const target = TASKS.find(t => t.id === task.id);
           if (target) {
-            await moveTo(agent, target.x, target.y, endAt);
+            const approach = TASK_APPROACH[task.id] || target;
+            await moveTo(agent, approach.x, approach.y, endAt);
             agent.completed.add(task.id);
             agent.socket.emit('completeTask', task.id);
             count(agent, 'taskAttempt');
@@ -321,12 +337,9 @@ async function runAgent(agent, shared, endAt) {
         }
         if (state.sabotage) {
           const type = state.sabotage.type;
-          const spot = {
-            reactor: [-36, -4], lights: [-36, 12],
-            oxygen: [-16, -17], communications: [22, 10]
-          }[type];
+          const spot = SABOTAGE_APPROACH[type];
           if (spot) {
-            await moveTo(agent, spot[0], spot[1], endAt);
+            await moveTo(agent, spot.x, spot.y, endAt);
             agent.socket.emit('fixSabotage', type);
             count(agent, 'sabotageFixAttempt');
           }
@@ -340,7 +353,8 @@ async function runAgent(agent, shared, endAt) {
         if (!agent.ventSent) {
           agent.ventSent = true;
           const vent = pick(VENTS);
-          await moveTo(agent, vent.x, vent.y, endAt);
+          const approach = VENT_APPROACH[vent.id] || vent;
+          await moveTo(agent, approach.x, approach.y, endAt);
           agent.socket.emit('useVent', vent.id);
           count(agent, 'ventAttempt');
           setTimeout(() => {
@@ -490,7 +504,7 @@ async function runInvalidChecks(agents, shared, initialState) {
   await moveTo(reporter, 8, -22);
   const farFix = await expectError(reporter, 'fixSabotage', 'reactor', 'Подойди к месту саботажа');
   shared.proximityChecks.sabotageFix = farFix === 'Подойди к месту саботажа';
-  await moveTo(reporter, -36, -4);
+  await moveTo(reporter, -32, -4);
   await expectEvent(host.socket, 'sabotageFixed',
     () => reporter.socket.emit('fixSabotage', 'reactor'));
   shared.regressionChecks.validSabotageRepairWorks = true;
