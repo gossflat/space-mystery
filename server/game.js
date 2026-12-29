@@ -198,8 +198,8 @@ function completeTask(socket, taskId) {
   const ctx = context(socket);
   if (!ctx) return error(socket, 'Матч не активен');
   const { code, match, player } = ctx;
-  if (match.phase !== 'playing' || !player.alive || player.role !== 'impostor') {
-    return error(socket, 'Только предатель может убивать');
+  if (match.phase !== 'playing' || !player.alive || player.role !== 'impostor' || player.inVent) {
+    return error(socket, player.inVent ? 'Нельзя убивать из вентиляции' : 'Только предатель может убивать');
   }
   const target = match.players.get(targetId);
   if (!target || !target.alive || target.inVent || target.id === player.id || target.role === 'impostor') {
@@ -351,7 +351,7 @@ function completeTask(socket, taskId) {
     const { code, match, player } = ctx;
     const body = match.bodies.get(targetId);
 
-    if (match.phase !== 'playing' || !player.alive || !body) {
+    if (match.phase !== 'playing' || !player.alive || player.inVent || !body) {
       return error(socket, 'Нельзя сообщить об этом теле');
     }
     if (match.reportedBodies.has(targetId)) {
