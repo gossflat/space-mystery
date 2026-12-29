@@ -20,7 +20,16 @@ input{background:linear-gradient(145deg,#0b1c2b,#10283a);color:white;border:1px 
 .action{background:#164f70;border-color:#4ba4d5}
 .danger{background:#792c38;border-color:#dc6877}
 .good{background:#17634f;border-color:#54c9a2}
-#controls button{padding:6px 9px;font-size:11px;border-radius:8px;white-space:nowrap}
+#controls{top:48px!important;left:50%;transform:translateX(-50%);width:min(72vw,520px);max-width:72vw;display:none!important;gap:6px!important;padding:7px;background:#071522ed;border:1px solid #477f9b;border-radius:14px;box-shadow:0 6px 22px #0009;z-index:8}
+#controls.open{display:flex!important}
+#controls button{padding:7px 10px;font-size:11px;border-radius:9px;white-space:nowrap;box-shadow:none}
+.hud-chip{background:#071522e8!important;border:1px solid #477f9b!important;border-radius:10px!important;box-shadow:0 3px 12px #0007!important;color:#eaf7ff!important}
+#hudMenuToggle{position:absolute;top:10px;left:50%;transform:translateX(-50%);pointer-events:auto;padding:7px 13px;border-radius:10px;background:#0b1e2df2;border:1px solid #5b9ab8;color:#eaf7ff;font-size:12px}
+#stick{width:88px!important;height:88px!important;left:14px!important;bottom:14px!important}
+#knob{left:24px!important;top:24px!important;width:36px!important;height:36px!important}
+#miniWrap{top:auto!important;right:10px!important;bottom:12px!important;width:112px!important;height:112px!important;opacity:.92}
+#miniWrap canvas{width:112px!important;height:112px!important}
+@media(max-height:420px){#topInfo{top:6px!important;left:6px!important;padding:5px 8px!important;font-size:11px!important}#taskInfo{top:6px!important;right:6px!important;padding:5px 8px!important;font-size:10px!important}#locInfo{top:40px!important;left:6px!important;font-size:10px!important;padding:4px 7px!important}#miniWrap{width:94px!important;height:94px!important}#miniWrap canvas{width:94px!important;height:94px!important}#jumpBtn{width:58px!important;height:58px!important;right:16px!important;bottom:16px!important}}
 `;
 document.head.appendChild(style);
 
@@ -67,22 +76,22 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a1622);
 scene.fog = new THREE.Fog(0x0a1622, 70, 150);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 220);
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false, depth: true });
 // Keep the internal render target close to the phone's physical viewport instead of supersampling it.
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 0.9));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 0.88;
 // Per-mesh real-time shadows are too expensive on mid-range Android GPUs.
 // The scene uses authored panel relief, emissive strips and ambient/directional lighting instead.
 renderer.shadowMap.enabled = false;
 renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xd8efff, 0x182b3b, 2.0));
-scene.add(new THREE.AmbientLight(0x91c7e8, 0.55));
-const sun = new THREE.DirectionalLight(0xe4f5ff, 2.1);
+scene.add(new THREE.HemisphereLight(0xd8efff, 0x182b3b, 1.25));
+scene.add(new THREE.AmbientLight(0x91c7e8, 0.28));
+const sun = new THREE.DirectionalLight(0xe4f5ff, 1.35);
 sun.position.set(-18, 30, 14);
 sun.castShadow = false;
 scene.add(sun);
@@ -585,22 +594,23 @@ player.position.set(0, 0, -24);
 const hud = $('div', 'position:fixed;inset:0;z-index:5;pointer-events:none');
 hud.style.display = 'none';
 hud.innerHTML =
-  '<div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:44vw;padding:8px 12px">Ожидание</div>' +
-  '<div id="locInfo" class="panel" style="position:absolute;top:52px;left:8px;font-size:12px;padding:6px 10px">ЛОКАЦИЯ: —</div>' +
-  '<div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:36vw;padding:8px 12px">Задания: 0/0</div>' +
+  '<div id="topInfo" class="panel hud-chip" style="position:absolute;top:8px;left:8px;font-size:12px;max-width:38vw;padding:7px 10px">Ожидание</div>' +
+  '<div id="locInfo" class="panel hud-chip" style="position:absolute;top:48px;left:8px;font-size:11px;padding:5px 8px">ЛОКАЦИЯ: —</div>' +
+  '<div id="taskInfo" class="panel hud-chip" style="position:absolute;top:8px;right:8px;font-size:11px;text-align:right;max-width:32vw;padding:7px 9px">Задания: 0/0</div>' +
   '<div id="message" style="position:absolute;top:150px;left:50%;transform:translateX(-50%);background:#071522ee;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:80vw;font-size:13px"></div>' +
   '<div id="sabBanner" style="position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#5a1515ee;border:1px solid #ff6b6b;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:bold;display:none;color:#ffd7d7"></div>' +
-  '<div id="controls" style="position:absolute;top:34px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:64vw"></div>' +
+  '<button id="hudMenuToggle" type="button">☰ ДЕЙСТВИЯ</button><div id="controls" style="position:absolute;top:48px;left:50%;transform:translateX(-50%);display:none;gap:5px;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:72vw"></div>' +
   '<div id="taskHint" style="position:absolute;bottom:104px;left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:auto"></div>' +
   '<div id="stick" style="position:absolute;bottom:16px;left:18px;width:104px;height:104px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none"><div id="knob" style="position:absolute;width:40px;height:40px;left:30px;top:30px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div></div>' +
   '<button id="jumpBtn" style="position:absolute;bottom:20px;right:20px;width:72px;height:72px;border-radius:50%;background:#1f5f7a;border:2px solid #6fd8ff;color:#eaf7ff;font-size:26px;font-weight:bold;display:none;pointer-events:auto">⤒</button>' +
   '<button id="killBtn" style="position:absolute;bottom:104px;right:18px;width:78px;height:78px;border-radius:50%;background:#8a1f2b;border:3px solid #ff7a88;font-size:13px;font-weight:bold;display:none;pointer-events:auto">УБИТЬ</button>';
 
 const miniWrap = document.createElement('div');
-miniWrap.style.cssText = 'position:absolute;top:56px;right:8px;width:156px;height:156px;background:#071522cc;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:auto;z-index:6';
+miniWrap.id = 'miniWrap';
+miniWrap.style.cssText = 'position:absolute;bottom:12px;right:10px;width:112px;height:112px;background:#071522e8;border:1px solid #477f9b;border-radius:12px;overflow:hidden;pointer-events:auto;z-index:6';
 const miniCanvas = document.createElement('canvas');
-miniCanvas.width = 156; miniCanvas.height = 156;
-miniCanvas.style.cssText = 'width:156px;height:156px;display:block';
+miniCanvas.width = 112; miniCanvas.height = 112;
+miniCanvas.style.cssText = 'width:112px;height:112px;display:block';
 miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
@@ -637,7 +647,7 @@ let socket = null, myId = null, myRole = 'crew', matchStarted = false;
 let roomPlayers = [], isRoomHost = false, currentRoomCode = '';
 let assignedTasks = [], completedTasks = 0, totalTasks = 0;
 let gameState = null, currentTask = null, ventId = null;
-let lastMove = 0, cameraYaw = 0, cameraPitch = 0.82, cameraDistance = 8.8;
+let lastMove = 0, cameraYaw = 0, cameraPitch = 0.78, cameraDistance = 7.8;
 let scanTimer = null, cardTimer = null;
 let joystick = { x: 0, y: 0 };
 let jumpY = 0, jumpVel = 0, isJumping = false;
@@ -1315,6 +1325,9 @@ function nearbyAction() {
 function refreshControls() {
   const controls = byId('controls');
   controls.innerHTML = '';
+  controls.classList.remove('open');
+  const menuToggle = byId('hudMenuToggle');
+  if (menuToggle) menuToggle.textContent = '☰ ДЕЙСТВИЯ';
   if (!matchStarted) return;
   button('Задания', showTaskList);
   button('Действие', nearbyAction, 'action');
@@ -1344,6 +1357,12 @@ function refreshControls() {
   }
   button('Выйти', resetAll, 'danger');
 }
+byId('hudMenuToggle').onclick = () => {
+  const panel = byId('controls');
+  const open = !panel.classList.contains('open');
+  panel.classList.toggle('open', open);
+  byId('hudMenuToggle').textContent = open ? '✕ ЗАКРЫТЬ' : '☰ ДЕЙСТВИЯ';
+};
 byId('jumpBtn').onclick = doJump;
 
 /* ===== ВВОД ===== */
@@ -1593,7 +1612,7 @@ function animate() {
     socket.emit('move', serverPosition());
   }
 
-  const target = new THREE.Vector3(player.position.x, .92 + jumpY * .6, player.position.z);
+  const target = new THREE.Vector3(player.position.x, 1.02 + jumpY * .6, player.position.z);
   const desired = Math.cos(cameraPitch) * cameraDistance;
   const dirX = Math.sin(cameraYaw), dirZ = Math.cos(cameraYaw);
   const desiredY = Math.min(3.92, target.y + Math.tan(cameraPitch) * desired);
