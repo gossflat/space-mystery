@@ -10,6 +10,8 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 const rooms = new Map();
 const roomMeta = new Map();
+const reconnectSessions = new Map();
+const RECONNECT_GRACE_MS = 20000;
 let game;
 const COLORS = [0x21a8e8,0xe84b58,0x50c878,0xe6b83f,0x9b70df,0xf28b42,0x48c9b0,0xe779bd,0xb6c4d2,0x8caa42];
 
@@ -28,12 +30,29 @@ function publicRoomList() {
 function broadcastRoomList() { io.emit('roomList', publicRoomList()); }
 game = createGameSystem(io, rooms, broadcastRoomList);
 
+function finalizeDisconnect(socket, code) {
+  game.removePlayer(socket);
+  const room = rooms.get(code);
+  if (!room) return;
+  room.delete(socket.id);
+  io.to(code).emit('playerLeft', socket.id);
+  if (room.size === 0) { rooms.delete(code); roomMeta.delete(code); }
+  broadcastRoomList();
+}
+
 function joinRoom(socket, code, name, requirePublic = false) {
   const room = rooms.get(code);
   const meta = roomMeta.get(code) || { isPublic: false, maxPlayers: 10 };
   if (!room) return socket.emit('roomError', 'Комната не найдена');
   if (requirePublic && !meta.isPublic) return socket.emit('roomError', 'Эта комната не открыта для общего списка');
-  if (socket.data.roomCode) return socket.emit('roomError', 'Ты уже в комнате');
+  if (socket.data.roomCode) {
+    if (socket.data.roomCode === code) {
+      socket.emit('roomJoined', { code, players: [...room.values()], isPublic: Boolean(meta.isPublic), maxPlayers: meta.maxPlayers });
+    } else {
+      socket.emit('roomError', 'Ты уже в комнате');
+    }
+    return;
+  }
   if (room.size >= meta.maxPlayers) return socket.emit('roomError', 'Комната заполнена');
   if (game.isMatchActive(code)) return socket.emit('roomError', 'Матч уже начался');
   const player = {
@@ -51,6 +70,7 @@ function joinRoom(socket, code, name, requirePublic = false) {
 }
 
 io.on('connection', socket => {
+  socket.data.sessionToken = String(socket.handshake.auth?.sessionToken || '').slice(0, 128);
   game.attach(socket);
   socket.on('requestRoomList', () => socket.emit('roomList', publicRoomList()));
   socket.on('createRoom', data => {
@@ -91,16 +111,58 @@ io.on('connection', socket => {
   });
   socket.on('startGame', () => setTimeout(broadcastRoomList, 50));
 
-  socket.on('disconnect', () => {
-    game.removePlayer(socket);
+  socket.on('disconnect', reason => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
-    if (!room) return;
-    room.delete(socket.id);
-    socket.to(code).emit('playerLeft', socket.id);
-    if (room.size === 0) { rooms.delete(code); roomMeta.delete(code); }
-    broadcastRoomList();
+    const player = room?.get(socket.id);
+    const token = socket.data.sessionToken;
+    const intentional = reason === 'client namespace disconnect' || reason === 'server namespace disconnect';
+
+    if (!intentional && token && player) {
+      const previous = reconnectSessions.get(token);
+      if (previous?.timer) clearTimeout(previous.timer);
+      const pending = {
+        code,
+        oldId: socket.id,
+        expiresAt: Date.now() + RECONNECT_GRACE_MS,
+        timer: null
+      };
+      pending.timer = setTimeout(() => {
+        if (reconnectSessions.get(token) !== pending) return;
+        reconnectSessions.delete(token);
+        finalizeDisconnect(socket, code);
+      }, RECONNECT_GRACE_MS);
+      reconnectSessions.set(token, pending);
+      io.to(code).emit('playerDisconnected', { id: socket.id, graceMs: RECONNECT_GRACE_MS });
+      return;
+    }
+
+    finalizeDisconnect(socket, code);
   });
+
+  // Restore a disconnected player before the client re-joins its saved room.
+  const token = socket.data.sessionToken;
+  const pending = token ? reconnectSessions.get(token) : null;
+  if (pending && pending.expiresAt > Date.now()) {
+    clearTimeout(pending.timer);
+    reconnectSessions.delete(token);
+    const room = rooms.get(pending.code);
+    const oldPlayer = room?.get(pending.oldId);
+    if (room && oldPlayer) {
+      room.delete(pending.oldId);
+      const restoredPlayer = { ...oldPlayer, id: socket.id };
+      room.set(socket.id, restoredPlayer);
+      socket.data.roomCode = pending.code;
+      socket.join(pending.code);
+      const resume = game.rebindPlayer(pending.code, pending.oldId, socket);
+      socket.to(pending.code).emit('playerJoined', restoredPlayer);
+      if (resume?.matchActive) {
+        socket.emit('matchResumed', resume);
+        io.to(pending.code).emit('gameState', resume.state);
+      }
+      broadcastRoomList();
+    }
+  }
 });
 
 app.use(express.static(path.join(__dirname, '..', 'dist')));
