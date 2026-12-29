@@ -82,6 +82,8 @@ io.on('connection', socket => {
     game.updatePosition(socket, player);
     socket.to(code).emit('playerMoved', { id: player.id, x: player.x, y: player.y, color: player.color });
   });
+  socket.on('startGame', () => setTimeout(broadcastRoomList, 50));
+
   socket.on('disconnect', () => {
     game.removePlayer(socket);
     const code = socket.data.roomCode;
