@@ -14,7 +14,7 @@ export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS, cam
   const red=glow(0xff405d,2.4), violet=glow(0x9878ff,2.0), blue=glow(0x438cff,2.1);
 
   function mesh(geo, mat, x,y,z, cast=true) {
-    const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); cameraBlockMeshes.push(m); return m;
+    const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); return m;
   }
   function cyl(x,y,z,r,h,mat,sides=24) { return mesh(new THREE.CylinderGeometry(r,r,h,sides),mat,x,y,z); }
   function torus(x,y,z,r,t,mat,axis='horizontal') {
