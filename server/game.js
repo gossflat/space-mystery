@@ -389,7 +389,7 @@ function completeTask(socket, taskId) {
   function isMatchActive(code) { const m = matches.get(code); return Boolean(m && m.phase !== "ended"); }
 
   function attach(socket) {
-    socket.on('startGame', data => startMatch(socket, data || {}));
+    socket.on('startGame', () => startMatch(socket));
     socket.on('completeTask', id => completeTask(socket, id));
     socket.on('eliminatePlayer', id => eliminatePlayer(socket, id));
     socket.on('useVent', id => useVent(socket, id));
@@ -441,7 +441,7 @@ function completeTask(socket, taskId) {
     broadcast(code, match);
   }
 
-  return { attach, updatePosition, removePlayer };
+  return { attach, updatePosition, removePlayer, isMatchActive };
 }
 
 module.exports = { createGameSystem };
