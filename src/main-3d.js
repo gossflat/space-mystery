@@ -196,24 +196,26 @@ function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
     if (horizontal) box(mid, WALL_H / 2, fixed, len, WALL_H, .36, surfaceMat, true);
     else box(fixed, WALL_H / 2, mid, .36, WALL_H, len, surfaceMat, true);
 
-    // Raised, double-sided wall cladding: real geometry rather than a flat texture overlay.
-    const panelCount = Math.max(1, Math.ceil(len / 2.8));
+    // Raised wall panels and continuous metal rails add real depth without excessive draw calls.
+    const panelCount = Math.max(1, Math.ceil(len / 4.8));
     const panelWidth = len / panelCount;
     for (let p = 0; p < panelCount; p++) {
-      const px = s0 + panelWidth * (p + .5);
-      const pz = s0 + panelWidth * (p + .5);
+      const center = s0 + panelWidth * (p + .5);
       for (const side of [-1, 1]) {
         if (horizontal) {
-          box(px, 2.12, fixed + side * .205, panelWidth - .12, 2.35, .055, wallPanelMat);
-          box(px, 2.12, fixed + side * .239, panelWidth - .28, 2.16, .025, surfaceMat);
-          box(px, .24, fixed + side * .235, panelWidth - .08, .075, .07, wallRailMat);
-          box(px, 3.98, fixed + side * .235, panelWidth - .08, .075, .07, wallRailMat);
+          box(center, 2.12, fixed + side * .205, panelWidth - .18, 2.32, .05, wallPanelMat);
         } else {
-          box(fixed + side * .205, 2.12, pz, .055, 2.35, panelWidth - .12, wallPanelMat);
-          box(fixed + side * .239, 2.12, pz, .025, 2.16, panelWidth - .28, surfaceMat);
-          box(fixed + side * .235, .24, pz, .07, .075, panelWidth - .08, wallRailMat);
-          box(fixed + side * .235, 3.98, pz, .07, .075, panelWidth - .08, wallRailMat);
+          box(fixed + side * .205, 2.12, center, .05, 2.32, panelWidth - .18, wallPanelMat);
         }
+      }
+    }
+    for (const side of [-1, 1]) {
+      if (horizontal) {
+        box(mid, .24, fixed + side * .225, len - .08, .07, .065, wallRailMat);
+        box(mid, 3.98, fixed + side * .225, len - .08, .07, .065, wallRailMat);
+      } else {
+        box(fixed + side * .225, .24, mid, .065, .07, len - .08, wallRailMat);
+        box(fixed + side * .225, 3.98, mid, .065, .07, len - .08, wallRailMat);
       }
     }
   }
