@@ -237,7 +237,9 @@ async function moveTo(agent, x, y) {
     moveStep(agent, pos.x, pos.y);
     await sleep(100);
   }
-  agent.simPosition = target;
+  if (!agent.isInVent) {
+    agent.simPosition = Math.hypot(target.x - pos.x, target.y - pos.y) <= 0.04 ? target : pos;
+  }
 }
 
 function advanceMovement(agent) {
