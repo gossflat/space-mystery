@@ -36,7 +36,7 @@ jobs:
           cat /tmp/space-mystery-server.log
           exit 1
       - name: Run 10 autonomous agents
-        run: npm run test:agents
+        run: npm test
         env:
           GAME_URL: http://127.0.0.1:3000
           ROUNDS: 3
