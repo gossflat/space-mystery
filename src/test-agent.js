@@ -16,11 +16,12 @@ export function installTestAgent(api) {
   const panel = document.createElement('div');
   panel.id = 'smTestAgent';
   panel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:40;width:min(300px,82vw);padding:10px;background:#071522ed;border:1px solid #4ba4d5;border-radius:12px;color:#eaf7ff;font:12px Arial;box-shadow:0 6px 24px #0009;pointer-events:auto';
-  panel.innerHTML = '<div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ 2.0</div><div id="smAgentStatus">Ожидание запуска матча</div><div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Метрики</button><button id="smAgentMap" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Вся карта + камера</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div>';
+  panel.innerHTML = '<div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ 2.0</div><div id="smAgentStatus">Ожидание запуска матча</div><div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Метрики</button><button id="smAgentMap" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Вся карта + камера</button><button id="smAgentFeatures" style="flex:1;padding:8px;background:#394c76;color:white;border:1px solid #829bd4;border-radius:8px">Механики</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div>';
   document.body.appendChild(panel);
   const status = panel.querySelector('#smAgentStatus');
   const runButton = panel.querySelector('#smAgentRun');
   const mapButton = panel.querySelector('#smAgentMap');
+  const featuresButton = panel.querySelector('#smAgentFeatures');
   const copyButton = panel.querySelector('#smAgentCopy');
 
   const onError = event => {
@@ -101,6 +102,16 @@ export function installTestAgent(api) {
         fpsAtReport: fps,
         recentSamples: recent,
         averageFrameMs: recent.length ? round(recent.reduce((a,s)=>a+(1000/Math.max(1,s.fps)),0)/recent.length) : null
+      },
+      features: {
+        settings: api.getSettings?.() || null,
+        audio: api.getAudioState?.() || null,
+        room: api.getRoomConfig?.() || null,
+        publicRoomsVisible: Array.isArray(api.getPublicRooms?.()) ? api.getPublicRooms().length : null,
+        settingsPanelPresent: !!document.getElementById('qualitySelect'),
+        roomPrivacySelectorPresent: !!document.getElementById('roomVisibility'),
+        roomCapacitySelectorPresent: !!document.getElementById('roomMaxPlayers'),
+        soloModeRemoved: !document.getElementById('lobbySoloImpostor')
       },
       errors: errors.slice(-50)
     };
@@ -338,7 +349,53 @@ export function installTestAgent(api) {
     status.textContent='Камера: '+result.passed+'/'+result.checks+' проверок пройдены';
   }
 
+  async function runFeatureChecks() {
+    if (running || movementTest || cameraTest) return;
+    running = true;
+    featuresButton.disabled = true;
+    status.textContent = 'Проверяю настройки и комнаты на сервере…';
+    const checks = [];
+    const settings = api.getSettings?.() || {};
+    const audio = api.getAudioState?.() || {};
+    checks.push({name:'Настройки графики доступны',passed:!!document.getElementById('qualitySelect')});
+    checks.push({name:'Разрешение регулируется',passed:!!document.getElementById('resolutionSlider')});
+    checks.push({name:'Выбор качества применён',passed:Number.isFinite(settings.appliedPixelRatio) && settings.appliedPixelRatio > 0});
+    checks.push({name:'Звуковые эффекты и громкость',passed:!!document.getElementById('soundToggle') && Number.isFinite(audio.volume)});
+    checks.push({name:'Приватность комнаты настраивается',passed:!!document.querySelector('#roomVisibility option[value="private"]')});
+    checks.push({name:'Публичность комнаты настраивается',passed:!!document.querySelector('#roomVisibility option[value="public"]')});
+    checks.push({name:'Вместимость 4–10 игроков',passed:[4,5,6,7,8,9,10].every(n=>Array.from(document.querySelectorAll('#roomMaxPlayers option')).some(o=>Number(o.value)===n))});
+    checks.push({name:'Соло-режим удалён из лобби',passed:!document.getElementById('lobbySoloImpostor')});
+    let serverRooms = null;
+    try {
+      if (typeof api.runRoomMechanicsTest === 'function') serverRooms = await api.runRoomMechanicsTest();
+      else throw new Error('Серверный тест не подключён');
+      checks.push({name:'Сервер: приватная комната скрыта и лимит 4',passed:serverRooms.privateRoom.created && serverRooms.privateRoom.codeHiddenFromList && serverRooms.privateRoom.capacityFour});
+      checks.push({name:'Сервер: открытая комната видна и доступна',passed:serverRooms.publicRoom.created && serverRooms.publicRoom.visibleInList && serverRooms.publicRoom.joinFromList});
+    } catch(err) {
+      serverRooms = {error:String(err?.message||err)};
+      checks.push({name:'Серверные механики комнат',passed:false,error:serverRooms.error});
+    }
+    const result = {
+      timestamp:new Date().toISOString(),
+      test:'gameplay-features',
+      passed:checks.filter(x=>x.passed).length,
+      checks:checks.length,
+      allPassed:checks.every(x=>x.passed),
+      checksDetail:checks,
+      settings:api.getSettings?.()||null,
+      audio:api.getAudioState?.()||null,
+      roomConfig:api.getRoomConfig?.()||null,
+      serverRooms
+    };
+    window.__SPACE_MYSTERY_FEATURE_REPORT__=result;
+    window.__SPACE_MYSTERY_TEST_REPORT__={...(window.__SPACE_MYSTERY_TEST_REPORT__||reportBase()),features:result};
+    status.textContent='Механики: '+result.passed+'/'+result.checks+' проверок · '+(result.allPassed?'всё работает':'есть замечания');
+    featuresButton.disabled=false;
+    running=false;
+  }
+
   mapButton.addEventListener('click',runWholeMapTest);
+  featuresButton.addEventListener('click',runFeatureChecks);
   runButton.addEventListener('click',runChecks);
   copyButton.addEventListener('click',async()=>{
     const report=window.__SPACE_MYSTERY_TEST_REPORT__;
