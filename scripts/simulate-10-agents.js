@@ -126,6 +126,7 @@ async function setupRound(round) {
   const agents = await Promise.all(
     Array.from({ length: AGENT_COUNT }, (_, i) => connectAgent(i, round))
   );
+  shared.agents = agents;
   agents.forEach(agent => bindEvents(agent, shared));
 
   const host = agents[0];
@@ -220,7 +221,7 @@ async function runAgent(agent, shared, endAt) {
           }, 700);
         }
         if (!agent.killSent) {
-          const target = state.players?.find(p => p.alive && p.role !== 'impostor' && p.id !== agent.socket.id);
+          const target = state.players?.find(p => p.alive && p.id !== agent.socket.id && shared.agents.some(a => a.socket.id === p.id && a.role === 'crew'));
           if (target) {
             move(agent, target.x, target.y);
             agent.socket.emit('eliminatePlayer', target.id);
