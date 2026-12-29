@@ -83,6 +83,13 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
     if (match.phase === 'ended') return;
     match.phase = 'ended';
     match.started = false;
+    for (const p of match.players.values()) {
+      if (p.inVent) {
+        p.inVent = false;
+        p.ventId = null;
+        io.to(code).emit('ventMoved', { id: p.id, ventId: null, inVent: false, x: p.x, y: p.y });
+      }
+    }
     clearTimeout(match.sabotageTimer);
     if (match.botTimer) { clearInterval(match.botTimer); match.botTimer = null; }
     io.to(code).emit('gameEnded', { winner, reason });
@@ -195,7 +202,7 @@ function completeTask(socket, taskId) {
     return error(socket, 'Только предатель может убивать');
   }
   const target = match.players.get(targetId);
-  if (!target || !target.alive || target.id === player.id || target.role === 'impostor') {
+  if (!target || !target.alive || target.inVent || target.id === player.id || target.role === 'impostor') {
     return error(socket, 'Нельзя устранить этого игрока');
   }
   if (distance(player, target) > 3.0) return error(socket, 'Подойди ближе к игроку');
@@ -302,7 +309,13 @@ function completeTask(socket, taskId) {
 
     clearTimeout(match.sabotageTimer);
     match.sabotage = null;
-    for (const p of match.players.values()) p.inVent = false;
+    for (const p of match.players.values()) {
+      if (p.inVent) {
+        p.inVent = false;
+        p.ventId = null;
+        io.to(code).emit('ventMoved', { id: p.id, ventId: null, inVent: false, x: p.x, y: p.y });
+      }
+    }
 
     match.phase = 'meeting';
     match.meeting = { callerId, bodyId, votes: new Map() };
