@@ -175,7 +175,7 @@ function createGameSystem(io, rooms) {
       if (!Number.isFinite(sy)) sy = -24;
     }
 
-    const pl = { id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false, tasks: tasks.map(t => t.id), completed: new Set(), x: sx, y: sy, lastKill: 0, ventId: null, botPath: [] };
+    const pl = { id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false, tasks: tasks.map(t => t.id), completed: new Set(), x: sx, y: sy, lastKill: 0, lastMoveAt: Date.now(), ventId: null, botPath: [] };
     match.players.set(p.id, pl);
     if (room.has(p.id)) {
       room.get(p.id).x = sx;
@@ -472,9 +472,6 @@ function completeTask(socket, taskId) {
 
     match.meeting = null;
     match.phase = 'playing';
-
-    match.phase = 'playing';
-    match.meeting = null;
     io.to(code).emit('meetingEnded', {
       eliminatedId,
       eliminatedRole,
@@ -509,15 +506,27 @@ socket.on('startGame', data => startMatch(socket, data || {}));
 
   function updatePosition(socket, position) {
     const match = matches.get(socket.data.roomCode);
-    const player = match?.players.get(socket.id);
-    if (!player || !player.alive || player.inVent || match.phase !== 'playing') return;
+    if (!match) return null;
+
+    const player = match.players.get(socket.id);
+    if (!player || !player.alive || player.inVent || match.phase !== 'playing') return false;
 
     const x = Number(position?.x);
     const y = Number(position?.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
 
-    player.x = Math.max(-50, Math.min(40, x));
-    player.y = Math.max(-35, Math.min(32, y));
+    const nextX = Math.max(-50, Math.min(40, x));
+    const nextY = Math.max(-35, Math.min(32, y));
+    const now = Date.now();
+    const elapsed = Math.max(0, Math.min((now - player.lastMoveAt) / 1000, 0.25));
+    const maxDistance = 22 * elapsed + 0.75;
+
+    if (Math.hypot(nextX - player.x, nextY - player.y) > maxDistance) return false;
+
+    player.x = nextX;
+    player.y = nextY;
+    player.lastMoveAt = now;
+    return { x: nextX, y: nextY };
   }
 
   function removePlayer(socket) {
