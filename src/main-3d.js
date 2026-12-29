@@ -373,7 +373,7 @@ function buildRect(r, isRoom) {
     }
     if (r.w > 5.5) {
       for (let x = R.x0 + 3.2; x < R.x1 - 1.5; x += 3.2) {
-        box(x, seamY, r.d - .72, .025, .018, .025, seamMat);
+        box(x, seamY, r.z, .025, .018, r.d - .72, seamMat);
       }
     }
   }
