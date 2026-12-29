@@ -66,12 +66,12 @@ assert.equal(isWalkablePath({ x: 0, y: -27 }, { x: 0, y: -23 }), true,
   'the player must still be able to pass through the gap between cafeteria tables');
 assert.ok(findGridPath({ x: 0, y: -25 }, { x: 2, y: -29 }),
   'pathfinding must route around solid furniture instead of making the task area unreachable');
-assert.ok(findGridPath({ x: 0, y: -22 }, { x: 20, y: -8 }),
+assert.ok(findGridPath({ x: 0, y: -22 }, { x: 20, y: -9 }),
   'the vent and task route network must remain reachable with furniture collision enabled');
 const missionTargets = [
   [-36,12],[-36,-4],[-27,25],[-27,-24.5],[-16,-17],[-7.5,1],
   [0,14],[23,-4],[16,-24],[17,23],[22,10],[0,-29],
-  [-16,-20],[-34,15],[-22.5,0.5],[-33.5,-9],[-11,3.5],[20,-8],[14,26]
+  [-16,-20],[-34,15],[-22.5,0.5],[-33.5,-9],[-11,3.5],[20,-9],[14,26]
 ];
 for (const [x, y] of missionTargets) {
   assert.ok(findGridPath({ x: 0, y: -22 }, { x, y }),
