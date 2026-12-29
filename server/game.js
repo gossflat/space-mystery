@@ -435,7 +435,7 @@ function completeTask(socket, taskId) {
 
   function updatePosition(socket, position) {
     const match = matches.get(socket.data.roomCode);
-    if (!match) return true; // Lobby movement is not rate-limited.
+    if (!match || match.phase === 'ended') return true; // Lobby movement is not rate-limited.
     const player = match.players.get(socket.id);
     if (!player || !player.alive || player.inVent || match.phase !== 'playing') return false;
 
