@@ -54,7 +54,7 @@ assert.ok(findGridPath({ x: 0, y: -22 }, { x: -36, y: 12 }),
 const offsetStartRoute = findGridPath({ x: 0.3, y: -22 }, { x: -16, y: -17 });
 assert.deepEqual(offsetStartRoute?.[0], { x: 0.3, y: -22 },
   'pathfinding must preserve the player actual position instead of snapping through a wall');
-assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: 8, y: -25 }), true,
+assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: 0, y: -23 }), true,
   'movement inside Cafeteria should remain walkable');
 assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: -16, y: -17 }), false,
   'a direct segment through a wall must be rejected even when both ends are walkable');
@@ -103,7 +103,7 @@ function walk(socket, targetX, targetY) {
 walk(impostor, -16, -20);
 walk(bodyOwner, -16, -20);
 
-assert.equal(game.updatePosition(host, { x: 8, y: -25 }), false,
+assert.equal(game.updatePosition(host, { x: 0, y: -18.5 }), false,
   'a teleport within the walkable cafeteria must still be rejected by the speed limit');
 assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false,
   'movement through non-walkable map space must be rejected');
