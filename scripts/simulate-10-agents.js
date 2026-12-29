@@ -128,6 +128,12 @@ function bindEvents(agent, shared) {
     if (message === 'Подойди к месту саботажа') shared.proximityChecks.sabotageFix = true;
     if (message === 'Подойди к телу') shared.proximityChecks.bodyReport = true;
   });
+  s.on('ventMoved', data => {
+    agent.isInVent = Boolean(data?.inVent);
+    if (Number.isFinite(Number(data?.x)) && Number.isFinite(Number(data?.y))) {
+      agent.simPosition = { x: Number(data.x), y: Number(data.y) };
+    }
+  });
   s.on('taskCompleted', () => count(agent, 'taskCompleted'));
   s.on('playerEliminated', () => count(agent, 'sawElimination'));
   s.on('sabotageStarted', () => count(agent, 'sawSabotage'));
@@ -219,7 +225,7 @@ function moveStep(agent, x, y) {
 }
 
 async function moveTo(agent, x, y) {
-  if (!agent.connected) return;
+  if (!agent.connected || agent.isInVent) return;
   agent.moveTarget = null;
   let pos = agent.simPosition || { x: 0, y: -22 };
   const target = { x: Number(x), y: Number(y) };
@@ -260,12 +266,12 @@ async function runAgent(agent, shared, endAt) {
     }
 
     const now = Date.now();
-    if (now >= nextMoveAt && state.phase === 'playing' && !agent.moveTarget) {
+    if (now >= nextMoveAt && state.phase === 'playing' && !agent.moveTarget && !agent.isInVent) {
       const [x, y] = PATROL[patrolIndex++ % PATROL.length];
       agent.moveTarget = { x: x + (Math.random() - .5) * 0.8, y: y + (Math.random() - .5) * 0.8 };
       nextMoveAt = now + 350 + random(450);
     }
-    advanceMovement(agent);
+    if (!agent.isInVent) advanceMovement(agent);
 
     if (now >= nextActionAt && state.phase === 'playing') {
       nextActionAt = now + 900 + random(1300);
@@ -312,7 +318,7 @@ async function runAgent(agent, shared, endAt) {
             }
           }, 700);
         }
-        if (!agent.killSent) {
+        if (!agent.killSent && !agent.isInVent) {
           const target = state.players?.find(p => p.alive && p.id !== agent.socket.id && shared.agents.some(a => a.socket.id === p.id && a.role === 'crew'));
           if (target) {
             await moveTo(agent, target.x, target.y);
