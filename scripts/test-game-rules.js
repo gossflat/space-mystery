@@ -139,6 +139,10 @@ const beforeEnd = impostor.outbound.filter(x => x.event === 'ventMoved').length;
 game.removePlayer(host);
 assert.ok(impostor.outbound.some(x => x.event === 'gameEnded'),
   'removing enough crew should end the match');
+const endedRebind = game.rebindPlayer(roomCode, 'p1', { id: 'p1-returned' });
+assert.equal(endedRebind.matchActive, false);
+assert.ok(endedRebind.result?.winner && endedRebind.result?.reason,
+  'a reconnect after match end must retain the final result');
 const afterEndEvents = impostor.outbound.filter(x => x.event === 'ventMoved');
 assert.ok(afterEndEvents.length > beforeEnd && afterEndEvents.at(-1).payload?.inVent === false,
   'match end must eject the vent occupant');
