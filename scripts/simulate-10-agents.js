@@ -451,47 +451,48 @@ async function runInvalidChecks(agents, shared, initialState) {
 
 async function runRound(round) {
   const { agents, shared, code, initialState } = await setupRound(round);
-  const startedAt = Date.now();
-  const endAt = startedAt + DURATION_MS;
+  try {
+    const startedAt = Date.now();
+    const endAt = startedAt + DURATION_MS;
 
-  await runInvalidChecks(agents, shared, initialState);
-  const runners = agents.map(agent => runAgent(agent, shared, endAt));
-  await Promise.all(runners);
-  await sleep(500);
+    await runInvalidChecks(agents, shared, initialState);
+    const runners = agents.map(agent => runAgent(agent, shared, endAt));
+    await Promise.all(runners);
+    await sleep(500);
 
-  const finalState = shared.lastState || initialState;
-  const summary = {
-    round,
-    room: code,
-    connectedAgents: agents.filter(a => a.connected).length,
-    joinedAgents: agents.length,
-    roles: agents.reduce((acc, a) => {
-      const role = a.role || 'unknown';
-      acc[role] = (acc[role] || 0) + 1;
-      return acc;
-    }, {}),
-    phaseAtEnd: finalState?.phase || 'unknown',
-    playersAtEnd: finalState?.players?.length || 0,
-    aliveAtEnd: finalState?.players?.filter(p => p.alive).length || 0,
-    stateUpdates: shared.stateUpdates,
-    rejectedActions: shared.rejectedActions,
-    gameEndEvents: shared.endings,
-    meetingCycles: shared.meetingCycles,
-    proximityChecks: shared.proximityChecks,
-    proximityChecksPassed: Object.values(shared.proximityChecks).every(Boolean),
-    regressionChecks: shared.regressionChecks,
-    regressionChecksPassed: Object.values(shared.regressionChecks).every(Boolean),
-    gameEnd: shared.gameEnded,
-    disconnects: shared.disconnects,
-    agentActions: agents.map(a => ({
-      name: a.name, role: a.role || 'unknown',
-      actions: a.actions, serverRejections: a.errors.slice(0, 12)
-    }))
-  };
-
-  agents.forEach(a => a.socket.disconnect());
-  await sleep(250);
-  return summary;
+    const finalState = shared.lastState || initialState;
+    return {
+      round,
+      room: code,
+      connectedAgents: agents.filter(a => a.connected).length,
+      joinedAgents: agents.length,
+      roles: agents.reduce((acc, a) => {
+        const role = a.role || 'unknown';
+        acc[role] = (acc[role] || 0) + 1;
+        return acc;
+      }, {}),
+      phaseAtEnd: finalState?.phase || 'unknown',
+      playersAtEnd: finalState?.players?.length || 0,
+      aliveAtEnd: finalState?.players?.filter(p => p.alive).length || 0,
+      stateUpdates: shared.stateUpdates,
+      rejectedActions: shared.rejectedActions,
+      gameEndEvents: shared.endings,
+      meetingCycles: shared.meetingCycles,
+      proximityChecks: shared.proximityChecks,
+      proximityChecksPassed: Object.values(shared.proximityChecks).every(Boolean),
+      regressionChecks: shared.regressionChecks,
+      regressionChecksPassed: Object.values(shared.regressionChecks).every(Boolean),
+      gameEnd: shared.gameEnded,
+      disconnects: shared.disconnects,
+      agentActions: agents.map(a => ({
+        name: a.name, role: a.role || 'unknown',
+        actions: a.actions, serverRejections: a.errors.slice(0, 12)
+      }))
+    };
+  } finally {
+    agents.forEach(agent => agent.socket.disconnect());
+    await sleep(250);
+  }
 }
 
 (async () => {
