@@ -1798,9 +1798,23 @@ function connect(mode, code, roomOptions = {}) {
   socket.on('ventMoved', data => {
     if (data.id === myId) {
       ventId = data.ventId || null;
+      if (Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.y))) {
+        player.position.x = Number(data.x);
+        player.position.z = Number(data.y);
+        moveVelocityX = 0;
+        moveVelocityZ = 0;
+      }
       player.visible = !data.inVent;
       refreshControls();
     }
+  });
+
+  socket.on('movementRejected', position => {
+    if (!position || !Number.isFinite(Number(position.x)) || !Number.isFinite(Number(position.y))) return;
+    player.position.x = Number(position.x);
+    player.position.z = Number(position.y);
+    moveVelocityX = 0;
+    moveVelocityZ = 0;
   });
 
   socket.on('meetingStarted', data => showMeeting(data));
