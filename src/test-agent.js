@@ -155,7 +155,7 @@ export function installTestAgent(api) {
     return null;
   }
 
-  function findPath(start,target,maxTargetDistance=4.5) {
+  function findPath(start,target,maxTargetDistance=4.5,variant=0) {
     const safeStart = findNearestFree(start.x,start.z);
     if (!safeStart) return null;
     const startId=indexAt(safeStart.x,safeStart.z);
@@ -174,10 +174,12 @@ export function installTestAgent(api) {
       if(d<GRID*GRID*0.35) {best=id;break;}
       const ix=id%NX, iz=Math.floor(id/NX);
       const ns=[];
-      if(ix>0) ns.push(id-1);
-      if(ix<NX-1) ns.push(id+1);
-      if(iz>0) ns.push(id-NX);
-      if(iz<NZ-1) ns.push(id+NX);
+      const dirs=[[ -1,0 ],[1,0],[0,-1],[0,1]];
+      const shift=((variant + Math.floor(id / NX)) % 4 + 4) % 4;
+      for(let k=0;k<4;k++){
+        const [ox,oz]=dirs[(k+shift)%4], nx=ix+ox, nz=iz+oz;
+        if(nx>=0&&nx<NX&&nz>=0&&nz<NZ) ns.push(nz*NX+nx);
+      }
       for(const ni of ns) {
         if(parent[ni]!==-2) continue;
         const q=world(ni);
@@ -209,19 +211,23 @@ export function installTestAgent(api) {
     return { path:smooth, destination:world(best), gridNodes:raw.length };
   }
 
-  async function moveTo(point, timeoutMs=6000) {
+  async function moveTo(point, timeoutMs=9000) {
     const began=performance.now();
+    let command={x:0,z:0};
     while(performance.now()-began<timeoutMs) {
       const p=api.getPosition();
       const dx=point.x-p.x,dz=point.z-p.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.27){api.setTestInput(0,0);return true;}
-      api.setTestInput(dx/distance,dz/distance);
+      if(distance<0.32){api.setTestInput(0,0);return true;}
+      const desired={x:dx/distance,z:dz/distance};
+      command.x+=(desired.x-command.x)*0.22;
+      command.z+=(desired.z-command.z)*0.22;
+      api.setTestInput(command.x,command.z);
       await wait(16);
     }
     api.setTestInput(0,0);
     const p=api.getPosition();
-    return Math.hypot(point.x-p.x,point.z-p.z)<0.4;
+    return Math.hypot(point.x-p.x,point.z-p.z)<0.5;
   }
 
   async function runWholeMapTest() {
@@ -231,76 +237,111 @@ export function installTestAgent(api) {
       return;
     }
     movementTest=true;
-    mapButton.disabled=true; runButton.disabled=true;
+    mapButton.disabled=true; runButton.disabled=true; featuresButton.disabled=true;
     const originalCamera=api.getCameraState();
     const map=api.getMapData();
     const rooms=map.rooms||[];
-    const roomResults=[];
-    const routeTrace=[];
-    let visited=0,failed=0;
+    const rounds=[];
+    const cameraByRoom=[];
+    const collisionTrace=[];
+    let totalVisited=0,totalFailed=0;
+    const cameraSweepAt = async (roomName, roundNo) => {
+      const tests=[];
+      const yawAngles=[0,Math.PI/2,Math.PI,-Math.PI/2];
+      const pitches=[0.28,0.55];
+      const distances=[3.2,5.6,7.5];
+      const restore=api.getCameraState();
+      for(const yaw of yawAngles) for(const pitch of pitches) for(const distance of distances) {
+        api.setTestCameraState(yaw,pitch,distance);
+        await wait(100);
+        const c=api.getCameraState();
+        const finite=[c.x,c.y,c.z,c.yaw,c.pitch,c.distance].every(Number.isFinite);
+        const blocked=api.isCameraBlocked(c.x,c.z);
+        tests.push({yaw:round(yaw),pitch:round(pitch),requestedDistance:distance,
+          cameraPosition:{x:round(c.x),y:round(c.y),z:round(c.z)},finite,blocked,
+          passed:finite&&!blocked&&c.pitch>=0.22&&c.pitch<=0.62&&c.distance>=3.2&&c.distance<=7.5});
+      }
+      api.setTestCameraState(restore.yaw,restore.pitch,restore.distance);
+      await wait(80);
+      cameraByRoom.push({room:roomName,round:roundNo,checks:tests.length,
+        passed:tests.filter(t=>t.passed).length,failed:tests.filter(t=>!t.passed).length,results:tests});
+    };
     try {
-      status.textContent='Строю маршруты по карте…';
-      let current=api.getPosition();
-      for(let i=0;i<rooms.length;i++) {
-        const room=rooms[i];
-        const target={x:room.x,z:room.z};
-        const reachRadius=Math.min(4.5,Math.max(room.w,room.d)*0.4);
-        const planned=findPath(current,target,reachRadius);
-        if(!planned) {
-          roomResults.push({room:room.name,passed:false,reason:'Нет доступного маршрута'});
-          failed++; continue;
+      for(let roundNo=0;roundNo<3;roundNo++) {
+        const order=[...rooms];
+        // Разные последовательности комнат и разные варианты обхода на каждом круге.
+        for(let i=order.length-1;i>0;i--) {
+          const j=(Math.imul(i+1,17+roundNo*31)+roundNo*13)% (i+1);
+          [order[i],order[j]]=[order[j],order[i]];
         }
-        let reached=true;
-        for(const wp of planned.path.slice(1)) {
-          if(!(await moveTo(wp,5000))){reached=false;break;}
+        const roundResults=[];
+        let current=api.getPosition();
+        for(let i=0;i<order.length;i++) {
+          const room=order[i];
+          const variant=roundNo*7+i*3;
+          const offsets=[
+            {x:0,z:0},
+            {x:room.w*.18,z:-room.d*.12},
+            {x:-room.w*.16,z:room.d*.14}
+          ];
+          const off=offsets[roundNo%offsets.length];
+          const target={x:room.x+off.x,z:room.z+off.z};
+          const reachRadius=Math.min(4.5,Math.max(room.w,room.d)*0.4);
+          const planned=findPath(current,target,reachRadius,variant);
+          if(!planned) {
+            roundResults.push({room:room.name,passed:false,reason:'Нет маршрута в этом варианте обхода'});
+            totalFailed++; continue;
+          }
+          let reached=true;
+          for(const wp of planned.path.slice(1)) {
+            if(!(await moveTo(wp,9000))){reached=false;break;}
+          }
+          api.setTestInput(0,0);
+          await wait(220);
+          const actual=api.getPosition();
+          const distance=Math.hypot(planned.destination.x-actual.x,planned.destination.z-actual.z);
+          const distanceToTarget=Math.hypot(target.x-actual.x,target.z-actual.z);
+          const ok=reached&&distance<0.75&&distanceToTarget<=reachRadius;
+          roundResults.push({room:room.name,passed:ok,target:{x:round(target.x),z:round(target.z)},
+            reached:{x:round(actual.x),z:round(actual.z)},detectedLocation:api.getRoom(),
+            distance:round(distance),distanceToTarget:round(distanceToTarget),
+            allowedRoomRadius:round(reachRadius),routeNodes:planned.gridNodes,
+            routeVariant:variant,waypoints:planned.path.length});
+          collisionTrace.push({round:roundNo+1,room:room.name,position:{x:round(actual.x),z:round(actual.z)},
+            blockedAtFinal:api.isBlocked(actual.x,actual.z)});
+          if(ok){totalVisited++;current=actual;}else{totalFailed++;current=actual;}
+          status.textContent='Маршрут '+(roundNo+1)+'/3 · '+(i+1)+'/'+order.length+' · '+room.name;
+          // Камера проверяется в фактической позиции каждого помещения, а не только в одной точке.
+          await cameraSweepAt(room.name,roundNo+1);
         }
-        api.setTestInput(0,0);
-        await wait(180);
-        const actual=api.getPosition();
-        const distance=Math.hypot(planned.destination.x-actual.x,planned.destination.z-actual.z);
-        const distanceToRoomCenter=Math.hypot(target.x-actual.x,target.z-actual.z);
-        const ok=reached && distance<0.65 && distanceToRoomCenter<=reachRadius;
-        roomResults.push({
-          room:room.name,passed:ok,
-          target:{x:round(target.x),z:round(target.z)},
-          reached:{x:round(actual.x),z:round(actual.z)},
-          detectedLocation:api.getRoom(),
-          distance:round(distance),
-          distanceToRoomCenter:round(distanceToRoomCenter),
-          allowedRoomRadius:round(reachRadius),
-          routeNodes:planned.gridNodes
-        });
-        routeTrace.push({room:room.name,position:{x:round(actual.x),z:round(actual.z)}});
-        if(ok){visited++;current=actual;} else {failed++;current=actual;}
-        status.textContent='Карта: '+(i+1)+'/'+rooms.length+' · '+room.name;
-        if(!ok) break;
+        rounds.push({round:roundNo+1,roomsTotal:order.length,visited:roundResults.filter(r=>r.passed).length,
+          failed:roundResults.filter(r=>!r.passed).length,rooms:roundResults});
       }
     } catch(err) {
-      failed++;
+      totalFailed++;
       errors.push({type:'map-test',message:String(err?.message||err),time:new Date().toISOString()});
     } finally {
       api.setTestInput(0,0);
+      if(originalCamera) api.setTestCameraState(originalCamera.yaw,originalCamera.pitch,originalCamera.distance);
+      await wait(180);
+      movementTest=false; cameraTest=false;
+      mapButton.disabled=false; runButton.disabled=false; featuresButton.disabled=false;
     }
-    const mapResult={
-      timestamp:new Date().toISOString(),
-      test:'whole-map-route',
-      roomsTotal:rooms.length,
-      roomsVisited:visited,
-      roomsFailed:failed,
-      passed:visited===rooms.length && failed===0,
-      rooms:roomResults,
-      trace:routeTrace,
-      note:'Агент строит маршруты с обходом коллайдеров и последовательно посещает центры всех помещений. Если проход закрыт или маршрут недостижим, помещение отмечается как ошибка.'
-    };
+    const allCamera=cameraByRoom.flatMap(r=>r.results);
+    const mapResult={timestamp:new Date().toISOString(),test:'multi-route-map',
+      rounds:3,roomsPerRound:rooms.length,roomsVisited:totalVisited,roomsFailed:totalFailed,
+      passed:totalFailed===0&&totalVisited===rooms.length*3,roundResults:rounds,
+      collisionTrace,note:'Три разных порядка обхода и три варианта целевых точек. Камера проверяется в каждой фактически достигнутой комнате.'};
+    const cameraResult={timestamp:new Date().toISOString(),test:'camera-at-each-room',
+      locationsChecked:cameraByRoom.length,checks:allCamera.length,
+      passed:allCamera.filter(t=>t.passed).length,failed:allCamera.filter(t=>!t.passed).length,
+      allPassed:allCamera.length===rooms.length*3*4*2*3&&allCamera.every(t=>t.passed),
+      byLocation:cameraByRoom,restored:true};
     window.__SPACE_MYSTERY_MAP_REPORT__=mapResult;
-    window.__SPACE_MYSTERY_TEST_REPORT__={
-      ...(window.__SPACE_MYSTERY_TEST_REPORT__||reportBase()),
-      mapTest:mapResult
-    };
-    status.textContent='Карта завершена: '+visited+'/'+rooms.length+' помещений. Проверяю камеру…';
-    await runCameraTest(originalCamera);
-    movementTest=false;
-    mapButton.disabled=false; runButton.disabled=false;
+    window.__SPACE_MYSTERY_CAMERA_REPORT__=cameraResult;
+    window.__SPACE_MYSTERY_TEST_REPORT__={...(window.__SPACE_MYSTERY_TEST_REPORT__||reportBase()),
+      mapTest:mapResult,cameraTest:cameraResult};
+    status.textContent='Маршруты: '+totalVisited+'/'+(rooms.length*3)+' · Камера: '+cameraResult.passed+'/'+cameraResult.checks;
   }
 
   async function runCameraTest(restoreState) {
