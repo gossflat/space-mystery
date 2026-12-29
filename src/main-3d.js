@@ -10,11 +10,11 @@ style.textContent = `
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 input,textarea{user-select:text;-webkit-user-select:text}
 button,input{font:inherit;touch-action:manipulation}
-button{border:1px solid #54718c;background:#142b40;color:white;border-radius:10px;padding:8px 12px;font-weight:bold}
-button:active{background:#28628b}
+button{border:1px solid #477f9b;background:linear-gradient(145deg,#1b3d55,#102638);color:#f0fbff;border-radius:11px;padding:8px 12px;font-weight:bold;box-shadow:inset 0 1px #ffffff18,0 4px 12px #0005}
+button:active{background:linear-gradient(145deg,#287ca0,#16415d);transform:translateY(1px)}
 button:disabled{opacity:.45}
-input{background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:9px;padding:10px;width:100%;margin:4px 0}
-.panel{background:#071522ee;border:1px solid #31516c;border-radius:14px;padding:12px;box-shadow:0 8px 30px #0009}
+input{background:linear-gradient(145deg,#0b1c2b,#10283a);color:white;border:1px solid #54718c;border-radius:10px;padding:10px;width:100%;margin:4px 0}
+.panel{background:linear-gradient(145deg,#0b1e2df2,#06111df2);border:1px solid #3b6b85;border-radius:15px;padding:12px;box-shadow:inset 0 1px #ffffff12,0 10px 34px #000a;backdrop-filter:blur(8px)}
 .action{background:#164f70;border-color:#4ba4d5}
 .danger{background:#792c38;border-color:#dc6877}
 .good{background:#17634f;border-color:#54c9a2}
@@ -65,17 +65,20 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a1622);
 scene.fog = new THREE.Fog(0x0a1622, 70, 150);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 220);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xcfe6f7, 0x1b2630, 2.4));
-scene.add(new THREE.AmbientLight(0xa9c8de, 0.8));
-const sun = new THREE.DirectionalLight(0xdcf0ff, 1.8);
+scene.add(new THREE.HemisphereLight(0xd8efff, 0x182b3b, 2.0));
+scene.add(new THREE.AmbientLight(0x91c7e8, 0.55));
+const sun = new THREE.DirectionalLight(0xe4f5ff, 2.1);
 sun.position.set(-18, 30, 14);
 sun.castShadow = true;
 scene.add(sun);
@@ -262,19 +265,47 @@ function decorateRoom(r) {
     box(x + 1.7, .85, z, 1.2, 1.2, 2.6, material(0x3a566b), true, 1.0, 2.2);
     box(x + 1.06, 1.15, z, .06, .5, 1.8, new THREE.MeshBasicMaterial({ color: 0x63f2c6 }));
   } else if (n.includes('безопасн')) {
-    box(x, .75, z - 2.4, 3.6, .5, 1.2, material(0x3f637c), true, 3.3, 1.0);
-    box(x, 1.1, z - 2.9, 2.8, .4, .14, new THREE.MeshBasicMaterial({ color: 0x6fd8ff }));
+    // Keep the north doorway to the Medbay corridor completely clear.
+    // The security console is moved to the south side of the room.
+    box(x, .75, z + 2.25, 3.6, .5, 1.2, material(0x3f637c), true, 3.3, 1.0);
+    box(x, 1.1, z + 1.75, 2.8, .4, .14, new THREE.MeshBasicMaterial({ color: 0x6fd8ff }));
+    box(x - 2.7, .8, z + 2.1, .9, 1.2, .8, material(0x29465a), true, .75, .7);
+    box(x - 2.7, 1.25, z + 1.68, .58, .38, .08, new THREE.MeshBasicMaterial({ color: 0x55e6bd }));
   } else if (n.includes('o2')) {
     box(x - 2.6, .7, z - 1.8, 1.6, .9, 1.6, material(0x2f4a5a), true, 1.4, 1.4);
   }
 }
 
+function addRoomSign(r) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#071522'; ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#' + Number(r.accent).toString(16).padStart(6, '0');
+  ctx.lineWidth = 9; ctx.strokeRect(5, 5, 502, 118);
+  ctx.fillStyle = '#eaf8ff'; ctx.font = 'bold 42px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(r.name || '').toUpperCase(), 256, 65, 470);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sign.scale.set(Math.min(5.8, Math.max(3.2, r.w * .58)), .92, 1);
+  sign.position.set(r.x, 3.15, r.z - r.d / 2 + .75);
+  scene.add(sign);
+}
+
 function buildRect(r, isRoom) {
   const R = rectOf(r);
   const floorCol = isRoom ? new THREE.Color(r.accent).offsetHSL(0, 0.05, 0.06).getHex() : 0x243442;
-  box(r.x, -.25, r.z, r.w, .5, r.d, material(floorCol));
+  box(r.x, -.25, r.z, r.w, .5, r.d, material(floorCol, .48, .24));
   const lineCol = isRoom ? new THREE.Color(r.accent).offsetHSL(0, 0.2, 0.25).getHex() : 0x3a7a94;
   for (let i = -1; i <= 1; i++) box(r.x, .012, r.z + i * (r.d / 4), r.w - 2, .02, .1, new THREE.MeshBasicMaterial({ color: lineCol }));
+  // Subtle floor inlays make rooms and corridors read as a designed spaceship interior.
+  const edgeMat = new THREE.MeshBasicMaterial({ color: isRoom ? lineCol : 0x28617a });
+  box(r.x, .018, R.z0 + .28, Math.max(.5, r.w - .8), .025, .055, edgeMat);
+  box(r.x, .018, R.z1 - .28, Math.max(.5, r.w - .8), .025, .055, edgeMat);
+  box(R.x0 + .28, .018, r.z, .055, .025, Math.max(.5, r.d - .8), edgeMat);
+  box(R.x1 - .28, .018, r.z, .055, .025, Math.max(.5, r.d - .8), edgeMat);
 
   for (const side of ['N', 'S', 'E', 'W']) {
     const ops = sideOpenings(r, side);
@@ -291,11 +322,22 @@ function buildRect(r, isRoom) {
   } else {
     for (let dz = -r.d / 2 + 2; dz <= r.d / 2 - 2; dz += 4) box(r.x, WALL_H + .02, r.z + dz, .3, .04, 1.2, lightMat);
   }
-  if (isRoom) decorateRoom(r);
+  if (isRoom) {
+    decorateRoom(r);
+    addRoomSign(r);
+  }
 }
 
 function buildShip() {
   box(0, -1.2, 0, 130, .4, 120, material(0x050a10));
+  // Outer hull rim and illuminated perimeter strips.
+  box(0, -0.82, -34.5, 96, .18, .42, material(0x172b3a, .45, .55));
+  box(0, -0.82, 29.5, 96, .18, .42, material(0x172b3a, .45, .55));
+  box(-46.5, -0.82, -2.5, .42, .18, 64, material(0x172b3a, .45, .55));
+  box(46.5, -0.82, -2.5, .42, .18, 64, material(0x172b3a, .45, .55));
+  const hullGlow = new THREE.MeshBasicMaterial({ color: 0x287b9b });
+  box(0, -0.7, -34.5, 94, .035, .08, hullGlow);
+  box(0, -0.7, 29.5, 94, .035, .08, hullGlow);
   for (const h of HALL_DEFS) buildRect(h, false);
   for (const r of ROOM_DEFS) buildRect(r, true);
   for (const v of VENTS) {
