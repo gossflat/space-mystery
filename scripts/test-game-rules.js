@@ -60,6 +60,9 @@ impostor.trigger('eliminatePlayer', 'p2');
 assert.ok(bodyOwner.outbound.some(x => x.event === 'playerEliminated'));
 impostor.trigger('useVent', 'medbay');
 assert.ok(impostor.outbound.some(x => x.event === 'ventMoved' && x.payload?.inVent === true));
+impostor.trigger('useVent', 'medbay');
+assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y }, { x: -34, y: 15 },
+  'vent travel must synchronize room coordinates for the next match');
 
 impostor.trigger('eliminatePlayer', 'p3');
 assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Нельзя убивать из вентиляции'));
