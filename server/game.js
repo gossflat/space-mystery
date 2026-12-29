@@ -225,7 +225,7 @@ function completeTask(socket, taskId) {
     player.moveBudget = 1.1;
     player.lastMoveAt = Date.now();
     player.ventId = target.id;
-    io.to(code).emit('ventMoved', { id: player.id, ventId: target.id, inVent: true });
+    io.to(code).emit('ventMoved', { id: player.id, ventId: target.id, inVent: true, x: target.x, y: target.y });
     broadcast(code, match);
     return;
   }
@@ -239,7 +239,7 @@ function completeTask(socket, taskId) {
   player.y = vent.y;
   player.moveBudget = 1.1;
   player.lastMoveAt = Date.now();
-  io.to(code).emit('ventMoved', { id: player.id, ventId: vent.id, inVent: true });
+  io.to(code).emit('ventMoved', { id: player.id, ventId: vent.id, inVent: true, x: vent.x, y: vent.y });
   broadcast(code, match);
 }
 
@@ -256,7 +256,7 @@ function completeTask(socket, taskId) {
   }
   player.inVent = false;
   player.ventId = null;
-  io.to(code).emit('ventMoved', { id: player.id, ventId: null, inVent: false });
+  io.to(code).emit('ventMoved', { id: player.id, ventId: null, inVent: false, x: player.x, y: player.y });
   broadcast(code, match);
 }
 
@@ -479,7 +479,12 @@ function completeTask(socket, taskId) {
     broadcast(code, match);
   }
 
-  return { attach, updatePosition, removePlayer, isMatchActive };
+  function getPosition(socket) {
+    const player = matches.get(socket.data.roomCode)?.players.get(socket.id);
+    return player ? { x: player.x, y: player.y } : null;
+  }
+
+  return { attach, updatePosition, getPosition, removePlayer, isMatchActive };
 }
 
 module.exports = { createGameSystem };
