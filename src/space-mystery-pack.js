@@ -23,9 +23,9 @@ export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS }) {
     if(axis==='verticalX') m.rotation.y=Math.PI/2;
     return m;
   }
-  function light(x,y,z,color,intensity,distance) {
-    const l=new THREE.PointLight(color,intensity,distance,2); l.position.set(x,y,z); scene.add(l); lights.push(l); return l;
-  }
+  // Mobile-friendly emissive lighting: avoid dozens of per-pixel point lights on Android.
+  // Return a tiny animation handle so existing reactor pulse animation remains intact.
+  function light(x,y,z,color,intensity,distance) { return { intensity, color, distance }; }
   function panel(x,y,z,w,h,d,accent=cyan) {
     box(x,y,z,w,h,d,rubber);
     box(x,y+h*.08,z-d*.51,w*.88,h*.72,.045,hull);
