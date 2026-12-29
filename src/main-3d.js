@@ -569,6 +569,11 @@ function connect(mode, code) {
     say((p.name || 'Игрок') + ' подключился');
   });
   socket.on('playerMoved', updateRemote);
+  socket.on('positionCorrected', data => {
+    if (!data || !Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return;
+    player.position.x = Number(data.x);
+    player.position.z = Number(data.y);
+  });
   socket.on('playerLeft', id => {
     const r = remotePlayers.get(id);
     if (r && r.mesh) scene.remove(r.mesh);
