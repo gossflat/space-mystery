@@ -1,0 +1,81 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { createGameSystem } = require('../server/game');
+
+const code = 'UNIT01';
+const sockets = new Map();
+const room = new Map([
+  ['p0', { id: 'p0', name: 'Host', color: 1, x: 0, y: -25 }],
+  ['p1', { id: 'p1', name: 'VentTest', color: 2, x: -16, y: -20 }],
+  ['p2', { id: 'p2', name: 'BodyTest', color: 3, x: -16, y: -20 }],
+  ['p3', { id: 'p3', name: 'CrewTest', color: 4, x: 0, y: -22 }]
+]);
+room.maxPlayers = 4;
+
+function makeSocket(id) {
+  return {
+    id, data: { roomCode: code }, handlers: new Map(), outbound: [],
+    on(event, handler) {
+      const list = this.handlers.get(event) || [];
+      list.push(handler);
+      this.handlers.set(event, list);
+    },
+    emit(event, payload) { this.outbound.push({ event, payload }); },
+    trigger(event, ...args) {
+      for (const handler of this.handlers.get(event) || []) handler(...args);
+    },
+    to(target) {
+      return { emit: (event, payload) => {
+        for (const socket of sockets.values()) {
+          if (socket.id !== id && target === code) socket.emit(event, payload);
+        }
+      }};
+    }
+  };
+}
+for (const id of room.keys()) sockets.set(id, makeSocket(id));
+const io = { to(target) { return { emit(event, payload) {
+  const recipients = target === code ? [...sockets.values()] : [sockets.get(target)].filter(Boolean);
+  for (const socket of recipients) socket.emit(event, payload);
+}}; }};
+const rooms = new Map([[code, room]]);
+const game = createGameSystem(io, rooms);
+for (const socket of sockets.values()) game.attach(socket);
+
+const originalRandom = Math.random;
+Math.random = () => 0;
+try { sockets.get('p0').trigger('startGame'); }
+finally { Math.random = originalRandom; }
+
+const host = sockets.get('p0');
+const impostor = sockets.get('p1');
+const bodyOwner = sockets.get('p2');
+assert.equal(impostor.outbound.find(x => x.event === 'roleAssigned')?.payload?.role, 'impostor');
+
+assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false);
+assert.deepEqual(game.getPosition(host), { x: 0, y: -25 });
+assert.equal(game.updatePosition(host, { x: 0.3, y: -25 }), true);
+
+impostor.trigger('eliminatePlayer', 'p2');
+assert.ok(bodyOwner.outbound.some(x => x.event === 'playerEliminated'));
+impostor.trigger('useVent', 'medbay');
+assert.ok(impostor.outbound.some(x => x.event === 'ventMoved' && x.payload?.inVent === true));
+
+impostor.trigger('eliminatePlayer', 'p3');
+assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Нельзя убивать из вентиляции'));
+impostor.trigger('reportBody', 'p2');
+assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Нельзя сообщить об этом теле'));
+
+host.trigger('callMeeting');
+assert.ok(impostor.outbound.some(x => x.event === 'ventMoved' && x.payload?.inVent === false && x.payload?.ventId === null));
+assert.ok(host.outbound.some(x => x.event === 'meetingStarted'));
+for (const id of ['p0', 'p1', 'p3']) sockets.get(id).trigger('castVote', 'skip');
+assert.ok(host.outbound.some(x => x.event === 'meetingEnded'));
+
+impostor.trigger('useVent', 'medbay');
+const beforeEnd = impostor.outbound.filter(x => x.event === 'ventMoved').length;
+game.removePlayer(host);
+const afterEndEvents = impostor.outbound.filter(x => x.event === 'ventMoved');
+assert.ok(afterEndEvents.length > beforeEnd && afterEndEvents.at(-1).payload?.inVent === false);
+
+console.log('PASS: anti-teleport, normal movement, vent kill/report restrictions, meeting eject, match-end eject');
