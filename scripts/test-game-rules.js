@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { createGameSystem } = require('../server/game');
-const { findGridPath } = require('../shared/map-geometry.cjs');
+const { findGridPath, isWalkablePath } = require('../shared/map-geometry.cjs');
 
 const code = 'UNIT01';
 const sockets = new Map();
@@ -48,6 +48,13 @@ Math.random = () => 0;
 try { sockets.get('p0').trigger('startGame'); }
 finally { Math.random = originalRandom; }
 
+assert.ok(findGridPath({ x: 0, y: -22 }, { x: -36, y: 12 }),
+  'the map must provide a route from Cafeteria to Electrical');
+assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: 8, y: -25 }), true,
+  'movement inside Cafeteria should remain walkable');
+assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: -16, y: -17 }), false,
+  'a direct segment through a wall must be rejected even when both ends are walkable');
+
 const host = sockets.get('p0');
 const impostor = sockets.get('p1');
 const bodyOwner = sockets.get('p2');
@@ -66,7 +73,7 @@ function walk(socket, targetX, targetY) {
       const distance = Math.hypot(dx, dy);
       const step = Math.min(0.5, distance);
       pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
-      assert.equal(game.updatePosition(socket, pos), true, 'legitimate corridor movement must be accepted');
+      assert.equal(game.updatePosition(socket, pos), true, 'legitimate corridor movement must be accepted at ' + JSON.stringify(pos));
     }
   }
 }
