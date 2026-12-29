@@ -112,7 +112,7 @@ scene.background = new THREE.Color(0x071018);
 scene.fog = new THREE.Fog(0x071018, 62, 130);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 200);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false, depth: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -469,13 +469,20 @@ function roomBox(r) {
   box(x, 2.6, z + d / 2 - .32, w - 1.2, .12, .12, new THREE.MeshBasicMaterial({ color: glow }));
 
   const ribMat = material(0x2c3b47, .85, .2);
+  // Decorative ribs must never intrude into a doorway's clear opening.
+  const northOpen = doors.includes('N') && doorHasHall(r, 'N');
+  const southOpen = doors.includes('S') && doorHasHall(r, 'S');
+  const eastOpen = doors.includes('E') && doorHasHall(r, 'E');
+  const westOpen = doors.includes('W') && doorHasHall(r, 'W');
   for (let dx = -w / 2 + 2.5; dx < w / 2 - .5; dx += 2.5) {
-    box(x + dx, 2.1, z - d / 2 + .3, .16, 4.2, .14, ribMat);
-    box(x + dx, 2.1, z + d / 2 - .3, .16, 4.2, .14, ribMat);
+    const inDoor = Math.abs(dx) < 1.55;
+    if (!(northOpen && inDoor)) box(x + dx, 2.1, z - d / 2 + .3, .16, 4.2, .14, ribMat);
+    if (!(southOpen && inDoor)) box(x + dx, 2.1, z + d / 2 - .3, .16, 4.2, .14, ribMat);
   }
   for (let dz = -d / 2 + 2.5; dz < d / 2 - .5; dz += 2.5) {
-    box(x - w / 2 + .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
-    box(x + w / 2 - .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
+    const inDoor = Math.abs(dz) < 1.55;
+    if (!(westOpen && inDoor)) box(x - w / 2 + .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
+    if (!(eastOpen && inDoor)) box(x + w / 2 - .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
   }
   box(x, 4.42, z - d / 2 + .3, w - 1, .12, .12, material(0x344956));
   box(x, 4.42, z + d / 2 - .3, w - 1, .12, .12, material(0x344956));
@@ -545,12 +552,11 @@ function decorateRoom(r) {
     }
     box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x3f5546 }));
   } else if (n.includes('склад')) {
-    for (let dx = -4; dx <= 4; dx += 2.2) {
-      for (let dz = -4; dz <= 4; dz += 2.2) {
-        if (Math.abs(dx) < 1.6 && Math.abs(dz) < 1.6) continue;
-        crate(x + dx, z + dz);
-      }
-    }
+    // Keep the central cross and a wide route between all three entrances open.
+    for (const [dx, dz] of [
+      [-4.1,-4.1], [4.1,-4.1], [-4.1,4.1], [4.1,4.1],
+      [-4.1,0], [4.1,0]
+    ]) crate(x + dx, z + dz);
   } else if (n.includes('оруж')) {
     for (const dx of [-2.6, 2.6]) {
       box(x + dx, .75, z - d * .3, 2.0, .3, 1.3, material(0x3d5a6e), true, 1.8, 1.1);
