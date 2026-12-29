@@ -154,9 +154,14 @@ io.on('connection', socket => {
     const room = rooms.get(pending.code);
     const oldPlayer = room?.get(pending.oldId);
     if (room && oldPlayer) {
-      room.delete(pending.oldId);
       const restoredPlayer = { ...oldPlayer, id: socket.id };
-      room.set(socket.id, restoredPlayer);
+      // Replace the map key in-place so a reconnecting host keeps room ownership/order.
+      const roomEntries = [...room.entries()];
+      room.clear();
+      for (const [id, player] of roomEntries) {
+        room.set(id === pending.oldId ? socket.id : id,
+          id === pending.oldId ? restoredPlayer : player);
+      }
       socket.data.roomCode = pending.code;
       socket.join(pending.code);
       const resume = game.rebindPlayer(pending.code, pending.oldId, socket);
