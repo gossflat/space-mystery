@@ -95,15 +95,17 @@ const colliders = [];
 function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   const geometry = new THREE.BoxGeometry(w, h, d);
   const uv = geometry.attributes.uv;
-  const faceScale = [[d/2.2,h/2.2],[d/2.2,h/2.2],[w/2.2,d/2.2],[w/2.2,d/2.2],[w/2.2,h/2.2],[w/2.2,h/2.2]];
-  for (let face = 0; face < 6; face++) {
-    const [su, sv] = faceScale[face];
-    for (let v = 0; v < 4; v++) {
-      const i = face * 4 + v;
-      uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+  if (mat && mat.userData && mat.userData.tileWorldUV) {
+    const faceScale = [[d/2.2,h/2.2],[d/2.2,h/2.2],[w/2.2,d/2.2],[w/2.2,d/2.2],[w/2.2,h/2.2],[w/2.2,h/2.2]];
+    for (let face = 0; face < 6; face++) {
+      const [su, sv] = faceScale[face];
+      for (let v = 0; v < 4; v++) {
+        const i = face * 4 + v;
+        uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+      }
     }
+    uv.needsUpdate = true;
   }
-  uv.needsUpdate = true;
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true; mesh.receiveShadow = true;
