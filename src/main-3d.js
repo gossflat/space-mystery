@@ -1,4 +1,5 @@
 import { installFullMapPack } from './space-mystery-pack.js';
+import { createShipSurfaces } from './space-mystery-surfaces.js';
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
 
@@ -85,7 +86,8 @@ sun.castShadow = true;
 scene.add(sun);
 
 const material = (color, roughness = .8, metalness = .1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-const wallMat = material(0x5a7184);
+const shipSurfaces = createShipSurfaces(THREE);
+const wallMat = shipSurfaces.wall;
 const trimMat = material(0x49bde3, .4, .5);
 const darkMat = material(0x1d2d3a);
 const colliders = [];
@@ -298,7 +300,7 @@ function addRoomSign(r) {
 function buildRect(r, isRoom) {
   const R = rectOf(r);
   const floorCol = isRoom ? new THREE.Color(r.accent).offsetHSL(0, 0.05, 0.06).getHex() : 0x243442;
-  box(r.x, -.25, r.z, r.w, .5, r.d, material(floorCol, .48, .24));
+  box(r.x, -.25, r.z, r.w, .5, r.d, shipSurfaces.floor(floorCol));
   const lineCol = isRoom ? new THREE.Color(r.accent).offsetHSL(0, 0.2, 0.25).getHex() : 0x3a7a94;
   for (let i = -1; i <= 1; i++) box(r.x, .012, r.z + i * (r.d / 4), r.w - 2, .02, .1, new THREE.MeshBasicMaterial({ color: lineCol }));
   // Subtle floor inlays make rooms and corridors read as a designed spaceship interior.
@@ -316,7 +318,7 @@ function buildRect(r, isRoom) {
     else wallLine(false, R.x1, R.z0, R.z1, ops);
   }
 
-  box(r.x, WALL_H + .12, r.z, r.w + .1, .16, r.d + .1, material(0x0c1620, .95, .05));
+  box(r.x, WALL_H + .12, r.z, r.w + .1, .16, r.d + .1, shipSurfaces.ceiling);
   const lightMat = new THREE.MeshBasicMaterial({ color: 0xbfeaff });
   if (r.w >= r.d) {
     for (let dx = -r.w / 2 + 2; dx <= r.w / 2 - 2; dx += 4) box(r.x + dx, WALL_H + .02, r.z, 1.2, .04, .3, lightMat);
@@ -492,7 +494,7 @@ let socket = null, myId = null, myRole = 'crew', matchStarted = false;
 let roomPlayers = [], isRoomHost = false, currentRoomCode = '';
 let assignedTasks = [], completedTasks = 0, totalTasks = 0;
 let gameState = null, currentTask = null, ventId = null;
-let lastMove = 0, cameraYaw = 0, cameraPitch = 0.55, cameraDistance = 5.8;
+let lastMove = 0, cameraYaw = 0, cameraPitch = 0.82, cameraDistance = 8.8;
 let scanTimer = null, cardTimer = null;
 let joystick = { x: 0, y: 0 };
 let jumpY = 0, jumpVel = 0, isJumping = false;
@@ -1232,7 +1234,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (pointers.size === 2) {
     const pts = [...pointers.values()];
     const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-    if (pinchDist > 0) cameraDistance = THREE.MathUtils.clamp(cameraDistance - (d - pinchDist) * 0.02, 3.2, 7.5);
+    if (pinchDist > 0) cameraDistance = THREE.MathUtils.clamp(cameraDistance - (d - pinchDist) * 0.02, 5.0, 13.5);
     pinchDist = d;
     return;
   }
@@ -1240,13 +1242,13 @@ renderer.domElement.addEventListener('pointermove', e => {
     const dx = e.clientX - cameraDrag.x, dy = e.clientY - cameraDrag.y;
     cameraDrag.x = e.clientX; cameraDrag.y = e.clientY;
     cameraYaw -= dx * 0.008;
-    cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.24, 0.62);
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.42, 1.05);
   }
 });
 const relPtr = e => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchDist = 0; if (pointers.size === 0) cameraDrag = null; };
 renderer.domElement.addEventListener('pointerup', relPtr);
 renderer.domElement.addEventListener('pointercancel', relPtr);
-renderer.domElement.addEventListener('wheel', e => { cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * .015, 3.2, 7.5); }, { passive: true });
+renderer.domElement.addEventListener('wheel', e => { cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * .015, 5.0, 13.5); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 /* ===== МИНИКАРТА ===== */
@@ -1451,7 +1453,7 @@ function animate() {
   }
   const cx = target.x + dirX * dist;
   const cz = target.z + dirZ * dist;
-  const cy = Math.min(4.25, .85 + Math.tan(cameraPitch) * dist);
+  const cy = Math.min(10.5, .85 + Math.tan(cameraPitch) * dist);
   camera.position.lerp(new THREE.Vector3(cx, Math.max(1.5, cy), cz), .28);
   camera.lookAt(target);
 
