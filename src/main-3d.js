@@ -554,8 +554,7 @@ function decorateRoom(r) {
   } else if (n.includes('склад')) {
     // Keep the central cross and a wide route between all three entrances open.
     for (const [dx, dz] of [
-      [-4.1,-4.1], [4.1,-4.1], [-4.1,4.1], [4.1,4.1],
-      [-4.1,0], [4.1,0]
+      [-4.1,-4.1], [4.1,-4.1], [-4.1,4.1], [4.1,4.1]
     ]) crate(x + dx, z + dz);
   } else if (n.includes('оруж')) {
     for (const dx of [-2.6, 2.6]) {
