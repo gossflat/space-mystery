@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
 import { installTestAgent } from './test-agent.js';
+import mapData from '../shared/map-data.json';
+const ROOM_DEFS = mapData.rooms;
+const HALL_DEFS = mapData.halls;
 
 document.body.style.cssText =
   'margin:0;overflow:hidden;background:#030916;color:white;font-family:Arial,sans-serif;touch-action:none';
@@ -290,37 +293,6 @@ function crate(x, z) {
   box(x, .57, z, 1.27, 1.12, .12, material(0xb08a58));
 }
 
-const ROOM_DEFS = [
-  { x: 0, z: -25, w: 18, d: 14, name: 'КАФЕТЕРИЙ', accent: 0x1b2c36, doors: ['S','W','E'] },
-  { x: -16, z: -17, w: 9, d: 10, name: 'МЕДБЛОК', accent: 0x173c34, doors: ['N','S'] },
-  { x: -27, z: -24.5, w: 10, d: 11, name: 'ВЕРХНИЙ ДВИГАТЕЛЬ', accent: 0x3a2a1d, doors: ['E','S'] },
-  { x: 16, z: -24, w: 10, d: 8, name: 'ОРУЖЕЙНАЯ', accent: 0x352127, doors: ['W','S'] },
-  { x: 23, z: -4, w: 10, d: 10, name: 'НАВИГАЦИЯ', accent: 0x172f42, doors: ['W'] },
-  { x: -36, z: -4, w: 10, d: 14, name: 'РЕАКТОР', accent: 0x3d1b1b, doors: ['N','S'] },
-  { x: -20, z: -2, w: 8, d: 7, name: 'БЕЗОПАСНОСТЬ', accent: 0x17353e, doors: ['E'] },
-  { x: -7.5, z: 1, w: 11, d: 8, name: 'АДМИНИСТРАЦИЯ', accent: 0x17353e, doors: ['W','E','S'] },
-  { x: 0, z: 14, w: 14, d: 14, name: 'СКЛАД', accent: 0x332a20, doors: ['N','W','S'] },
-  { x: -36, z: 12, w: 10, d: 10, name: 'ЭЛЕКТРИКА', accent: 0x363217, doors: ['E'] },
-  { x: -27, z: 25, w: 10, d: 10, name: 'НИЖНИЙ ДВИГАТЕЛЬ', accent: 0x3a2a1d, doors: ['N','E'] },
-  { x: 17, z: 23, w: 10, d: 9, name: 'ЩИТЫ', accent: 0x292044, doors: ['N','W'] },
-  { x: 22, z: 10, w: 8, d: 7, name: 'СВЯЗЬ', accent: 0x162742, doors: ['W'] }
-];
-
-const HALL_DEFS = [
-  { x: -15.5, z: -24.5, w: 13, d: 5 },
-  { x: 10, z: -24.5, w: 2, d: 4 },
-  { x: 0, z: -5.5, w: 4, d: 25 },
-  { x: -16, z: -4.5, w: 4, d: 15 },
-  { x: -13.5, z: 1, w: 3, d: 4 },
-  { x: -4.75, z: 5, w: 5.5, d: 3 },
-  { x: 16, z: -0.25, w: 4, d: 40 },
-  { x: -27, z: 0.5, w: 4, d: 39 },
-  { x: -32.5, z: -11, w: 7, d: 4 },
-  { x: -32.5, z: 3, w: 7, d: 4 },
-  { x: -30, z: 12, w: 2, d: 4 },
-  { x: -17, z: 14, w: 20, d: 4 },
-  { x: -5, z: 23, w: 34, d: 4 }
-];
 
 const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
 
