@@ -98,6 +98,10 @@ function bindEvents(agent, shared) {
   s.on('gameError', message => {
     agent.errors.push(String(message));
     shared.rejectedActions++;
+    if (message === 'Подойди ближе к терминалу') shared.proximityChecks.task = true;
+    if (message === 'Подойди ближе к игроку') shared.proximityChecks.kill = true;
+    if (message === 'Подойди к месту саботажа') shared.proximityChecks.sabotageFix = true;
+    if (message === 'Подойди к телу') shared.proximityChecks.bodyReport = true;
   });
   s.on('taskCompleted', () => count(agent, 'taskCompleted'));
   s.on('playerEliminated', () => count(agent, 'sawElimination'));
@@ -122,7 +126,8 @@ function bindEvents(agent, shared) {
 async function setupRound(round) {
   const shared = {
     stateUpdates: 0, rejectedActions: 0, endings: 0,
-    disconnects: [], gameEnded: null, lastState: null, meetingCycles: 0
+    disconnects: [], gameEnded: null, lastState: null, meetingCycles: 0,
+    proximityChecks: { task: false, kill: false, sabotageFix: false, bodyReport: false }
   };
   const agents = await Promise.all(
     Array.from({ length: AGENT_COUNT }, (_, i) => connectAgent(i, round))
@@ -275,13 +280,61 @@ async function runAgent(agent, shared, endAt) {
   }
 }
 
-async function runInvalidChecks(agent) {
-  // These intentionally invalid requests verify that the server rejects bad input.
-  agent.socket.emit('completeTask', '__invalid_task__');
-  agent.socket.emit('sabotage', '__invalid_sabotage__');
-  agent.socket.emit('useVent', '__invalid_vent__');
-  agent.socket.emit('reportBody', '__missing_body__');
-  count(agent, 'invalidInputBatch');
+async function runInvalidChecks(agents, shared, initialState) {
+  // Malformed IDs must be rejected.
+  const host = agents[0];
+  host.socket.emit('completeTask', '__invalid_task__');
+  host.socket.emit('sabotage', '__invalid_sabotage__');
+  host.socket.emit('useVent', '__invalid_vent__');
+  host.socket.emit('reportBody', '__missing_body__');
+  count(host, 'invalidInputBatch');
+
+  const crew = agents.filter(a => a.role === 'crew');
+  const impostor = agents.find(a => a.role === 'impostor');
+  if (!crew.length || !impostor) throw new Error('Role assignment did not produce crew and impostor');
+
+  // A task must not be completable from the cafeteria spawn point.
+  const taskOwner = crew[0];
+  const farTask = taskOwner.tasks
+    .map(t => TASKS.find(x => x.id === t.id))
+    .filter(Boolean)
+    .sort((a, b) => Math.hypot(b.x, b.y + 22) - Math.hypot(a.x, a.y + 22))[0];
+  if (farTask) {
+    taskOwner.socket.emit('completeTask', farTask.id);
+    count(taskOwner, 'farTaskAttempt');
+    await sleep(120);
+  }
+
+  // A distant kill must fail; the same kill at contact distance should create a body.
+  const target = crew.find(a => a !== taskOwner) || taskOwner;
+  const targetState = initialState.players.find(p => p.id === target.socket.id);
+  move(impostor, 30, 30);
+  impostor.socket.emit('eliminatePlayer', target.socket.id);
+  count(impostor, 'farKillAttempt');
+  await sleep(120);
+  move(impostor, targetState?.x ?? 0, targetState?.y ?? -22);
+  impostor.socket.emit('eliminatePlayer', target.socket.id);
+  impostor.killSent = true;
+  count(impostor, 'nearKillSetupAttempt');
+  await sleep(160);
+
+  // Sabotage repair must require proximity to the actual repair point.
+  impostor.socket.emit('sabotage', 'reactor');
+  impostor.sabotageSent = true;
+  count(impostor, 'sabotageSetupAttempt');
+  await sleep(160);
+  const reporter = crew.find(a => a !== target) || taskOwner;
+  move(reporter, 30, 30);
+  reporter.socket.emit('fixSabotage', 'reactor');
+  count(reporter, 'farSabotageFixAttempt');
+  await sleep(120);
+
+  // Body reporting must also require proximity; then report it from beside the body.
+  move(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
+  reporter.socket.emit('reportBody', target.socket.id);
+  reporter.reportSent.add(target.socket.id);
+  count(reporter, 'nearBodyReportSetupAttempt');
+  await sleep(160);
 }
 
 async function runRound(round) {
@@ -289,7 +342,7 @@ async function runRound(round) {
   const startedAt = Date.now();
   const endAt = startedAt + DURATION_MS;
 
-  await runInvalidChecks(agents[0]);
+  await runInvalidChecks(agents, shared, initialState);
   const runners = agents.map(agent => runAgent(agent, shared, endAt));
   await Promise.all(runners);
   await sleep(500);
@@ -312,6 +365,8 @@ async function runRound(round) {
     rejectedActions: shared.rejectedActions,
     gameEndEvents: shared.endings,
     meetingCycles: shared.meetingCycles,
+    proximityChecks: shared.proximityChecks,
+    proximityChecksPassed: Object.values(shared.proximityChecks).every(Boolean),
     gameEnd: shared.gameEnded,
     disconnects: shared.disconnects,
     agentActions: agents.map(a => ({
@@ -353,7 +408,8 @@ async function runRound(round) {
       completedRounds: reports.filter(r => !r.fatalError).length,
       failedRounds: reports.filter(r => r.fatalError).length,
       stateUpdates: reports.reduce((n, r) => n + (r.stateUpdates || 0), 0),
-      rejectedActions: reports.reduce((n, r) => n + (r.rejectedActions || 0), 0)
+      rejectedActions: reports.reduce((n, r) => n + (r.rejectedActions || 0), 0),
+      failedProximityChecks: reports.reduce((n, r) => n + (r.proximityChecksPassed === false ? 1 : 0), 0)
     }
   };
   const fs = require('fs');
@@ -364,7 +420,7 @@ async function runRound(round) {
   fs.writeFileSync(outFile, JSON.stringify(output, null, 2));
   console.log('Report saved:', outFile);
   console.log(JSON.stringify(output, null, 2));
-  if (output.totals.failedRounds > 0) process.exitCode = 1;
+  if (output.totals.failedRounds > 0 || output.totals.failedProximityChecks > 0) process.exitCode = 1;
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
