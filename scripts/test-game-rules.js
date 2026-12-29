@@ -122,8 +122,11 @@ assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === '
 host.trigger('callMeeting');
 assert.ok(impostor.outbound.some(x => x.event === 'ventMoved' && x.payload?.inVent === false && x.payload?.ventId === null));
 assert.ok(host.outbound.some(x => x.event === 'meetingStarted'));
-for (const id of ['p0', 'p1', 'p3']) sockets.get(id).trigger('castVote', 'skip');
-assert.ok(host.outbound.some(x => x.event === 'meetingEnded'));
+host.trigger('castVote', 'skip');
+impostor.trigger('castVote', 'skip');
+game.removePlayer(sockets.get('p3'));
+assert.ok(host.outbound.some(x => x.event === 'meetingEnded'),
+  'a meeting must finish when a disconnected player was the only missing voter');
 
 const beforeReenter = impostor.outbound.filter(x => x.event === 'ventMoved').length;
 impostor.trigger('useVent', 'electrical');
@@ -132,7 +135,6 @@ assert.ok(afterReenter.length > beforeReenter && afterReenter.at(-1).payload?.in
   'impostor should be able to re-enter the electrical vent after the meeting');
 const beforeEnd = impostor.outbound.filter(x => x.event === 'ventMoved').length;
 game.removePlayer(host);
-game.removePlayer(sockets.get('p3'));
 assert.ok(impostor.outbound.some(x => x.event === 'gameEnded'),
   'removing enough crew should end the match');
 const afterEndEvents = impostor.outbound.filter(x => x.event === 'ventMoved');
