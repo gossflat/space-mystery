@@ -80,6 +80,29 @@ function connectAgent(index, round) {
   });
 }
 
+function expectEvent(socket, event, trigger, timeout = 2500) {
+  const pending = waitFor(socket, event, timeout);
+  trigger();
+  return pending;
+}
+
+function expectError(agent, event, payload, expected, timeout = 2500) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      agent.socket.off('gameError', handler);
+      reject(new Error(agent.name + ' expected server rejection: ' + expected));
+    }, timeout);
+    const handler = message => {
+      if (message !== expected) return;
+      clearTimeout(timer);
+      agent.socket.off('gameError', handler);
+      resolve(message);
+    };
+    agent.socket.on('gameError', handler);
+    agent.socket.emit(event, payload);
+  });
+}
+
 function count(agent, action) {
   agent.actions[action] = (agent.actions[action] || 0) + 1;
 }
@@ -127,7 +150,15 @@ async function setupRound(round) {
   const shared = {
     stateUpdates: 0, rejectedActions: 0, endings: 0,
     disconnects: [], gameEnded: null, lastState: null, meetingCycles: 0,
-    proximityChecks: { task: false, kill: false, sabotageFix: false, bodyReport: false }
+    proximityChecks: { task: false, kill: false, sabotageFix: false, bodyReport: false },
+    regressionChecks: {
+      roomCapacity: false, nonHostStartBlocked: false, testLaunchRequiresSolo: false,
+      crewCannotSabotage: false, crewCannotVent: false, crewCannotKill: false,
+      impostorCannotTask: false, duplicateTaskBlocked: false, duplicateVoteBlocked: false,
+      deadPlayerCannotVote: false, duplicateBodyReportBlocked: false,
+      farVentBlocked: false, validVentWorks: false, validSabotageRepairWorks: false,
+      movementClamped: false
+    }
   };
   const agents = await Promise.all(
     Array.from({ length: AGENT_COUNT }, (_, i) => connectAgent(i, round))
@@ -148,6 +179,22 @@ async function setupRound(round) {
   }
 
   if (roomData.players?.length > 10) throw new Error('Room exceeded 10 players');
+
+  const probe = await connectAgent(10, round);
+  const fullRoomError = waitFor(probe.socket, 'roomError');
+  probe.socket.emit('joinRoom', { code, name: 'QA-OVERFLOW' });
+  const [fullRoomMessage] = await fullRoomError;
+  shared.regressionChecks.roomCapacity = fullRoomMessage === 'Комната заполнена';
+  probe.socket.disconnect();
+
+  const nonHostStart = await expectError(agents[1], 'startGame', undefined,
+    'Запустить матч может только создатель комнаты');
+  shared.regressionChecks.nonHostStartBlocked = nonHostStart === 'Запустить матч может только создатель комнаты';
+
+  const soloOnly = await expectError(host, 'startTestGame', undefined,
+    'Тестовый запуск доступен только одному игроку');
+  shared.regressionChecks.testLaunchRequiresSolo = soloOnly === 'Тестовый запуск доступен только одному игроку';
+
   const started = waitFor(host.socket, 'gameStarted');
   host.socket.emit('startGame');
   const [initialState] = await started;
@@ -281,65 +328,116 @@ async function runAgent(agent, shared, endAt) {
 }
 
 async function runInvalidChecks(agents, shared, initialState) {
-  // Malformed IDs must be rejected.
   const host = agents[0];
+  const crew = agents.filter(a => a.role === 'crew');
+  const impostors = agents.filter(a => a.role === 'impostor');
+  const impostor = impostors[0];
+  if (!crew.length || !impostor) throw new Error('Role assignment did not produce crew and impostor');
+
+  // Reject malformed IDs and role-forbidden actions.
   host.socket.emit('completeTask', '__invalid_task__');
   host.socket.emit('sabotage', '__invalid_sabotage__');
   host.socket.emit('useVent', '__invalid_vent__');
   host.socket.emit('reportBody', '__missing_body__');
   count(host, 'invalidInputBatch');
 
-  const crew = agents.filter(a => a.role === 'crew');
-  const impostor = agents.find(a => a.role === 'impostor');
-  if (!crew.length || !impostor) throw new Error('Role assignment did not produce crew and impostor');
+  const crewSabotage = await expectError(crew[0], 'sabotage', 'lights', 'Саботаж доступен только предателю');
+  shared.regressionChecks.crewCannotSabotage = crewSabotage === 'Саботаж доступен только предателю';
+  const crewVent = await expectError(crew[0], 'useVent', 'medbay', 'Только предатель может использовать вентиляцию');
+  shared.regressionChecks.crewCannotVent = crewVent === 'Только предатель может использовать вентиляцию';
+  const crewKill = await expectError(crew[0], 'eliminatePlayer', impostor.socket.id, 'Только предатель может убивать');
+  shared.regressionChecks.crewCannotKill = crewKill === 'Только предатель может убивать';
+  const impostorTask = await expectError(impostor, 'completeTask', 'wires', 'Задания доступны только живому экипажу');
+  shared.regressionChecks.impostorCannotTask = impostorTask === 'Задания доступны только живому экипажу';
 
-  // A task must not be completable from the cafeteria spawn point.
+  // Complete one assigned task correctly, then ensure it cannot be completed twice.
   const taskOwner = crew[0];
-  const farTask = taskOwner.tasks
-    .map(t => TASKS.find(x => x.id === t.id))
-    .filter(Boolean)
-    .sort((a, b) => Math.hypot(b.x, b.y + 22) - Math.hypot(a.x, a.y + 22))[0];
-  if (farTask) {
-    taskOwner.socket.emit('completeTask', farTask.id);
-    count(taskOwner, 'farTaskAttempt');
-    await sleep(120);
-  }
+  const assignedTask = taskOwner.tasks.map(t => TASKS.find(x => x.id === t.id)).find(Boolean);
+  if (!assignedTask) throw new Error('Crew agent has no known assigned task');
+  move(taskOwner, assignedTask.x, assignedTask.y);
+  await sleep(100);
+  await expectEvent(taskOwner.socket, 'taskCompleted',
+    () => taskOwner.socket.emit('completeTask', assignedTask.id));
+  const duplicateTask = await expectError(taskOwner, 'completeTask', assignedTask.id, 'Задание уже выполнено');
+  shared.regressionChecks.duplicateTaskBlocked = duplicateTask === 'Задание уже выполнено';
+  taskOwner.completed.add(assignedTask.id);
 
-  // A distant kill must fail; the same kill at contact distance should create a body.
+  // A far-away vent request must fail; a nearby request must work.
+  move(impostor, 30, 30);
+  const farVent = await expectError(impostor, 'useVent', 'medbay', 'Подойди ближе к люку');
+  shared.regressionChecks.farVentBlocked = farVent === 'Подойди ближе к люку';
+  const vent = VENTS[0];
+  move(impostor, vent.x, vent.y);
+  await expectEvent(impostor.socket, 'ventMoved',
+    () => impostor.socket.emit('useVent', vent.id));
+  shared.regressionChecks.validVentWorks = true;
+  impostor.socket.emit('leaveVent');
+  await sleep(100);
+
+  // A distant kill must fail; then eliminate one crew player at contact distance.
   const target = crew.find(a => a !== taskOwner) || taskOwner;
   const targetState = initialState.players.find(p => p.id === target.socket.id);
   move(impostor, 30, 30);
-  impostor.socket.emit('eliminatePlayer', target.socket.id);
-  count(impostor, 'farKillAttempt');
-  await sleep(120);
+  const farKill = await expectError(impostor, 'eliminatePlayer', target.socket.id, 'Подойди ближе к игроку');
+  shared.proximityChecks.kill = farKill === 'Подойди ближе к игроку';
   move(impostor, targetState?.x ?? 0, targetState?.y ?? -22);
-  impostor.socket.emit('eliminatePlayer', target.socket.id);
+  await expectEvent(impostor.socket, 'playerEliminated',
+    () => impostor.socket.emit('eliminatePlayer', target.socket.id));
   impostor.killSent = true;
-  count(impostor, 'nearKillSetupAttempt');
-  await sleep(160);
+  count(impostor, 'killAttempt');
 
-  // Sabotage repair must require proximity to the actual repair point.
+  // Dead players cannot vote, even after a meeting is opened.
+  move(host, 0, -25);
+  await expectEvent(host.socket, 'meetingStarted',
+    () => host.socket.emit('callMeeting'));
+  const deadVote = await expectError(target, 'castVote', 'skip', 'Сейчас нельзя голосовать');
+  shared.regressionChecks.deadPlayerCannotVote = deadVote === 'Сейчас нельзя голосовать';
+
+  // Duplicate votes must be rejected; then finish the vote with all living clients.
+  const voters = agents.filter(a => a !== target);
+  const firstVoter = voters[0];
+  firstVoter.socket.emit('castVote', 'skip');
+  await sleep(100);
+  const duplicateVote = await expectError(firstVoter, 'castVote', 'skip', 'Ты уже проголосовал');
+  shared.regressionChecks.duplicateVoteBlocked = duplicateVote === 'Ты уже проголосовал';
+  for (const voter of voters.slice(1)) voter.socket.emit('castVote', 'skip');
+  await expectEvent(host.socket, 'meetingEnded', () => {
+    // The last vote may already have completed the meeting; if not, the remaining vote is sent above.
+  }).catch(async () => {
+    // Do not turn a missing meeting event into a false pass.
+    throw new Error('Meeting did not finish after all living agents voted');
+  });
+  await sleep(100);
+
+  // Start sabotage, reject a distant repair, then confirm a nearby repair succeeds.
+  const sabotageStarted = waitFor(host.socket, 'sabotageStarted');
   impostor.socket.emit('sabotage', 'reactor');
-  impostor.sabotageSent = true;
-  count(impostor, 'sabotageSetupAttempt');
-  await sleep(160);
+  await sabotageStarted;
   const reporter = crew.find(a => a !== target) || taskOwner;
   move(reporter, 30, 30);
-  reporter.socket.emit('fixSabotage', 'reactor');
-  count(reporter, 'farSabotageFixAttempt');
-  await sleep(120);
+  const farFix = await expectError(reporter, 'fixSabotage', 'reactor', 'Подойди к месту саботажа');
+  shared.proximityChecks.sabotageFix = farFix === 'Подойди к месту саботажа';
+  move(reporter, -36, -4);
+  await expectEvent(host.socket, 'sabotageFixed',
+    () => reporter.socket.emit('fixSabotage', 'reactor'));
+  shared.regressionChecks.validSabotageRepairWorks = true;
 
-  // A distant body report must fail before the valid nearby report.
-  reporter.socket.emit('reportBody', target.socket.id);
-  count(reporter, 'farBodyReportAttempt');
-  await sleep(120);
-
-  // Body reporting must also require proximity; then report it from beside the body.
+  // Body reporting must be local and one-time only.
+  move(reporter, 30, 30);
+  const farReport = await expectError(reporter, 'reportBody', target.socket.id, 'Подойди к телу');
+  shared.proximityChecks.bodyReport = farReport === 'Подойди к телу';
   move(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
-  reporter.socket.emit('reportBody', target.socket.id);
-  reporter.reportSent.add(target.socket.id);
-  count(reporter, 'nearBodyReportSetupAttempt');
-  await sleep(160);
+  await expectEvent(reporter.socket, 'meetingStarted',
+    () => reporter.socket.emit('reportBody', target.socket.id));
+  const duplicateReport = await expectError(reporter, 'reportBody', target.socket.id, 'Об этом теле уже сообщили');
+  shared.regressionChecks.duplicateBodyReportBlocked = duplicateReport === 'Об этом теле уже сообщили';
+
+  // Server clamps extreme coordinates instead of accepting out-of-map positions.
+  const observer = agents.find(a => a !== host && a !== target);
+  const movement = waitFor(observer.socket, 'playerMoved');
+  host.socket.emit('move', { x: 99999, y: -99999 });
+  const [moved] = await movement;
+  shared.regressionChecks.movementClamped = moved.id === host.socket.id && moved.x === 30 && moved.y === -31;
 }
 
 async function runRound(round) {
@@ -372,6 +470,8 @@ async function runRound(round) {
     meetingCycles: shared.meetingCycles,
     proximityChecks: shared.proximityChecks,
     proximityChecksPassed: Object.values(shared.proximityChecks).every(Boolean),
+    regressionChecks: shared.regressionChecks,
+    regressionChecksPassed: Object.values(shared.regressionChecks).every(Boolean),
     gameEnd: shared.gameEnded,
     disconnects: shared.disconnects,
     agentActions: agents.map(a => ({
@@ -414,7 +514,8 @@ async function runRound(round) {
       failedRounds: reports.filter(r => r.fatalError).length,
       stateUpdates: reports.reduce((n, r) => n + (r.stateUpdates || 0), 0),
       rejectedActions: reports.reduce((n, r) => n + (r.rejectedActions || 0), 0),
-      failedProximityChecks: reports.reduce((n, r) => n + (r.proximityChecksPassed === false ? 1 : 0), 0)
+      failedProximityChecks: reports.reduce((n, r) => n + (r.proximityChecksPassed === false ? 1 : 0), 0),
+      failedRegressionRounds: reports.reduce((n, r) => n + (r.regressionChecksPassed === false ? 1 : 0), 0)
     }
   };
   const fs = require('fs');
@@ -425,7 +526,8 @@ async function runRound(round) {
   fs.writeFileSync(outFile, JSON.stringify(output, null, 2));
   console.log('Report saved:', outFile);
   console.log(JSON.stringify(output, null, 2));
-  if (output.totals.failedRounds > 0 || output.totals.failedProximityChecks > 0) process.exitCode = 1;
+  if (output.totals.failedRounds > 0 || output.totals.failedProximityChecks > 0 ||
+      output.totals.failedRegressionRounds > 0) process.exitCode = 1;
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
