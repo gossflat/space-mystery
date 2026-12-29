@@ -8,7 +8,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "android": "npx cap sync android",
-    "server": "node server/server.js"
+    "server": "node server/server.js",
+    "test:agents": "node scripts/simulate-10-agents.js"
   },
   "keywords": [],
   "type": "commonjs",
