@@ -369,6 +369,22 @@ function buildRect(r, isRoom) {
   } else {
     for (let dz = -r.d / 2 + 2; dz <= r.d / 2 - 2; dz += 4) box(r.x, WALL_H + .02, r.z + dz, .3, .04, 1.2, lightMat);
   }
+  if (!isRoom) {
+    // Corridor ceiling crossbeams and recessed luminous strips add depth to the passageways.
+    const beamMat = material(0x526d80, .38, .72);
+    const stripMat = new THREE.MeshBasicMaterial({ color: 0x70dfff });
+    if (r.w >= r.d) {
+      for (let x = R.x0 + 2.4; x < R.x1 - 1.2; x += 4.8) {
+        box(x, WALL_H + .015, r.z, .14, .13, r.d - .3, beamMat);
+        box(x, WALL_H - .055, r.z, .055, .025, r.d - .55, stripMat);
+      }
+    } else {
+      for (let z = R.z0 + 2.4; z < R.z1 - 1.2; z += 4.8) {
+        box(r.x, WALL_H + .015, z, r.w - .3, .13, .14, beamMat);
+        box(r.x, WALL_H - .055, z, r.w - .55, .025, .055, stripMat);
+      }
+    }
+  }
   if (isRoom) {
     addRoomSign(r);
   }
