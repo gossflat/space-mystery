@@ -34,7 +34,7 @@ function shuffled(array) {
   return result;
 }
 
-function createGameSystem(io, rooms) {
+function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
   const matches = new Map();
 
   function error(socket, message) {
@@ -82,6 +82,7 @@ function createGameSystem(io, rooms) {
     if (match.botTimer) { clearInterval(match.botTimer); match.botTimer = null; }
     io.to(code).emit('gameEnded', { winner, reason });
     broadcast(code, match);
+    try { onRoomStateChange(); } catch {}
   }
 
   function checkWin(code, match) {
@@ -419,8 +420,8 @@ function completeTask(socket, taskId) {
     const y = Number(position?.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    player.x = Math.max(100, Math.min(1700, x));
-    player.y = Math.max(-800, Math.min(1950, y));
+    player.x = Math.max(-41, Math.min(30, x));
+    player.y = Math.max(-31, Math.min(30, y));
   }
 
   function removePlayer(socket) {
