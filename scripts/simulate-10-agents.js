@@ -70,7 +70,7 @@ function connectAgent(index, round) {
         actions: {}, completed: new Set(), meetingVoted: false,
         sabotageSent: false, killSent: false, ventSent: false,
         reportSent: new Set(), meetingCalled: false, lastMove: 0,
-        connected: true
+        connected: true, simPosition: { x: 0, y: -22 }, moveTarget: null, lastStepAt: 0
       });
     });
     socket.once('connect_error', err => {
@@ -115,6 +115,8 @@ function bindEvents(agent, shared) {
   });
   s.on('gameState', state => {
     agent.state = state;
+    const self = state.players?.find(p => p.id === agent.socket.id);
+    if (self && !agent.moveTarget) agent.simPosition = { x: self.x, y: self.y };
     shared.lastState = state;
     shared.stateUpdates++;
   });
@@ -157,7 +159,7 @@ async function setupRound(round) {
       impostorCannotTask: false, duplicateTaskBlocked: false, duplicateVoteBlocked: false,
       deadPlayerCannotVote: false, duplicateBodyReportBlocked: false,
       farVentBlocked: false, validVentWorks: false, validSabotageRepairWorks: false,
-      movementClamped: false
+      movementRateLimited: false
     },
     securityFindings: { teleportPossible: false }
   };
@@ -209,10 +211,39 @@ async function setupRound(round) {
   return { agents, shared, code, initialState };
 }
 
-function move(agent, x, y) {
+function moveStep(agent, x, y) {
   if (!agent.connected) return;
   agent.socket.emit('move', { x, y });
+  agent.simPosition = { x, y };
   count(agent, 'move');
+}
+
+async function moveTo(agent, x, y) {
+  if (!agent.connected) return;
+  agent.moveTarget = null;
+  let pos = agent.simPosition || { x: 0, y: -22 };
+  const target = { x: Number(x), y: Number(y) };
+  while (agent.connected) {
+    const dx = target.x - pos.x, dy = target.y - pos.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= 0.04) break;
+    const step = Math.min(0.55, distance);
+    pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
+    moveStep(agent, pos.x, pos.y);
+    await sleep(100);
+  }
+  agent.simPosition = target;
+}
+
+function advanceMovement(agent) {
+  if (!agent.connected || !agent.moveTarget || Date.now() - agent.lastStepAt < 100) return;
+  const pos = agent.simPosition || { x: 0, y: -22 };
+  const dx = agent.moveTarget.x - pos.x, dy = agent.moveTarget.y - pos.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 0.08) { agent.moveTarget = null; return; }
+  const step = Math.min(0.55, distance);
+  moveStep(agent, pos.x + dx / distance * step, pos.y + dy / distance * step);
+  agent.lastStepAt = Date.now();
 }
 
 async function runAgent(agent, shared, endAt) {
@@ -229,11 +260,12 @@ async function runAgent(agent, shared, endAt) {
     }
 
     const now = Date.now();
-    if (now >= nextMoveAt && state.phase === 'playing') {
+    if (now >= nextMoveAt && state.phase === 'playing' && !agent.moveTarget) {
       const [x, y] = PATROL[patrolIndex++ % PATROL.length];
-      move(agent, x + (Math.random() - .5) * 0.8, y + (Math.random() - .5) * 0.8);
+      agent.moveTarget = { x: x + (Math.random() - .5) * 0.8, y: y + (Math.random() - .5) * 0.8 };
       nextMoveAt = now + 350 + random(450);
     }
+    advanceMovement(agent);
 
     if (now >= nextActionAt && state.phase === 'playing') {
       nextActionAt = now + 900 + random(1300);
@@ -243,7 +275,7 @@ async function runAgent(agent, shared, endAt) {
         if (task) {
           const target = TASKS.find(t => t.id === task.id);
           if (target) {
-            move(agent, target.x, target.y);
+            await moveTo(agent, target.x, target.y);
             agent.completed.add(task.id);
             agent.socket.emit('completeTask', task.id);
             count(agent, 'taskAttempt');
@@ -256,7 +288,7 @@ async function runAgent(agent, shared, endAt) {
             oxygen: [-16, -17], communications: [22, 10]
           }[type];
           if (spot) {
-            move(agent, spot[0], spot[1]);
+            await moveTo(agent, spot[0], spot[1]);
             agent.socket.emit('fixSabotage', type);
             count(agent, 'sabotageFixAttempt');
           }
@@ -270,7 +302,7 @@ async function runAgent(agent, shared, endAt) {
         if (!agent.ventSent) {
           agent.ventSent = true;
           const vent = pick(VENTS);
-          move(agent, vent.x, vent.y);
+          await moveTo(agent, vent.x, vent.y);
           agent.socket.emit('useVent', vent.id);
           count(agent, 'ventAttempt');
           setTimeout(() => {
@@ -293,7 +325,7 @@ async function runAgent(agent, shared, endAt) {
 
       if (!agent.meetingCalled && agent.index === 0) {
         agent.meetingCalled = true;
-        move(agent, 0, -25);
+        await moveTo(agent, 0, -25);
         agent.socket.emit('callMeeting');
         count(agent, 'meetingCallAttempt');
       }
@@ -301,7 +333,7 @@ async function runAgent(agent, shared, endAt) {
       const body = state.bodies?.find(b => !agent.reportSent.has(b.id));
       if (body && agent.role === 'crew') {
         agent.reportSent.add(body.id);
-        move(agent, body.x, body.y);
+        await moveTo(agent, body.x, body.y);
         agent.socket.emit('reportBody', body.id);
         count(agent, 'bodyReportAttempt');
       }
@@ -357,11 +389,11 @@ async function runInvalidChecks(agents, shared, initialState) {
     .filter(Boolean)
     .sort((a, b) => Math.hypot(b.x, b.y + 22) - Math.hypot(a.x, a.y + 22))[0];
   if (!assignedTask) throw new Error('Crew agent has no known assigned task');
-  move(taskOwner, 0, -22);
+  await moveTo(taskOwner, 0, -22);
   await sleep(100);
   const farTask = await expectError(taskOwner, 'completeTask', assignedTask.id, 'Подойди ближе к терминалу');
   shared.proximityChecks.task = farTask === 'Подойди ближе к терминалу';
-  move(taskOwner, assignedTask.x, assignedTask.y);
+  await moveTo(taskOwner, assignedTask.x, assignedTask.y);
   await sleep(100);
   await expectEvent(taskOwner.socket, 'taskCompleted',
     () => taskOwner.socket.emit('completeTask', assignedTask.id));
@@ -370,11 +402,11 @@ async function runInvalidChecks(agents, shared, initialState) {
   taskOwner.completed.add(assignedTask.id);
 
   // A far-away vent request must fail; a nearby request must work.
-  move(impostor, 30, 30);
+  await moveTo(impostor, 10, -22);
   const farVent = await expectError(impostor, 'useVent', 'medbay', 'Подойди ближе к люку');
   shared.regressionChecks.farVentBlocked = farVent === 'Подойди ближе к люку';
   const vent = VENTS[0];
-  move(impostor, vent.x, vent.y);
+  await moveTo(impostor, vent.x, vent.y);
   await expectEvent(impostor.socket, 'ventMoved',
     () => impostor.socket.emit('useVent', vent.id));
   shared.regressionChecks.validVentWorks = true;
@@ -387,14 +419,14 @@ async function runInvalidChecks(agents, shared, initialState) {
   move(impostor, 30, 30);
   const farKill = await expectError(impostor, 'eliminatePlayer', target.socket.id, 'Подойди ближе к игроку');
   shared.proximityChecks.kill = farKill === 'Подойди ближе к игроку';
-  move(impostor, targetState?.x ?? 0, targetState?.y ?? -22);
+  await moveTo(impostor, targetState?.x ?? 0, targetState?.y ?? -22);
   await expectEvent(impostor.socket, 'playerEliminated',
     () => impostor.socket.emit('eliminatePlayer', target.socket.id));
   impostor.killSent = true;
   count(impostor, 'killAttempt');
 
   // Dead players cannot vote, even after a meeting is opened.
-  move(host, 0, -25);
+  await moveTo(host, 0, -25);
   await expectEvent(host.socket, 'meetingStarted',
     () => host.socket.emit('callMeeting'));
   const deadVote = await expectError(target, 'castVote', 'skip', 'Сейчас нельзя голосовать');
@@ -417,10 +449,10 @@ async function runInvalidChecks(agents, shared, initialState) {
   impostor.socket.emit('sabotage', 'reactor');
   await sabotageStarted;
   const reporter = crew.find(a => a !== target) || taskOwner;
-  move(reporter, 30, 30);
+  await moveTo(reporter, 8, -22);
   const farFix = await expectError(reporter, 'fixSabotage', 'reactor', 'Подойди к месту саботажа');
   shared.proximityChecks.sabotageFix = farFix === 'Подойди к месту саботажа';
-  move(reporter, -36, -4);
+  await moveTo(reporter, -36, -4);
   await expectEvent(host.socket, 'sabotageFixed',
     () => reporter.socket.emit('fixSabotage', 'reactor'));
   shared.regressionChecks.validSabotageRepairWorks = true;
@@ -429,7 +461,7 @@ async function runInvalidChecks(agents, shared, initialState) {
   move(reporter, 30, 30);
   const farReport = await expectError(reporter, 'reportBody', target.socket.id, 'Подойди к телу');
   shared.proximityChecks.bodyReport = farReport === 'Подойди к телу';
-  move(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
+  await moveTo(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
   await expectEvent(reporter.socket, 'meetingStarted',
     () => reporter.socket.emit('reportBody', target.socket.id));
   const reportVoters = agents.filter(a => a !== target);
@@ -442,18 +474,20 @@ async function runInvalidChecks(agents, shared, initialState) {
   const duplicateReport = await expectError(reporter, 'reportBody', target.socket.id, 'Об этом теле уже сообщили');
   shared.regressionChecks.duplicateBodyReportBlocked = duplicateReport === 'Об этом теле уже сообщили';
 
-  // Boundary clamp and anti-teleport audit. The first check only proves map bounds;
-  // the second records whether the server also limits impossible movement speed.
+  // A teleport-sized request must be rejected and never broadcast.
   const observer = agents.find(a => a !== host && a !== target);
-  const beforeMove = shared.lastState?.players?.find(p => p.id === host.socket.id);
-  const movement = waitFor(observer.socket, 'playerMoved');
+  const beforeMove = { ...host.simPosition };
+  let teleportBroadcast = false;
+  const onMoved = data => {
+    if (data.id === host.socket.id) teleportBroadcast = true;
+  };
+  observer.socket.on('playerMoved', onMoved);
   host.socket.emit('move', { x: 99999, y: -99999 });
-  const [moved] = await movement;
-  shared.regressionChecks.movementClamped = moved.id === host.socket.id && moved.x === 30 && moved.y === -31;
-  if (beforeMove && moved.id === host.socket.id) {
-    const displacement = Math.hypot(moved.x - beforeMove.x, moved.y - beforeMove.y);
-    shared.securityFindings.teleportPossible = displacement > 1.5;
-  }
+  await sleep(350);
+  observer.socket.off('playerMoved', onMoved);
+  shared.regressionChecks.movementRateLimited = !teleportBroadcast;
+  shared.securityFindings.teleportPossible = teleportBroadcast ||
+    Math.hypot(host.simPosition.x - beforeMove.x, host.simPosition.y - beforeMove.y) > 1.5;
 }
 
 async function runRound(round) {
