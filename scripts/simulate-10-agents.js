@@ -431,6 +431,13 @@ async function runInvalidChecks(agents, shared, initialState) {
   move(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
   await expectEvent(reporter.socket, 'meetingStarted',
     () => reporter.socket.emit('reportBody', target.socket.id));
+  const reportVoters = agents.filter(a => a !== target);
+  const reportMeetingEnded = waitFor(host.socket, 'meetingEnded');
+  for (const voter of reportVoters) {
+    voter.socket.emit('castVote', 'skip');
+    voter.meetingVoted = true;
+  }
+  await reportMeetingEnded;
   const duplicateReport = await expectError(reporter, 'reportBody', target.socket.id, 'Об этом теле уже сообщили');
   shared.regressionChecks.duplicateBodyReportBlocked = duplicateReport === 'Об этом теле уже сообщили';
 
