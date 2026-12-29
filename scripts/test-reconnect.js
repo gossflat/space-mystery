@@ -36,9 +36,19 @@ async function main() {
     await Promise.all(agents.map(a => waitFor(a.socket, 'connect')));
     const host = agents[0];
     const roomPromise = waitFor(host.socket, 'roomJoined');
-    host.socket.emit('createRoom', { name: host.name, maxPlayers: 4 });
+    host.socket.emit('createRoom', { name: host.name, maxPlayers: 4, isPublic: true });
     const room = await roomPromise;
     const code = room.code;
+
+    const duplicateRoomError = waitFor(host.socket, 'roomError');
+    host.socket.emit('createRoom', { name: host.name, maxPlayers: 4, isPublic: true });
+    assert.equal(await duplicateRoomError, 'Ты уже в комнате',
+      'a player already in a room must not create another room');
+    const roomListPromise = waitFor(host.socket, 'roomList');
+    host.socket.emit('requestRoomList');
+    const visibleRooms = await roomListPromise;
+    assert.equal(visibleRooms.length, 1,
+      'a rejected duplicate room creation must not leak an orphan public room');
 
     for (const agent of agents.slice(1)) {
       const joined = waitFor(agent.socket, 'roomJoined');
