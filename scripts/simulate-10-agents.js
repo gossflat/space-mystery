@@ -228,7 +228,7 @@ async function moveTo(agent, x, y) {
   agent.moveTarget = null;
   let pos = agent.simPosition || { x: 0, y: -22 };
   const target = { x: Number(x), y: Number(y) };
-  while (agent.connected && !agent.isInVent) {
+  while (agent.connected && !agent.isInVent && (!agent.state || agent.state.phase === 'playing')) {
     const dx = target.x - pos.x, dy = target.y - pos.y;
     const distance = Math.hypot(dx, dy);
     if (distance <= 0.04) break;
@@ -270,7 +270,7 @@ async function runAgent(agent, shared, endAt) {
       agent.moveTarget = { x: x + (Math.random() - .5) * 0.8, y: y + (Math.random() - .5) * 0.8 };
       nextMoveAt = now + 350 + random(450);
     }
-    if (!agent.isInVent) advanceMovement(agent);
+    if (state.phase === 'playing' && !agent.isInVent) advanceMovement(agent);
 
     if (now >= nextActionAt && state.phase === 'playing') {
       nextActionAt = now + 900 + random(1300);
