@@ -22,7 +22,7 @@ const OBSTACLES = [
   // Navigation console.
   { x: 23, z: -7.2, w: 5.5, d: 1.2 },
   // Storage crates: six perimeter props, leaving a broad central cross.
-  ...[[-4.1,-4.1],[4.1,-4.1],[-4.1,4.1],[4.1,4.1],[-4.1,0],[4.1,0]]
+  ...[[-4.1,-4.1],[4.1,-4.1],[-4.1,4.1],[4.1,4.1]]
     .map(([x,z]) => ({ x, z: 14 + z, w: 1.25, d: 1.1 })),
   // Admin, engine, communications and security consoles.
   { x: -7.5, z: 1, w: 3.6, d: 1.6 },
