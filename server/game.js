@@ -148,7 +148,8 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
       const player = {
         id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false,
         tasks: tasks.map(t => t.id), completed: new Set(),
-        x: sx, y: sy, lastKill: 0, botTarget: null, ventId: null
+        x: sx, y: sy, lastKill: 0, botTarget: null, ventId: null,
+        moveBudget: 1.1, lastMoveAt: Date.now()
       };
       match.players.set(p.id, player);
       match.totalTasks += tasks.length;
@@ -221,6 +222,8 @@ function completeTask(socket, taskId) {
     const target = VENTS.find(v => v.id === vent.to) || vent;
     player.x = target.x;
     player.y = target.y;
+    player.moveBudget = 1.1;
+    player.lastMoveAt = Date.now();
     player.ventId = target.id;
     io.to(code).emit('ventMoved', { id: player.id, ventId: target.id, inVent: true });
     broadcast(code, match);
@@ -234,6 +237,8 @@ function completeTask(socket, taskId) {
   player.ventId = vent.id;
   player.x = vent.x;
   player.y = vent.y;
+  player.moveBudget = 1.1;
+  player.lastMoveAt = Date.now();
   io.to(code).emit('ventMoved', { id: player.id, ventId: vent.id, inVent: true });
   broadcast(code, match);
 }
@@ -244,7 +249,11 @@ function completeTask(socket, taskId) {
   const { code, match, player } = ctx;
   if (!player.inVent) return;
   const vent = VENTS.find(v => v.id === (player.ventId || 'medbay'));
-  if (vent) { player.x = vent.x; player.y = vent.y; }
+  if (vent) {
+    player.x = vent.x; player.y = vent.y;
+    player.moveBudget = 1.1;
+    player.lastMoveAt = Date.now();
+  }
   player.inVent = false;
   player.ventId = null;
   io.to(code).emit('ventMoved', { id: player.id, ventId: null, inVent: false });
@@ -426,15 +435,30 @@ function completeTask(socket, taskId) {
 
   function updatePosition(socket, position) {
     const match = matches.get(socket.data.roomCode);
-    const player = match?.players.get(socket.id);
-    if (!player || !player.alive || player.inVent || match.phase !== 'playing') return;
+    if (!match) return true; // Lobby movement is not rate-limited.
+    const player = match.players.get(socket.id);
+    if (!player || !player.alive || player.inVent || match.phase !== 'playing') return false;
 
-    const x = Number(position?.x);
-    const y = Number(position?.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const rawX = Number(position?.x);
+    const rawY = Number(position?.y);
+    if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return false;
 
-    player.x = Math.max(-41, Math.min(30, x));
-    player.y = Math.max(-31, Math.min(30, y));
+    const x = Math.max(-41, Math.min(30, rawX));
+    const y = Math.max(-31, Math.min(30, rawY));
+    const now = Date.now();
+    const elapsed = Math.max(0, Math.min(1, (now - player.lastMoveAt) / 1000));
+    // Token bucket: normal speed is 7.2 world units/sec, with a small burst
+    // allowance for startup and mobile network jitter. The cap prevents idle
+    // time from accumulating into a teleport-sized movement allowance.
+    player.moveBudget = Math.min(1.1, player.moveBudget + elapsed * 7.2);
+    const travelled = Math.hypot(x - player.x, y - player.y);
+    if (travelled > player.moveBudget + 0.08) return false;
+
+    player.moveBudget = Math.max(0, player.moveBudget - travelled);
+    player.lastMoveAt = now;
+    player.x = x;
+    player.y = y;
+    return true;
   }
 
   function removePlayer(socket) {
