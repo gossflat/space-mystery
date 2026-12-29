@@ -124,6 +124,7 @@ io.on('connection', socket => {
     const intentional = reason === 'client namespace disconnect' || reason === 'server namespace disconnect';
 
     if (!intentional && token && player) {
+      game.suspendPlayer(socket);
       const previous = reconnectSessions.get(token);
       if (previous?.timer) clearTimeout(previous.timer);
       const pending = {
