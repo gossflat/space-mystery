@@ -86,7 +86,7 @@ function connectAgent(index, round) {
         actions: {}, completed: new Set(), meetingVoted: false,
         sabotageSent: false, killSent: false, ventSent: false,
         reportSent: new Set(), meetingCalled: false, lastMove: 0,
-        connected: true, simPosition: { x: 0, y: -22 }, moveTarget: null, moveRoute: [], moveRouteIndex: 0, lastStepAt: 0
+        connected: true, movementPending: false, simPosition: { x: 0, y: -22 }, moveTarget: null, moveRoute: [], moveRouteIndex: 0, lastStepAt: 0
       });
     });
     socket.once('connect_error', err => {
@@ -142,11 +142,18 @@ function bindEvents(agent, shared) {
       shared.lastAcceptedPositions[data.id] = { x: Number(data.x), y: Number(data.y) };
     }
   });
+  s.on('positionAccepted', position => {
+    if (Number.isFinite(Number(position?.x)) && Number.isFinite(Number(position?.y))) {
+      agent.simPosition = { x: Number(position.x), y: Number(position.y) };
+      agent.movementPending = false;
+    }
+  });
   s.on('movementRejected', position => {
     if (Number.isFinite(Number(position?.x)) && Number.isFinite(Number(position?.y))) {
       agent.simPosition = { x: Number(position.x), y: Number(position.y) };
       agent.moveTarget = null;
       agent.moveRoute = [];
+      agent.movementPending = false;
     }
     shared.rejectedMovementRequests++;
     count(agent, 'movementRejected');
@@ -249,9 +256,9 @@ async function setupRound(round) {
 }
 
 function moveStep(agent, x, y) {
-  if (!agent.connected) return;
+  if (!agent.connected || agent.movementPending) return;
+  agent.movementPending = true;
   agent.socket.emit('move', { x, y });
-  agent.simPosition = { x, y };
   count(agent, 'move');
 }
 
@@ -277,12 +284,13 @@ async function moveTo(agent, x, y, endAt = Infinity) {
       await sleep(100);
     }
     if (!agent.connected || agent.isInVent || (agent.state && agent.state.phase !== 'playing')) break;
+    while (agent.movementPending && Date.now() < endAt) await sleep(20);
   }
   if (!agent.isInVent) agent.simPosition = pos;
 }
 
 function advanceMovement(agent) {
-  if (!agent.connected || !agent.moveTarget || Date.now() - agent.lastStepAt < 100) return;
+  if (!agent.connected || !agent.moveTarget || agent.movementPending || Date.now() - agent.lastStepAt < 100) return;
   const pos = agent.simPosition || { x: 0, y: -22 };
   const dx = agent.moveTarget.x - pos.x, dy = agent.moveTarget.y - pos.y;
   const distance = Math.hypot(dx, dy);
