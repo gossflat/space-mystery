@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'server/**'
+      - 'shared/**'
       - 'scripts/simulate-10-agents.js'
       - 'scripts/test-game-rules.js'
       - 'package.json'
