@@ -87,13 +87,24 @@ scene.add(sun);
 
 const material = (color, roughness = .8, metalness = .1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const shipSurfaces = createShipSurfaces(THREE);
-const wallMat = shipSurfaces.wall;
+const wallMat = shipSurfaces.wall();
 const trimMat = material(0x49bde3, .4, .5);
 const darkMat = material(0x1d2d3a);
 const colliders = [];
 
 function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const geometry = new THREE.BoxGeometry(w, h, d);
+  const uv = geometry.attributes.uv;
+  const faceScale = [[d/2.2,h/2.2],[d/2.2,h/2.2],[w/2.2,d/2.2],[w/2.2,d/2.2],[w/2.2,h/2.2],[w/2.2,h/2.2]];
+  for (let face = 0; face < 6; face++) {
+    const [su, sv] = faceScale[face];
+    for (let v = 0; v < 4; v++) {
+      const i = face * 4 + v;
+      uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+    }
+  }
+  uv.needsUpdate = true;
+  const mesh = new THREE.Mesh(geometry, mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
@@ -165,7 +176,7 @@ function sideOpenings(A, side) {
 
 const WALL_H = 4.4;
 
-function wallLine(horizontal, fixed, a, b, openings) {
+function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
   const segs = [];
   let cur = a;
   for (const [o0, o1] of openings) {
@@ -176,8 +187,8 @@ function wallLine(horizontal, fixed, a, b, openings) {
   for (const [s0, s1] of segs) {
     if (s1 - s0 < .2) continue;
     const mid = (s0 + s1) / 2, len = s1 - s0;
-    if (horizontal) box(mid, WALL_H / 2, fixed, len, WALL_H, .36, wallMat, true);
-    else box(fixed, WALL_H / 2, mid, .36, WALL_H, len, wallMat, true);
+    if (horizontal) box(mid, WALL_H / 2, fixed, len, WALL_H, .36, surfaceMat, true);
+    else box(fixed, WALL_H / 2, mid, .36, WALL_H, len, surfaceMat, true);
   }
   for (const [o0, o1] of openings) {
     const mid = (o0 + o1) / 2, len = o1 - o0;
@@ -300,7 +311,10 @@ function addRoomSign(r) {
 function buildRect(r, isRoom) {
   const R = rectOf(r);
   const floorCol = isRoom ? new THREE.Color(r.accent).offsetHSL(0, 0.05, 0.06).getHex() : 0x243442;
-  box(r.x, -.25, r.z, r.w, .5, r.d, shipSurfaces.floor(floorCol));
+  const floorMat = shipSurfaces.floor(floorCol, r.name || 'КОРИДОР');
+  const roomWallMat = shipSurfaces.wall(isRoom ? r.accent : 0x344c60, r.name || 'КОРИДОР');
+  const roomCeilingMat = shipSurfaces.ceiling(isRoom ? r.accent : 0x344c60, r.name || 'КОРИДОР');
+  box(r.x, -.25, r.z, r.w, .5, r.d, floorMat);
   const lineCol = isRoom ? new THREE.Color(r.accent).offsetHSL(0, 0.2, 0.25).getHex() : 0x3a7a94;
   for (let i = -1; i <= 1; i++) box(r.x, .012, r.z + i * (r.d / 4), r.w - 2, .02, .1, new THREE.MeshBasicMaterial({ color: lineCol }));
   // Subtle floor inlays make rooms and corridors read as a designed spaceship interior.
@@ -312,13 +326,13 @@ function buildRect(r, isRoom) {
 
   for (const side of ['N', 'S', 'E', 'W']) {
     const ops = sideOpenings(r, side);
-    if (side === 'N') wallLine(true, R.z0, R.x0, R.x1, ops);
-    else if (side === 'S') wallLine(true, R.z1, R.x0, R.x1, ops);
-    else if (side === 'W') wallLine(false, R.x0, R.z0, R.z1, ops);
-    else wallLine(false, R.x1, R.z0, R.z1, ops);
+    if (side === 'N') wallLine(true, R.z0, R.x0, R.x1, ops, roomWallMat);
+    else if (side === 'S') wallLine(true, R.z1, R.x0, R.x1, ops, roomWallMat);
+    else if (side === 'W') wallLine(false, R.x0, R.z0, R.z1, ops, roomWallMat);
+    else wallLine(false, R.x1, R.z0, R.z1, ops, roomWallMat);
   }
 
-  box(r.x, WALL_H + .12, r.z, r.w + .1, .16, r.d + .1, shipSurfaces.ceiling);
+  box(r.x, WALL_H + .12, r.z, r.w + .1, .16, r.d + .1, roomCeilingMat);
   const lightMat = new THREE.MeshBasicMaterial({ color: 0xbfeaff });
   if (r.w >= r.d) {
     for (let dx = -r.w / 2 + 2; dx <= r.w / 2 - 2; dx += 4) box(r.x + dx, WALL_H + .02, r.z, 1.2, .04, .3, lightMat);
@@ -350,7 +364,7 @@ function buildShip() {
   }
 }
 buildShip();
-installFullMapPack({ THREE, scene, box, material, ROOM_DEFS });
+const updateShipPack = installFullMapPack({ THREE, scene, box, material, ROOM_DEFS });
 
 const stars = [];
 for (let i = 0; i < 700; i++) stars.push((Math.random() - .5) * 200, Math.random() * 80 - 10, (Math.random() - .5) * 200);
@@ -1458,6 +1472,7 @@ function animate() {
   camera.lookAt(target);
 
   if (matchStarted) { updateHudDynamic(); drawMinimap(); if (fullMapOpen) drawFullMap(); }
+  updateShipPack(performance.now() * 0.001);
   renderer.render(scene, camera);
 }
 animate();
