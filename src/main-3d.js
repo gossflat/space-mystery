@@ -2192,6 +2192,17 @@ installTestAgent({
   isMatchStarted: () => matchStarted,
   getRoom: () => currentRoomName(),
   getPosition: () => ({ x: player.position.x, z: player.position.z }),
+  getMapData: () => ({ rooms: ROOM_DEFS, halls: HALL_DEFS }),
+  getCameraState: () => ({
+    yaw: cameraYaw, pitch: cameraPitch, distance: cameraDistance,
+    x: camera.position.x, y: camera.position.y, z: camera.position.z
+  }),
+  setTestCameraState: (yaw, pitch, distance) => {
+    cameraYaw = yaw;
+    cameraPitch = THREE.MathUtils.clamp(pitch, 0.22, 0.62);
+    cameraDistance = THREE.MathUtils.clamp(distance, 3.2, 7.5);
+  },
+  isCameraBlocked: cameraBlockedAt,
   setTestInput: (x, z) => {
     const c = Math.cos(cameraYaw), s = Math.sin(cameraYaw);
     joystick.x = x * c - z * s;
