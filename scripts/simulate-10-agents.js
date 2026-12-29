@@ -127,6 +127,15 @@ function bindEvents(agent, shared) {
       shared.lastAcceptedPositions[data.id] = { x: Number(data.x), y: Number(data.y) };
     }
   });
+  s.on('movementRejected', position => {
+    if (Number.isFinite(Number(position?.x)) && Number.isFinite(Number(position?.y))) {
+      agent.simPosition = { x: Number(position.x), y: Number(position.y) };
+      agent.moveTarget = null;
+      agent.moveRoute = [];
+    }
+    shared.rejectedMovementRequests++;
+    count(agent, 'movementRejected');
+  });
   s.on('gameError', message => {
     agent.errors.push(String(message));
     shared.rejectedActions++;
@@ -162,7 +171,7 @@ function bindEvents(agent, shared) {
 
 async function setupRound(round) {
   const shared = {
-    stateUpdates: 0, rejectedActions: 0, endings: 0,
+    stateUpdates: 0, rejectedActions: 0, rejectedMovementRequests: 0, endings: 0,
     disconnects: [], gameEnded: null, lastState: null, meetingCycles: 0,
     proximityChecks: { task: false, kill: false, sabotageFix: false, bodyReport: false },
     regressionChecks: {
@@ -560,6 +569,7 @@ async function runRound(round) {
       aliveAtEnd: finalState?.players?.filter(p => p.alive).length || 0,
       stateUpdates: shared.stateUpdates,
       rejectedActions: shared.rejectedActions,
+      rejectedMovementRequests: shared.rejectedMovementRequests,
       gameEndEvents: shared.endings,
       meetingCycles: shared.meetingCycles,
       proximityChecks: shared.proximityChecks,
