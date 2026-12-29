@@ -87,8 +87,8 @@ byId('lanMode').onclick = () => {
 };
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05080d);
-scene.fog = new THREE.Fog(0x05080d, 55, 110);
+scene.background = new THREE.Color(0x071018);
+scene.fog = new THREE.Fog(0x071018, 62, 130);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 200);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -99,8 +99,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x8aa6b8, 0x0a0f14, 1.55));
-const sun = new THREE.DirectionalLight(0x9fc4dd, 1.5);
+scene.add(new THREE.HemisphereLight(0xa9c4d8, 0x111a22, 2.2));
+const sun = new THREE.DirectionalLight(0xc8e2ff, 1.8);
 sun.position.set(-12, 26, 12);
 sun.castShadow = true;
 scene.add(sun);
@@ -108,10 +108,10 @@ scene.add(sun);
 const material = (color, roughness = .8, metalness = .1) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-const floorMat = material(0x1a242d);
-const wallMat = material(0x2b3742);
-const trimMat = material(0x276b80, .4, .5);
-const darkMat = material(0x0a1218);
+const floorMat = material(0x2c3a45);
+const wallMat = material(0x4f6372);
+const trimMat = material(0x3aa6c9, .4, .5);
+const darkMat = material(0x16232e);
 const colliders = [];
 const labels = [];
 
@@ -322,17 +322,62 @@ function hallWalls(h) {
   }
 }
 
+function doorHasHall(r, side) {
+  const doorHalf = 1.35;
+  if (side === 'N' || side === 'S') {
+    const wz = r.z + (side === 'N' ? -r.d / 2 : r.d / 2);
+    return HALL_DEFS.some(h => {
+      const x0 = h.x - h.w / 2, x1 = h.x + h.w / 2;
+      const z0 = h.z - h.d / 2, z1 = h.z + h.d / 2;
+      return r.x > x0 - doorHalf && r.x < x1 + doorHalf && wz > z0 - 1.1 && wz < z1 + 1.1;
+    });
+  } else {
+    const wx = r.x + (side === 'W' ? -r.w / 2 : r.w / 2);
+    return HALL_DEFS.some(h => {
+      const x0 = h.x - h.w / 2, x1 = h.x + h.w / 2;
+      const z0 = h.z - h.d / 2, z1 = h.z + h.d / 2;
+      return r.z > z0 - doorHalf && r.z < z1 + doorHalf && wx > x0 - 1.1 && wx < x1 + 1.1;
+    });
+  }
+}
+function hallRect(h) { return { x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2 }; }
+function roomRect(r) { return { x0: r.x - r.w / 2, x1: r.x + r.w / 2, z0: r.z - r.d / 2, z1: r.z + r.d / 2 }; }
+function rectOverlap(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0; }
+function capHallEnds() {
+  for (const h of HALL_DEFS) {
+    const hr = hallRect(h);
+    if (h.w >= h.d) {
+      for (const ex of [hr.x0, hr.x1]) {
+        const endRect = { x0: ex - .35, x1: ex + .35, z0: hr.z0, z1: hr.z1 };
+        let open = false;
+        for (const o of HALL_DEFS) { if (o !== h && rectOverlap(endRect, hallRect(o))) open = true; }
+        for (const r of ROOM_DEFS) { if (rectOverlap(endRect, roomRect(r))) open = true; }
+        if (!open) wallSeg(ex, h.z, .34, h.d);
+      }
+    } else {
+      for (const ez of [hr.z0, hr.z1]) {
+        const endRect = { x0: hr.x0, x1: hr.x1, z0: ez - .35, z1: ez + .35 };
+        let open = false;
+        for (const o of HALL_DEFS) { if (o !== h && rectOverlap(endRect, hallRect(o))) open = true; }
+        for (const r of ROOM_DEFS) { if (rectOverlap(endRect, roomRect(r))) open = true; }
+        if (!open) wallSeg(h.x, ez, h.w, .34);
+      }
+    }
+  }
+}
+
 function roomBox(r) {
   const { x, z, w, d, name, accent, doors } = r;
-  box(x, -.28, z, w, .5, d, material(accent));
-  box(x, -.25, z, w - 1.6, .04, d - 1.6, material(0x0e1a22, .95, .05));
+  const floorCol = new THREE.Color(accent).offsetHSL(0, 0.06, 0.10).getHex();
+  box(x, -.28, z, w, .5, d, material(floorCol));
+  box(x, -.25, z, w - 1.6, .04, d - 1.6, material(0x162532, .95, .05));
   for (let i = -2; i <= 2; i++) {
-    box(x, -.21, z + i * (d / 6), w - 2.4, .025, .12, new THREE.MeshBasicMaterial({ color: 0x264f5f }));
+    box(x, -.21, z + i * (d / 6), w - 2.4, .025, .12, new THREE.MeshBasicMaterial({ color: 0x3c7f96 }));
   }
 
   const t = .38, doorW = 2.4, doorH = 3.0;
   for (const side of ['N','S','E','W']) {
-    const hasDoor = doors.includes(side);
+    const hasDoor = doors.includes(side) && doorHasHall(r, side);
     if (side === 'N' || side === 'S') {
       const wz = z + (side === 'N' ? -d / 2 : d / 2);
       if (hasDoor) {
@@ -343,7 +388,7 @@ function roomBox(r) {
         box(x - doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
         box(x + doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
         box(x, doorH + .08, wz, doorW, .16, t + .2, trimMat);
-        box(x, doorH - .12, wz, doorW * .8, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
+        box(x, doorH - .12, wz, doorW * .8, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x6fd8ff }));
       } else {
         wallSeg(x, wz, w, t);
       }
@@ -358,7 +403,7 @@ function roomBox(r) {
         box(wx, doorH / 2, z - doorW / 2, t + .16, doorH, .28, trimMat);
         box(wx, doorH / 2, z + doorW / 2, t + .16, doorH, .28, trimMat);
         box(wx, doorH + .08, z, t + .2, .16, doorW, trimMat);
-        box(wx, doorH - .12, z, t * 1.4, .06, doorW * .8, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
+        box(wx, doorH - .12, z, t * 1.4, .06, doorW * .8, new THREE.MeshBasicMaterial({ color: 0x6fd8ff }));
       } else {
         wallSeg(wx, z, t, d);
       }
@@ -366,56 +411,44 @@ function roomBox(r) {
     }
   }
 
-  const ribMat = material(0x202b35, .85, .2);
-  const ribStep = 2.5;
-  for (let dx = -w / 2 + ribStep; dx < w / 2 - .5; dx += ribStep) {
+  const glow = new THREE.Color(accent).offsetHSL(0, 0.2, 0.25).getHex();
+  box(x, 2.6, z - d / 2 + .32, w - 1.2, .12, .12, new THREE.MeshBasicMaterial({ color: glow }));
+  box(x, 2.6, z + d / 2 - .32, w - 1.2, .12, .12, new THREE.MeshBasicMaterial({ color: glow }));
+
+  const ribMat = material(0x2c3b47, .85, .2);
+  for (let dx = -w / 2 + 2.5; dx < w / 2 - .5; dx += 2.5) {
     box(x + dx, 2.1, z - d / 2 + .3, .16, 4.2, .14, ribMat);
     box(x + dx, 2.1, z + d / 2 - .3, .16, 4.2, .14, ribMat);
   }
-  for (let dz = -d / 2 + ribStep; dz < d / 2 - .5; dz += ribStep) {
+  for (let dz = -d / 2 + 2.5; dz < d / 2 - .5; dz += 2.5) {
     box(x - w / 2 + .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
     box(x + w / 2 - .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
   }
-  box(x, 4.42, z - d / 2 + .3, w - 1, .12, .12, material(0x2a3a45));
-  box(x, 4.42, z + d / 2 - .3, w - 1, .12, .12, material(0x2a3a45));
+  box(x, 4.42, z - d / 2 + .3, w - 1, .12, .12, material(0x344956));
+  box(x, 4.42, z + d / 2 - .3, w - 1, .12, .12, material(0x344956));
 
-  box(x, CEIL_Y, z, w, .14, d, material(0x070e14, .95, .05));
-  const ceil = new THREE.MeshBasicMaterial({ color: 0x7fc4dc });
+  box(x, CEIL_Y, z, w, .14, d, material(0x0a141c, .95, .05));
+  const ceil = new THREE.MeshBasicMaterial({ color: 0x9fe0f5 });
   box(x, CEIL_Y - .11, z, w * .48, .05, .45, ceil);
   box(x, CEIL_Y - .11, z - d * .27, w * .36, .05, .28, ceil);
   box(x, CEIL_Y - .11, z + d * .27, w * .36, .05, .28, ceil);
-
-  const label = makeText(name);
-  label.position.set(x, 3.25, z);
-  label.scale.set(6.8, 1.7, 1);
-  scene.add(label);
-  labels.push(label);
 
   decorateRoom(r);
 }
 
 function hall(h) {
-  box(h.x, -.26, h.z, h.w, .4, h.d, material(0x15222b));
-  box(h.x, -.23, h.z, Math.max(.4, h.w - .8), .03, Math.max(.4, h.d - .8), material(0x101b23, .95, .05));
-  box(h.x, 4.92, h.z, h.w + .3, .14, h.d + .3, material(0x070e14, .95, .05));
-
-  const beamMat = material(0x1b2630, .85, .2);
-  const lightMat = new THREE.MeshBasicMaterial({ color: 0x78bfd8 });
-
+  box(h.x, -.26, h.z, h.w, .4, h.d, material(0x1f313d));
+  box(h.x, -.23, h.z, Math.max(.4, h.w - .8), .03, Math.max(.4, h.d - .8), material(0x192a35, .95, .05));
+  box(h.x, 4.92, h.z, h.w + .3, .14, h.d + .3, material(0x0a141c, .95, .05));
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0x9fe0f5 });
   if (h.w >= h.d) {
-    for (let dx = -h.w / 2 + 1.8; dx <= h.w / 2 - 1.2; dx += 3.2) {
-      box(h.x + dx, 4.74, h.z, .22, .22, h.d - .3, beamMat);
-      box(h.x + dx + 1.2, 4.86, h.z, .9, .04, .22, lightMat);
+    for (let dx = -h.w / 2 + 1.6; dx <= h.w / 2 - 1.2; dx += 3.4) {
+      box(h.x + dx, 4.84, h.z, 1.2, .04, .3, lightMat);
     }
-    box(h.x, 4.5, h.z - h.d / 2 + .45, h.w - .4, .12, .12, material(0x263844));
-    box(h.x, 4.5, h.z + h.d / 2 - .45, h.w - .4, .12, .12, material(0x263844));
   } else {
-    for (let dz = -h.d / 2 + 1.8; dz <= h.d / 2 - 1.2; dz += 3.2) {
-      box(h.x, 4.74, h.z + dz, h.w - .3, .22, .22, beamMat);
-      box(h.x, 4.86, h.z + dz + 1.2, .22, .04, .9, lightMat);
+    for (let dz = -h.d / 2 + 1.6; dz <= h.d / 2 - 1.2; dz += 3.4) {
+      box(h.x, 4.84, h.z + dz, .3, .04, 1.2, lightMat);
     }
-    box(h.x - h.w / 2 + .45, 4.5, h.z, .12, .12, h.d - .4, material(0x263844));
-    box(h.x + h.w / 2 - .45, 4.5, h.z, .12, .12, h.d - .4, material(0x263844));
   }
 }
 
@@ -427,77 +460,77 @@ function decorateRoom(r) {
   if (n.includes('кафетер')) {
     for (const dz of [-27, -24.5, -22]) {
       for (const dx of [-4.8, 4.8]) {
-        box(x + dx, .75, dz, 4.4, .22, 1.25, material(0x6f8797), true, 4.1, 1.1);
-        box(x + dx, .15, dz, 4.4, .3, .85, material(0x2c4658));
+        box(x + dx, .75, dz, 4.0, .22, 1.15, material(0x8aa4b5), false, 3.7, 1.0);
+        box(x + dx, .15, dz, 4.0, .3, .8, material(0x355268));
       }
     }
-    box(0, .82, -25, 3.2, .24, 1.9, material(0x3d4d59, .55, .3), true, 2.8, 1.6);
-    box(0, 1.04, -25, .78, .22, .78, material(0x5a1f24));
-    box(0, 1.3, -25, .38, .3, .38, new THREE.MeshBasicMaterial({ color: 0xffd54a }));
-    for (let i = -2; i <= 2; i++) box(x + i * 3, 4.5, z - d * .3, .3, .18, 2.0, new THREE.MeshBasicMaterial({ color: 0x5aaac4 }));
+    box(0, .82, -29, 3.0, .24, 1.7, material(0x4e6070, .55, .3), false, 2.6, 1.4);
+    box(0, 1.04, -29, .78, .22, .78, material(0x7a2a31));
+    box(0, 1.3, -29, .38, .3, .38, new THREE.MeshBasicMaterial({ color: 0xffd54a }));
+    for (let i = -2; i <= 2; i++) box(x + i * 3, 4.5, z - d * .3, .3, .18, 2.0, new THREE.MeshBasicMaterial({ color: 0x7fcbe5 }));
   } else if (n.includes('мед')) {
     for (const dx of [-2.2, 2.2]) {
-      box(x + dx, .55, z, 2.2, .45, 1.2, material(0x9fb5bf), true, 1.9, 1.0);
-      box(x + dx, .82, z, 2.0, .16, 1.0, material(0x3d758c));
-      box(x + dx, 1.4, z - 1.2, .5, .8, .15, new THREE.MeshBasicMaterial({ color: 0x4fe0b0 }));
+      box(x + dx, .55, z + 2.6, 2.0, .45, 1.1, material(0xb2c7d2), false, 1.7, .9);
+      box(x + dx, .82, z + 2.6, 1.8, .16, .9, material(0x4687a0));
+      box(x + dx, 1.4, z - 1.4, .5, .8, .15, new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
     }
-    box(x, .1, z + 3.2, 4, .08, .5, new THREE.MeshBasicMaterial({ color: 0x277f9e }));
+    box(x, .1, z + 3.8, 4, .08, .5, new THREE.MeshBasicMaterial({ color: 0x3a9fc0 }));
   } else if (n.includes('реактор')) {
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.8, 16), new THREE.MeshStandardMaterial({ color: 0xd94a4a, emissive: 0xa61f1f, emissiveIntensity: 1.2 }));
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.8, 16), new THREE.MeshStandardMaterial({ color: 0xe25a5a, emissive: 0xb52a2a, emissiveIntensity: 1.3 }));
     core.position.set(x, 1.4, z);
     core.castShadow = true;
     scene.add(core);
-    colliders.push({ x, z, w: 2.3, d: 2.3 });
+    colliders.push({ x, z, w: 2.2, d: 2.2 });
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2;
-      box(x + Math.cos(a) * 3.2, 1, z + Math.sin(a) * 3.2, .6, 2, .6, material(0x536a7a, .35, .7), true, .5, .5);
+      box(x + Math.cos(a) * 3.4, 1, z + Math.sin(a) * 3.4, .6, 2, .6, material(0x627a8a, .35, .7), false, .5, .5);
     }
   } else if (n.includes('электр')) {
     for (let dx = -3; dx <= 3; dx += 3) {
-      box(x + dx, 1.1, z - d * .32, 2, 2.0, .5, material(0x253846), true, 1.8, .45);
-      box(x + dx, 1.4, z - d * .32 + .28, 1.2, .5, .08, new THREE.MeshBasicMaterial({ color: dx === 0 ? 0xffc65c : 0x4fe0b0 }));
+      box(x + dx, 1.1, z - d * .34, 2, 2.0, .5, material(0x30485a), false, 1.8, .45);
+      box(x + dx, 1.4, z - d * .34 + .28, 1.2, .5, .08, new THREE.MeshBasicMaterial({ color: dx === 0 ? 0xffc65c : 0x5ff0c0 }));
     }
-    box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x34463a }));
+    box(x, .05, z, w - 2.5, .05, 2, new THREE.MeshBasicMaterial({ color: 0x3f5546 }));
   } else if (n.includes('склад')) {
     for (let dx = -4; dx <= 4; dx += 2.2) {
       for (let dz = -4; dz <= 4; dz += 2.2) {
-        if (Math.abs(dx) < 1.5 && Math.abs(dz) < 1.5) continue;
+        if (Math.abs(dx) < 1.6 && Math.abs(dz) < 1.6) continue;
         crate(x + dx, z + dz);
       }
     }
   } else if (n.includes('оруж')) {
-    for (const dx of [-2.5, 2.5]) {
-      box(x + dx, .75, z, 2.2, .3, 1.4, material(0x31495b), true, 2.0, 1.2);
-      box(x + dx, 1.25, z - 1.1, 1.6, .5, .18, new THREE.MeshBasicMaterial({ color: 0xffc65c }));
+    for (const dx of [-2.6, 2.6]) {
+      box(x + dx, .75, z - d * .3, 2.0, .3, 1.3, material(0x3d5a6e), false, 1.8, 1.1);
+      box(x + dx, 1.25, z - d * .3 - 1.0, 1.5, .5, .18, new THREE.MeshBasicMaterial({ color: 0xffc65c }));
     }
   } else if (n.includes('навигац')) {
-    box(x, .8, z, w * .65, .3, 1.6, material(0x2c4557), true, w * .6, 1.4);
-    box(x, 1.15, z, w * .55, .3, .25, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
+    box(x, .8, z - d * .32, w * .6, .3, 1.4, material(0x37566b), false, w * .55, 1.2);
+    box(x, 1.15, z - d * .32, w * .5, .3, .25, new THREE.MeshBasicMaterial({ color: 0x5cc5e5 }));
   } else if (n.includes('щит')) {
     for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .12, 8, 20), new THREE.MeshStandardMaterial({ color: 0x66c8e0, emissive: 0x2386aa, emissiveIntensity: 1.1 }));
-      ring.position.set(x - 2.8 + i * 2.8, 1.3, z);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .12, 8, 20), new THREE.MeshStandardMaterial({ color: 0x7fe0ff, emissive: 0x2fa8d0, emissiveIntensity: 1.2 }));
+      ring.position.set(x - 2.8 + i * 2.8, 1.3, z - 2);
       scene.add(ring);
     }
   } else if (n.includes('админ')) {
-    box(x, .75, z, 4.2, .3, 2.2, material(0x31495b), true, 3.8, 1.8);
-    box(x, 1.05, z, 3.4, .35, .3, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
+    box(x, .75, z, 4.0, .3, 2.0, material(0x3b586d), false, 3.6, 1.6);
+    box(x, 1.05, z, 3.2, .35, .3, new THREE.MeshBasicMaterial({ color: 0x5cc5e5 }));
   } else if (n.includes('двигател')) {
     for (const dx of [-2.5, 2.5]) {
-      const eng = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3.2, 14), material(0x35495a, .4, .6));
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3.2, 14), material(0x455c6e, .4, .6));
       eng.rotation.z = Math.PI / 2;
       eng.position.set(x + dx, .9, z);
       eng.castShadow = true;
       scene.add(eng);
-      colliders.push({ x: x + dx, z, w: 2.6, d: 1.7 });
-      box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xe07a4c }));
+      colliders.push({ x: x + dx, z, w: 2.4, d: 1.5 });
+      box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xf08a5c }));
     }
   } else if (n.includes('связ')) {
-    box(x, .85, z, w * .6, 1.1, 1.2, material(0x253846), true, w * .55, 1.0);
-    box(x, 1.1, z + .65, w * .45, .5, .1, new THREE.MeshBasicMaterial({ color: 0x42c49a }));
+    box(x, .85, z - d * .3, w * .55, 1.1, 1.2, material(0x30485a), false, w * .5, 1.0);
+    box(x, 1.1, z - d * .3 + .65, w * .42, .5, .1, new THREE.MeshBasicMaterial({ color: 0x52e6bb }));
   } else if (n.includes('безопасн')) {
-    box(x, .8, z, w * .55, .3, 1.6, material(0x2c4557), true, w * .5, 1.4);
-    box(x, 1.15, z, w * .45, .35, .25, new THREE.MeshBasicMaterial({ color: 0x4aa8c4 }));
+    box(x, .8, z - d * .3, w * .5, .3, 1.4, material(0x37566b), false, w * .45, 1.2);
+    box(x, 1.15, z - d * .3, w * .4, .35, .25, new THREE.MeshBasicMaterial({ color: 0x5cc5e5 }));
   }
 }
 
@@ -506,6 +539,7 @@ function buildShip() {
   for (const h of HALL_DEFS) hall(h);
   for (const h of HALL_DEFS) hallWalls(h);
   for (const r of ROOM_DEFS) roomBox(r);
+  capHallEnds();
 
   box(0, 5.34, 0, 82, .2, 72, material(0x05090d, .95, .05));
 
@@ -718,8 +752,8 @@ const hud = $('div', 'position:fixed;inset:0;z-index:5;pointer-events:none');
 hud.innerHTML = `
 <div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:60vw">Ожидание подключения</div>
 <div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:43vw">Задания: 0/0</div>
-<div id="message" style="position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
-<div id="controls" style="position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:64vw;overflow-x:auto;padding:2px"></div>
+<div id="message" style="position:absolute;top:146px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
+<div id="controls" style="position:absolute;top:94px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:64vw;overflow-x:auto;padding:2px"></div>
 <div id="stick" style="position:absolute;bottom:18px;left:18px;width:96px;height:96px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
   <div id="knob" style="position:absolute;width:38px;height:38px;left:29px;top:29px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
 </div>
@@ -745,7 +779,7 @@ miniCanvas.style.cssText = 'width:124px;height:124px;display:block';
 miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
-let discoveredRooms = new Set();
+let discoveredRooms = new Set(ROOM_DEFS.map(r => r.name));
 
 const lobbyPanel = $('div', 'display:none;position:fixed;inset:0;z-index:25;background:#030b13ed;align-items:center;justify-content:center;padding:18px;overflow:auto');
 lobbyPanel.innerHTML = '<div class="panel" style="width:min(420px,96vw);text-align:center;padding:22px">' +
@@ -965,6 +999,8 @@ function syncPlayers(players) {
 
 
 let killReadyAt = 0;
+let jumpY = 0, jumpVel = 0, isJumping = false;
+function doJump() { if (isJumping) return; isJumping = true; jumpVel = 0.26; }
 let lastHudTick = 0;
 let fullMapOpen = false;
 const SABOTAGE_INFO = {
@@ -1030,15 +1066,7 @@ function nearestVentInfo() {
   return best;
 }
 
-function taskRoomKnown(t) {
-  if (!t || !t.room) return true;
-  const lower = t.room.toLowerCase();
-  for (const n of discoveredRooms) {
-    const ln = n.toLowerCase();
-    if (ln.includes(lower) || lower.includes(ln)) return true;
-  }
-  return false;
-}
+function taskRoomKnown(t) { return true; }
 
 function drawMapTo(ctx, W, H, local) {
   if (!ctx) return;
@@ -1062,7 +1090,7 @@ function drawMapTo(ctx, W, H, local) {
   }
 
   for (const r of ROOM_DEFS) {
-    const known = discoveredRooms.has(r.name);
+    const known = true;
     if (local && !known) continue;
     const rx = tx(r.x - r.w / 2), rz = tz(r.z - r.d / 2), rw = r.w * scale, rd = r.d * scale;
     if (local && (rx > W || rz > H || rx + rw < 0 || rz + rd < 0)) continue;
@@ -1094,9 +1122,10 @@ function drawMapTo(ctx, W, H, local) {
       if (!taskRoomKnown(t) && !local) continue;
       const mx = tx(Number(t.x)), mz = tz(Number(t.y));
       if (local && (mx < 0 || mx > W || mz < 0 || mz > H)) continue;
-      ctx.fillStyle = '#ffd54a';
+      const pulse = (Date.now() % 900) < 450;
+      ctx.fillStyle = pulse ? '#fff27a' : '#ffb300';
       ctx.beginPath();
-      ctx.arc(mx, mz, local ? 2.4 : 3.2, 0, Math.PI * 2);
+      ctx.arc(mx, mz, (local ? 2.6 : 3.4) + (pulse ? 1.2 : 0), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1128,7 +1157,7 @@ function drawMapTo(ctx, W, H, local) {
     const m = remote && remote.mesh;
     if (!m) return;
     const rn = roomAt(m.position.x, m.position.z);
-    if (rn !== 'КОРИДОР' && !discoveredRooms.has(rn)) return;
+    /* all rooms visible */
     const cx = tx(m.position.x), cy = tz(m.position.z);
     if (local && (cx < 0 || cx > W || cy < 0 || cy > H)) return;
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
@@ -1171,15 +1200,17 @@ function showTaskList() {
   taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
   if (!assignedTasks.length) list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
+  const roomNow = currentRoomName().toLowerCase();
   for (const task of assignedTasks) {
     const dist = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
+    const sameRoom = roomNow !== 'коридор' && (task.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
     const b = document.createElement('button');
     b.textContent = (task.done ? '✓ ' : '□ ') + task.name + ' — ' + task.room + (task.done ? '' : ' • ' + Math.round(dist) + 'м');
     b.disabled = !!task.done;
     b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left';
     b.onclick = () => {
       const d = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-      if (d > 3.4) { say('Слишком далеко. Подойди к комнате «' + task.room + '»'); return; }
+      if (d > 6.0 && !sameRoom) { say('Подойди ближе к комнате «' + task.room + '»'); return; }
       openTask(task);
     };
     list.appendChild(b);
@@ -1475,11 +1506,8 @@ function showSabotage() {
 
 function reportNearbyBody() {
   const body = nearestBody();
-  if (body && body.distance < 2.6) {
-    socket.emit('reportBody', body.id);
-  } else {
-    say('Рядом нет тела');
-  }
+  if (body && body.distance < 2.8) socket.emit('reportBody', body.id);
+  else say('Рядом нет тела');
 }
 
 function fixSabotageAttempt() {
@@ -1488,18 +1516,12 @@ function fixSabotageAttempt() {
   const info = SABOTAGE_INFO[type];
   if (!info) return;
   const d = Math.hypot(player.position.x - info.x, player.position.z - info.z);
-  if (d > 3.4) {
-    say('Подойди к месту саботажа: ' + info.loc);
-    return;
-  }
+  if (d > 4.2) { say('Подойди к месту саботажа: ' + info.loc); return; }
   socket.emit('fixSabotage', type);
 }
 
 function killAttempt() {
-  if (Date.now() < killReadyAt) {
-    say('Перезарядка убийства: ' + Math.ceil((killReadyAt - Date.now()) / 1000) + 'с');
-    return;
-  }
+  if (Date.now() < killReadyAt) { say('Перезарядка убийства: ' + Math.ceil((killReadyAt - Date.now()) / 1000) + 'с'); return; }
   const target = nearestPlayer();
   if (!target || target.distance > 2.9) { say('Рядом нет цели'); return; }
   socket.emit('eliminatePlayer', target.id);
@@ -1508,36 +1530,28 @@ function killAttempt() {
 function nearbyAction() {
   if (myRole === 'impostor') {
     const body = nearestBody();
-    if (body && body.distance < 2.6) {
-      socket.emit('reportBody', body.id);
-      return;
-    }
+    if (body && body.distance < 2.8) { socket.emit('reportBody', body.id); return; }
     const target = nearestPlayer();
-    if (target && target.distance < 2.6) {
-      killAttempt();
-      return;
-    }
+    if (target && target.distance < 2.9) { killAttempt(); return; }
     say('Подойди к игроку или телу');
     return;
   }
-
-  const task = assignedTasks.find(t =>
-    !t.done && Number.isFinite(Number(t.x)) && distance(player.position, worldPosition(t.x, t.y)) < 3.2
-  );
-  if (task) {
-    openTask(task);
-    return;
+  const roomNow = currentRoomName().toLowerCase();
+  let bestTask = null;
+  for (const t of assignedTasks) {
+    if (t.done || !Number.isFinite(Number(t.x))) continue;
+    const d = distance(player.position, worldPosition(t.x, t.y));
+    const sameRoom = roomNow !== 'коридор' && (t.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
+    if (d < 6.0 || sameRoom) {
+      if (!bestTask || d < bestTask.distance) bestTask = { task: t, distance: d };
+    }
   }
-
+  if (bestTask) { openTask(bestTask.task); return; }
   const body = nearestBody();
-  if (body && body.distance < 2.6) {
-    socket.emit('reportBody', body.id);
-    return;
-  }
-
+  if (body && body.distance < 2.8) { socket.emit('reportBody', body.id); return; }
   if (gameState && gameState.sabotage) {
     const info = SABOTAGE_INFO[gameState.sabotage.type];
-    if (info && Math.hypot(player.position.x - info.x, player.position.z - info.z) < 3.4) {
+    if (info && Math.hypot(player.position.x - info.x, player.position.z - info.z) < 4.2) {
       socket.emit('fixSabotage', gameState.sabotage.type);
       return;
     }
@@ -1570,6 +1584,7 @@ function refreshControls() {
   if (!matchStarted) return;
 
   button('Задания', showTaskList);
+  button('Прыжок', doJump, 'action');
   button('Действие', nearbyAction, 'action');
   button('Репорт', reportNearbyBody);
   button('Собрание', () => {
@@ -1993,11 +2008,11 @@ function updateHudDynamic() {
   for (const t of assignedTasks) {
     if (t.done || !Number.isFinite(Number(t.x))) continue;
     const d = distance(player.position, worldPosition(t.x, t.y));
-    if (d < 3.4) { nearTask = t; break; }
+    if (d < 6.0) { nearTask = t; break; }
   }
   if (nearTask) {
     taskHintEl.style.display = 'block';
-    taskHintEl.textContent = 'Рядом: ' + nearTask.name + ' — нажми «Действие»';
+    taskHintEl.textContent = 'Задание рядом: ' + nearTask.name + ' — нажми «Действие»';
   } else if (myRole === 'impostor') {
     const vi = nearestVentInfo();
     if (vi && vi.distance < 3.2) {
@@ -2047,6 +2062,8 @@ function cameraMaxDistance(tx, tz, dx, dz, desired) {
 }
 function animate() {
   requestAnimationFrame(animate);
+  if (isJumping) { jumpVel -= 0.02; jumpY += jumpVel; if (jumpY <= 0) { jumpY = 0; jumpVel = 0; isJumping = false; } }
+  player.position.y = jumpY;
 
   const forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joystick.y;
   const side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joystick.x;
@@ -2055,8 +2072,8 @@ function animate() {
   if (matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block' && (forward || side)) {
     const length = Math.hypot(forward, side) || 1;
     const f = forward / length, sde = side / length;
-    const dx = (sde * Math.cos(cameraYaw) - f * Math.sin(cameraYaw)) * .105;
-    const dz = (-sde * Math.sin(cameraYaw) - f * Math.cos(cameraYaw)) * .105;
+    const dx = (sde * Math.cos(cameraYaw) - f * Math.sin(cameraYaw)) * .135;
+    const dz = (-sde * Math.sin(cameraYaw) - f * Math.cos(cameraYaw)) * .135;
     const nx = player.position.x + dx, nz = player.position.z + dz;
     if (!blocked(nx, player.position.z)) { player.position.x = nx; movedNow = true; }
     if (!blocked(player.position.x, nz)) { player.position.z = nz; movedNow = true; }
@@ -2089,7 +2106,7 @@ function animate() {
     socket.emit('move', serverPosition());
   }
 
-  const target = new THREE.Vector3(player.position.x, .85, player.position.z);
+  const target = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
   const desiredHoriz = Math.cos(cameraPitch) * cameraDistance;
   const dirX = Math.sin(cameraYaw), dirZ = Math.cos(cameraYaw);
   const maxHoriz = cameraMaxDistance(player.position.x, player.position.z, dirX, dirZ, desiredHoriz);
