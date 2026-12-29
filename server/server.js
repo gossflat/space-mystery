@@ -74,10 +74,16 @@ io.on('connection', socket => {
     const y = Number(position.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    player.x = Math.max(-50, Math.min(40, x));
-    player.y = Math.max(-35, Math.min(32, y));
+    const accepted = game.updatePosition(socket, { x, y });
+    if (accepted === false) return;
 
-    game.updatePosition(socket, player);
+    if (accepted) {
+      player.x = accepted.x;
+      player.y = accepted.y;
+    } else {
+      player.x = Math.max(-50, Math.min(40, x));
+      player.y = Math.max(-35, Math.min(32, y));
+    }
 
     socket.to(code).emit('playerMoved', {
       id: player.id,
