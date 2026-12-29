@@ -2292,6 +2292,9 @@ async function runRoomMechanicsTest() {
     const privateJoined = waitEvent(privateHost, 'roomJoined');
     privateHost.emit('createRoom', { name: 'Тест приватной', isPublic: false, maxPlayers: 4 });
     const privateRoom = await privateJoined;
+    const minStartWait = waitEvent(privateHost, 'gameError');
+    privateHost.emit('startGame');
+    const minStartMessage = await minStartWait;
 
     const publicHost = await connectClient();
     const publicJoined = waitEvent(publicHost, 'roomJoined');
@@ -2310,6 +2313,9 @@ async function runRoomMechanicsTest() {
       await joined;
       privateGuests.push(guest);
     }
+    const startWait = waitEvent(privateHost, 'gameStarted');
+    privateHost.emit('startGame');
+    const startedMatch = await startWait;
     const overflow = await connectClient();
     const fullWait = waitEvent(overflow, 'roomError');
     overflow.emit('joinRoom', { code: privateRoom.code, name: 'Лишний игрок' });
@@ -2323,10 +2329,10 @@ async function runRoomMechanicsTest() {
     return {
       timestamp: new Date().toISOString(),
       server: url,
-      privateRoom: { created: !privateRoom.isPublic && privateRoom.maxPlayers === 4, codeHiddenFromList: !list.some(r => r.code === privateRoom.code), capacityFour: privateGuests.length === 3 && /заполнена/i.test(String(fullMessage)) },
+      privateRoom: { created: !privateRoom.isPublic && privateRoom.maxPlayers === 4, codeHiddenFromList: !list.some(r => r.code === privateRoom.code), capacityFour: privateGuests.length === 3 && /заполнена/i.test(String(fullMessage)), minimumFourRequired: /минимум 4/i.test(String(minStartMessage)), startsWithFourHumans: startedMatch.players?.length === 4 },
       publicRoom: { created: publicRoom.isPublic && publicRoom.maxPlayers === 10, visibleInList: list.some(r => r.code === publicRoom.code), joinFromList: publicJoinedGuest.code === publicRoom.code },
-      checks: 6,
-      passed: [!privateRoom.isPublic && privateRoom.maxPlayers === 4, !list.some(r => r.code === privateRoom.code), privateGuests.length === 3, /заполнена/i.test(String(fullMessage)), publicRoom.isPublic && publicRoom.maxPlayers === 10, list.some(r => r.code === publicRoom.code) && publicJoinedGuest.code === publicRoom.code].filter(Boolean).length
+      checks: 8,
+      passed: [!privateRoom.isPublic && privateRoom.maxPlayers === 4, !list.some(r => r.code === privateRoom.code), privateGuests.length === 3, /заполнена/i.test(String(fullMessage)), /минимум 4/i.test(String(minStartMessage)), startedMatch.players?.length === 4, publicRoom.isPublic && publicRoom.maxPlayers === 10, list.some(r => r.code === publicRoom.code) && publicJoinedGuest.code === publicRoom.code].filter(Boolean).length
     };
   } finally {
     clients.forEach(client => { try { client.disconnect(); } catch {} });
