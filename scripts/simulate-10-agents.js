@@ -130,9 +130,8 @@ function bindEvents(agent, shared) {
   });
   s.on('ventMoved', data => {
     agent.isInVent = Boolean(data?.inVent);
-    if (Number.isFinite(Number(data?.x)) && Number.isFinite(Number(data?.y))) {
-      agent.simPosition = { x: Number(data.x), y: Number(data.y) };
-    }
+    const vent = VENTS.find(v => v.id === data?.ventId);
+    if (vent) agent.simPosition = { x: vent.x, y: vent.y };
   });
   s.on('taskCompleted', () => count(agent, 'taskCompleted'));
   s.on('playerEliminated', () => count(agent, 'sawElimination'));
