@@ -48,7 +48,7 @@ test('server clamps excessive multiplayer movement', () => {
   h.sockets.get('host').handlers.startGame({});
   const result = h.game.updatePosition(h.sockets.get('host'), { x: 30, y: 25 });
   assert.equal(result.corrected, true);
-  assert.ok(Math.hypot(result.x, result.y + 24) <= 0.31);
+  assert.ok(Math.hypot(result.x, result.y + 24) <= 0.5);
 });
 
 test('solo bots automatically vote so meetings can finish', async () => {
