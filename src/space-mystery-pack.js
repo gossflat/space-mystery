@@ -1,166 +1,245 @@
-// Space Mystery — Full Map 3D Resource Pack
-// Procedural, mobile-friendly room assets. Uses the existing Three.js scene and collision helper.
+// Space Mystery — detailed room equipment, lighting and animated machinery.
 export function installFullMapPack({ THREE, scene, box, material, ROOM_DEFS }) {
-  const glow = (color, intensity = 1.4) => new THREE.MeshStandardMaterial({
-    color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.3
+  const animated = [];
+  const lights = [];
+  const std = (color, roughness=.38, metalness=.72) => material(color, roughness, metalness);
+  const glow = (color, intensity=2.2) => new THREE.MeshStandardMaterial({
+    color, emissive: color, emissiveIntensity: intensity, metalness:.28, roughness:.24
   });
-  const metal = material(0x263b4d, 0.34, 0.78);
-  const dark = material(0x101d29, 0.72, 0.38);
-  const white = material(0xb8cbd5, 0.52, 0.28);
-  const cyan = glow(0x39c8ed, 1.6);
-  const green = glow(0x43e0ae, 1.5);
-  const amber = glow(0xffb84d, 1.4);
-  const red = glow(0xf05262, 1.6);
-  const violet = glow(0x9b7aff, 1.5);
+  const hull = std(0x263b4d), edge = std(0x91a9b8,.3,.82), rubber = std(0x101b26,.82,.18);
+  const white = std(0xb9cbd5,.32,.28), glass = new THREE.MeshPhysicalMaterial({
+    color:0x9bdcff, metalness:.12, roughness:.08, transmission:.24, transparent:true, opacity:.58, thickness:.35
+  });
+  const cyan=glow(0x36cfff,2.4), mint=glow(0x49efbd,2.1), amber=glow(0xffb64d,2.0);
+  const red=glow(0xff405d,2.4), violet=glow(0x9878ff,2.0), blue=glow(0x438cff,2.1);
 
-  function panel(x, y, z, w, h, d, accent = cyan) {
-    box(x, y, z, w, h, d, dark);
-    box(x, y + h * 0.18, z - d * 0.51, w * 0.78, h * 0.12, 0.035, accent);
-    for (let i = -1; i <= 1; i++) box(x + i * w * 0.34, y - h * 0.28, z - d * 0.52, 0.07, 0.09, 0.035, amber);
+  function mesh(geo, mat, x,y,z, cast=true) {
+    const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); return m;
   }
-  function consoleDesk(x, z, w, accent = cyan, depth = 1.05) {
-    box(x, 0.52, z, w, 0.22, depth, metal, true, w * 0.9, depth * 0.8);
-    box(x, 0.68, z - depth * 0.25, w * 0.82, 0.1, depth * 0.38, dark);
-    box(x, 0.79, z - depth * 0.28, w * 0.7, 0.025, depth * 0.24, accent);
-    for (let i = -1; i <= 1; i++) box(x + i * w * 0.29, 0.88, z - depth * 0.28, 0.16, 0.035, 0.11, amber);
-  }
-  function cylinder(x, y, z, radius, height, mat, sides = 16) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, sides), mat);
-    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  function cyl(x,y,z,r,h,mat,sides=24) { return mesh(new THREE.CylinderGeometry(r,r,h,sides),mat,x,y,z); }
+  function torus(x,y,z,r,t,mat,axis='horizontal') {
+    const m=mesh(new THREE.TorusGeometry(r,t,12,64),mat,x,y,z);
+    if(axis==='horizontal') m.rotation.x=Math.PI/2;
+    if(axis==='verticalX') m.rotation.y=Math.PI/2;
     return m;
   }
-  function ring(x, y, z, radius, tube, mat, horizontal = true) {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 28), mat);
-    if (horizontal) m.rotation.x = Math.PI / 2;
-    m.position.set(x, y, z); scene.add(m); return m;
+  function light(x,y,z,color,intensity,distance) {
+    const l=new THREE.PointLight(color,intensity,distance,2); l.position.set(x,y,z); scene.add(l); lights.push(l); return l;
   }
-  function wallConsole(r, side, accent) {
-    const x = side === 'W' ? r.x - r.w / 2 + 0.35 : r.x + r.w / 2 - 0.35;
-    const z = r.z - r.d / 2 + 1.1;
-    panel(x, 2.0, z, 0.16, 1.25, 1.8, accent);
+  function panel(x,y,z,w,h,d,accent=cyan) {
+    box(x,y,z,w,h,d,rubber);
+    box(x,y+h*.08,z-d*.51,w*.88,h*.72,.045,hull);
+    box(x,y+h*.08,z-d*.54,w*.74,h*.42,.025,accent);
+    box(x,y-h*.34,z-d*.55,w*.32,.035,.035,edge);
+    for(let i=-1;i<=1;i++) cyl(x+i*w*.34,y-h*.3,z-d*.56,.035,.035,amber,10);
   }
-  function ceiling(r, accent) {
-    const y = 4.12;
-    box(r.x, y, r.z, r.w - 0.9, 0.12, 0.16, metal);
-    box(r.x, y - 0.08, r.z, r.w - 1.2, 0.035, 0.055, accent);
-    if (r.d > 8) {
-      box(r.x - r.w * 0.28, y, r.z, 0.12, 0.12, r.d - 1.0, metal);
-      box(r.x + r.w * 0.28, y, r.z, 0.12, 0.12, r.d - 1.0, metal);
+  function console(x,z,w,accent=cyan,depth=1.1) {
+    box(x,.52,z,w,.24,depth,hull);
+    box(x,.68,z-depth*.23,w*.88,.12,depth*.52,rubber);
+    box(x,.76,z-depth*.25,w*.72,.035,depth*.36,accent);
+    box(x,.34,z+depth*.28,w*.78,.12,.08,edge);
+    for(let i=-2;i<=2;i++) box(x+i*w*.17,.805,z-depth*.25,.055,.025,.12,amber);
+  }
+  function makeMonitor(x,y,z,w,h,accent=cyan) {
+    const c=document.createElement('canvas'); c.width=512; c.height=256;
+    const g=c.getContext('2d');
+    g.fillStyle='#03111d'; g.fillRect(0,0,512,256);
+    g.strokeStyle='#17445d'; g.lineWidth=2;
+    for(let x=24;x<512;x+=48){g.beginPath();g.moveTo(x,12);g.lineTo(x,244);g.stroke();}
+    for(let y=24;y<256;y+=40){g.beginPath();g.moveTo(12,y);g.lineTo(500,y);g.stroke();}
+    const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+    const screenMat=new THREE.MeshBasicMaterial({map:tex});
+    box(x,y,z,w,h,.07,rubber);
+    box(x,y,z-.045,w*.9,h*.82,.025,screenMat);
+    box(x,y-h*.42,z-.06,w*.78,.025,.025,accent);
+    const state={canvas:c,ctx:g,texture:tex,phase:Math.random()*8,accent};
+    animated.push({type:'monitor',state});
+    return state;
+  }
+  function bed(x,z) {
+    box(x,.28,z,1.9,.18,2.9,rubber);
+    for(const dx of [-.78,.78]) for(const dz of [-1.15,1.15]) cyl(x+dx,.16,z+dz,.075,.28,edge,12);
+    box(x,.53,z,1.82,.22,2.78,white);
+    box(x,.68,z-.18,1.58,.13,2.15,std(0x2479b8,.82,.08));
+    box(x,.79,z-1.08,1.22,.12,.42,white);
+    box(x,.88,z-1.08,1.08,.12,.3,std(0xc8dbe5,.8,.05));
+    box(x-0.98,.65,z, .08,.62,3.0,edge);
+    box(x+0.98,.65,z, .08,.62,3.0,edge);
+    const arm=cyl(x+1.12,1.25,z-1.0,.045,.85,edge,12);
+    box(x+1.12,1.69,z-1.0,.55,.06,.36,white);
+    makeMonitor(x+1.12,1.98,z-1.0,.48,.26,mint);
+    return arm;
+  }
+  function reactor(r) {
+    const x=r.x,z=r.z;
+    cyl(x,.18,z,2.55,.28,hull,48);
+    torus(x,.38,z,2.28,.13,edge);
+    const outer=cyl(x,1.72,z,1.22,2.9,hull,48);
+    const inner=cyl(x,1.72,z,.82,2.55,glow(0xff536c,2.7),48);
+    const glassShell=mesh(new THREE.CylinderGeometry(.96,.96,2.7,48,1,true),glass,x,1.72,z,false);
+    const core=mesh(new THREE.SphereGeometry(.56,32,24),glow(0xffd5ec,3.6),x,1.72,z);
+    const ringA=torus(x,.92,z,1.72,.105,red);
+    const ringB=torus(x,2.45,z,1.72,.105,cyan); ringB.rotation.y=.35;
+    const ringC=torus(x,1.72,z,2.05,.075,amber,'verticalX');
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,px=x+Math.cos(a)*2.12,pz=z+Math.sin(a)*2.12;
+      cyl(px,1.35,pz,.16,2.25,edge,16);
+      cyl(px,1.35,pz,.095,1.95,amber,16);
+      box(px,2.53,pz,.42,.12,.42,red);
+    }
+    const l=light(x,2,z,0xff315c,5.2,17);
+    animated.push({type:'reactor',core,inner,ringA,ringB,ringC,light:l});
+    for(const dx of [-3.65,3.65]) panel(x+dx,1.85,z-3.5,1.3,1.65,.3,red);
+  }
+  function engine(r) {
+    const zoff=r.name.includes('ВЕРХН')?-3.15:3.15;
+    for(const dx of [-2.7,2.7]){
+      const x=r.x+dx,z=r.z+zoff;
+      cyl(x,.35,z,.9,.42,hull,32);
+      const shell=mesh(new THREE.CylinderGeometry(.78,.78,2.2,32,1,true),edge,x,1.35,z);
+      shell.rotation.z=Math.PI/2;
+      const core=cyl(x,1.35,z,.53,2.05,glow(0xff9a4c,2.4),32); core.rotation.z=Math.PI/2;
+      const fan=mesh(new THREE.TorusGeometry(.72,.09,10,40),cyan,x,1.35,z);
+      fan.rotation.y=Math.PI/2;
+      const blades=new THREE.Group(); blades.position.set(x,1.35,z);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        const b=mesh(new THREE.BoxGeometry(.12,.72,.09),amber,Math.cos(a)*.32,Math.sin(a)*.32,0);
+        b.rotation.z=a; blades.add(b);
+      }
+      scene.add(blades); animated.push({type:'fan',blades,core});
+      light(x,1.4,z,0xff8a43,1.6,7);
     }
   }
 
-  for (const r of ROOM_DEFS) {
-    const n = r.name.toLowerCase();
-    let accent = cyan;
-    if (n.includes('мед')) accent = green;
-    else if (n.includes('реактор')) accent = red;
-    else if (n.includes('двигател')) accent = amber;
-    else if (n.includes('щит')) accent = violet;
-    else if (n.includes('электр')) accent = amber;
-    ceiling(r, accent);
-
-    // Recessed-looking wall equipment and illuminated wall rails.
-    const zN = r.z - r.d / 2 + 0.24, zS = r.z + r.d / 2 - 0.24;
-    box(r.x, 2.55, zN, Math.max(1.8, r.w - 1.2), 0.08, 0.12, metal);
-    box(r.x, 2.55, zN - 0.07, Math.max(1.5, r.w - 1.8), 0.035, 0.035, accent);
-    box(r.x, 2.55, zS, Math.max(1.8, r.w - 1.2), 0.08, 0.12, metal);
-    box(r.x, 2.55, zS + 0.07, Math.max(1.5, r.w - 1.8), 0.035, 0.035, accent);
-
-    if (n.includes('кафетер')) {
-      // Central serving island, four dining pods, benches and food trays.
-      consoleDesk(r.x, r.z - 0.3, 4.6, amber, 1.7);
-      for (const [dx, dz] of [[-6,-3.6],[6,-3.6],[-6,3.6],[6,3.6]]) {
-        box(r.x+dx,0.62,r.z+dz,2.7,0.18,1.35,white,true,2.5,1.15);
-        for (const sx of [-0.8,0.8]) cylinder(r.x+dx+sx,0.3,r.z+dz,0.12,0.55,metal,10);
-        box(r.x+dx,0.76,r.z+dz,0.55,0.035,0.38,glow(0x72d9ff,0.8));
-      }
-      cylinder(r.x,1.0,r.z+2.2,0.32,0.16,red);
-    } else if (n.includes('мед')) {
-      for (const dx of [-2.25,2.25]) {
-        box(r.x+dx,0.48,r.z-1.6,1.55,0.22,2.55,white,true,1.35,2.3);
-        box(r.x+dx,0.7,r.z-1.6,1.28,0.16,2.05,material(0x9bc7d7));
-        box(r.x+dx,1.12,r.z-2.7,1.35,0.95,0.12,metal);
-        box(r.x+dx,1.25,r.z-2.78,0.9,0.32,0.035,green);
-        cylinder(r.x+dx,1.55,r.z-2.7,0.16,0.12,white);
-      }
-      panel(r.x-3.85,1.9,r.z+1.6,0.18,1.45,1.6,green);
-      box(r.x,0.04,r.z+2.4,1.6,0.07,1.1,green);
-    } else if (n.includes('реактор')) {
-      cylinder(r.x,1.55,r.z,1.15,2.8,metal,20);
-      cylinder(r.x,1.55,r.z,0.72,2.45,glow(0xff485c,1.9),20);
-      for (let i=0;i<8;i++) {
-        const a=i*Math.PI/4, px=r.x+Math.cos(a)*1.65, pz=r.z+Math.sin(a)*1.65;
-        cylinder(px,1.2,pz,0.16,2.0,amber,10);
-        box(px,2.25,pz,0.34,0.1,0.34,red);
-      }
-      ring(r.x,0.25,r.z,2.15,0.12,red);
-      for (const dx of [-3.6,3.6]) panel(r.x+dx,1.8,r.z-3.2,1.3,1.5,0.25,red);
-    } else if (n.includes('безопасн')) {
-      // Keep the north doorway and its approach completely clear.
-      consoleDesk(r.x,r.z+2.45,4.2,cyan,1.0);
-      panel(r.x-3.25,1.85,r.z+1.9,0.22,1.3,1.4,green);
-      panel(r.x+3.25,1.85,r.z+1.9,0.22,1.3,1.4,red);
-      box(r.x,1.18,r.z-2.55,3.8,0.035,0.06,cyan);
-    } else if (n.includes('админ')) {
-      consoleDesk(r.x,r.z-2.25,4.8,cyan,1.1);
-      for (const dx of [-2.6,0,2.6]) panel(r.x+dx,1.9,r.z+2.7,1.15,1.45,0.22,dx===0?green:cyan);
-      cylinder(r.x,0.2,r.z+0.3,1.15,0.12,metal,24);
-    } else if (n.includes('двигател')) {
-      const zoff=n.includes('верхн')?-3.2:3.2;
-      for (const dx of [-2.65,2.65]) {
-        const eng=cylinder(r.x+dx,1.05,r.z+zoff,0.72,2.4,metal,18);
-        eng.rotation.z=Math.PI/2;
-        cylinder(r.x+dx,1.05,r.z+zoff,0.48,2.42,amber,18).rotation.z=Math.PI/2;
-        ring(r.x+dx,1.05,r.z+zoff,0.86,0.1,cyan,false);
-      }
-      panel(r.x,1.65,r.z,0.2,1.5,2.1,amber);
-    } else if (n.includes('электр')) {
-      for (let i=0;i<4;i++) {
-        const px=r.x-3.6+i*2.4;
-        box(px,1.3,r.z+3.35,1.65,2.25,0.5,metal,true,1.45,0.42);
-        panel(px,1.55,r.z+3.05,1.15,0.62,0.06,i%2?green:amber);
-        for(let k=0;k<3;k++) box(px-0.42+k*0.42,0.45,r.z+3.02,0.13,0.12,0.07,cyan);
-      }
-      box(r.x,0.08,r.z,5.8,0.035,0.16,amber);
-    } else if (n.includes('склад')) {
-      for (const [dx,dz] of [[-5,-4.2],[5,-4.2],[-5,4.2],[5,4.2]]) {
-        box(r.x+dx,0.68,r.z+dz,1.45,1.35,1.45,material(0x705638),true,1.3,1.3);
-        for(let k=-1;k<=1;k++) box(r.x+dx+k*0.42,0.7,r.z+dz-0.74,0.07,1.28,0.07,amber);
-      }
-      consoleDesk(r.x,r.z,2.6,green,1.0);
-    } else if (n.includes('оруж')) {
-      for (const dx of [-3,0,3]) {
-        box(r.x+dx,1.25,r.z-3.35,1.6,2.1,0.42,metal,true,1.4,0.35);
-        for(let k=0;k<3;k++) box(r.x+dx-0.42+k*0.42,1.3,r.z-3.59,0.18,0.75,0.08,amber);
-      }
-      consoleDesk(r.x,r.z+2.6,3.4,red,0.9);
-    } else if (n.includes('навигац')) {
-      consoleDesk(r.x,r.z+2.7,4.6,cyan,1.0);
-      const globe=new THREE.Mesh(new THREE.SphereGeometry(0.82,20,14),new THREE.MeshStandardMaterial({color:0x1b6383,emissive:0x0b5275,emissiveIntensity:0.7,wireframe:true}));
-      globe.position.set(r.x,1.75,r.z-1.2); scene.add(globe);
-      ring(r.x,1.75,r.z-1.2,1.12,0.035,cyan,false);
-    } else if (n.includes('щит')) {
-      for(let i=0;i<3;i++) {
-        const px=r.x-3+i*3;
-        ring(px,1.25,r.z+2.5,0.82,0.14,violet);
-        cylinder(px,0.65,r.z+2.5,0.42,0.7,metal);
-        box(px,2.25,r.z+2.5,0.12,1.0,0.12,cyan);
-      }
-      consoleDesk(r.x,r.z-2.4,3.4,violet,0.85);
-    } else if (n.includes('связ')) {
-      box(r.x+1.7,1.25,r.z,0.85,2.4,0.85,metal,true,0.75,0.75);
-      for(let i=0;i<4;i++) box(r.x+1.7,2.0+i*0.22,r.z-0.45,0.5,0.055,0.035,green);
-      cylinder(r.x-1.2,1.45,r.z-1.0,0.72,0.12,metal);
-      const dish=new THREE.Mesh(new THREE.SphereGeometry(0.75,18,10,0,Math.PI*2,0,Math.PI/2),white);
-      dish.position.set(r.x-1.2,1.55,r.z-1.0); dish.rotation.x=Math.PI; scene.add(dish);
-      box(r.x-1.2,2.15,r.z-1.0,0.08,1.2,0.08,cyan);
-    } else if (n.includes('o2')) {
-      for(let i=0;i<3;i++) {
-        cylinder(r.x-2.7+i*2.5,1.15,r.z-1.9,0.52,2.0,metal);
-        cylinder(r.x-2.7+i*2.5,1.15,r.z-1.9,0.4,1.85,green);
-        ring(r.x-2.7+i*2.5,0.35,r.z-1.9,0.52,0.07,cyan);
-      }
-      consoleDesk(r.x,r.z+2.1,2.8,green,0.8);
+  for(const r of ROOM_DEFS){
+    const n=r.name.toLowerCase();
+    const accent=n.includes('мед')?mint:n.includes('реактор')?red:n.includes('двигател')?amber:n.includes('щит')?violet:n.includes('электр')?amber:cyan;
+    // Structural ceiling ribs and inset light bars.
+    for(const side of [-1,1]){
+      box(r.x+side*r.w*.31,4.12,r.z,.12,.14,r.d-1.0,edge);
+      box(r.x+side*r.w*.31,4.035,r.z,.055,.025,r.d-1.25,accent);
     }
+    box(r.x,4.1,r.z,r.w*.72,.1,.16,hull);
+    box(r.x,4.025,r.z,r.w*.62,.035,.055,accent);
+    for(const side of [-1,1]){
+      box(r.x+side*(r.w/2-.2),2.65,r.z,.09,.07,r.d*.78,edge);
+      box(r.x+side*(r.w/2-.25),2.62,r.z,.035,.025,r.d*.7,accent);
+    }
+    if(n.includes('мед')){
+      bed(r.x-2.15,r.z-1.55); bed(r.x+2.15,r.z-1.55);
+      panel(r.x-3.8,1.8,r.z+2.1,.22,1.65,1.6,mint);
+      box(r.x+3.75,.9,r.z+2.0,.9,1.8,.85,white);
+      box(r.x+3.75,1.0,r.z+1.55,.65,.055,.05,mint);
+      for(let i=0;i<3;i++) box(r.x+3.75,.35+i*.42,r.z+1.56,.55,.025,.025,edge);
+      // Surgical ceiling lamp with a soft local pool of light.
+      cyl(r.x,3.75,r.z-1.5,.58,.12,edge,32);
+      cyl(r.x,3.66,r.z-1.5,.43,.045,glow(0xe4fbff,2.1),32);
+      light(r.x,3.35,r.z-1.5,0x9beaff,1.8,9);
+    } else if(n.includes('реактор')) reactor(r);
+    else if(n.includes('двигател')) engine(r);
+    else if(n.includes('электр')){
+      for(let i=0;i<4;i++){
+        const x=r.x-3.55+i*2.35;
+        box(x,1.3,r.z+3.35,1.72,2.25,.48,hull);
+        box(x,1.32,r.z+3.08,1.46,1.92,.06,edge);
+        panel(x,1.72,r.z+3.0,1.18,.55,.08,i%2?mint:amber);
+        for(let k=0;k<5;k++) box(x-.48+k*.24,.45,r.z+3.0,.08,.18,.06,k%2?cyan:amber);
+      }
+      for(let i=0;i<5;i++){
+        const arc=mesh(new THREE.TorusGeometry(.35+i*.12,.025,6,36),cyan,r.x-2+i,r.z*0+2.05,r.z+1.5);
+        arc.rotation.x=Math.PI/2; animated.push({type:'arc',mesh:arc,phase:i});
+      }
+      light(r.x,2.4,r.z,0xffbd59,1.5,8);
+    } else if(n.includes('кафетер')){
+      console(r.x,r.z,4.5,amber,1.5);
+      for(const [dx,dz] of [[-6,-3.6],[6,-3.6],[-6,3.6],[6,3.6]]){
+        box(r.x+dx,.68,r.z+dz,2.6,.18,1.25,white);
+        box(r.x+dx,.79,r.z+dz,.9,.035,.48,glow(0x8bcfff,1.2));
+        for(const sx of [-.8,.8]) cyl(r.x+dx+sx,.32,r.z+dz,.1,.55,edge,12);
+      }
+    } else if(n.includes('безопасн')){
+      console(r.x,r.z+2.35,4.3,cyan,1.0);
+      for(let i=-1;i<=1;i++) makeMonitor(r.x+i*1.25,1.75,r.z+1.82,1.05,.72,cyan);
+      panel(r.x-3.25,1.85,r.z+1.9,.22,1.35,1.4,mint);
+    } else if(n.includes('админ')){
+      console(r.x,r.z-2.2,4.7,cyan,1.05);
+      for(let i=-1;i<=1;i++) makeMonitor(r.x+i*2.0,1.85,r.z+2.65,1.2,.82,i===0?mint:cyan);
+    } else if(n.includes('навигац')){
+      console(r.x,r.z+2.5,4.4,cyan,1.0);
+      const globe=mesh(new THREE.SphereGeometry(.9,32,24),new THREE.MeshStandardMaterial({color:0x1d7ca5,emissive:0x0b5c8a,emissiveIntensity:.75,wireframe:true}),r.x,1.65,r.z-1.25);
+      const orbit=torus(r.x,1.65,r.z-1.25,1.22,.035,cyan,'verticalX');
+      animated.push({type:'globe',globe,orbit});
+      light(r.x,1.8,r.z-1.25,0x32baff,1.4,8);
+    } else if(n.includes('щит')){
+      for(let i=0;i<3;i++){
+        const x=r.x-3+i*3;
+        cyl(x,.4,r.z+2.45,.52,.45,hull);
+        const a=torus(x,1.25,r.z+2.45,.82,.12,violet);
+        const b=torus(x,1.25,r.z+2.45,.58,.055,cyan,'verticalX');
+        animated.push({type:'shield',a,b,phase:i});
+      }
+      console(r.x,r.z-2.25,3.3,violet,.9);
+    } else if(n.includes('склад')){
+      for(const [dx,dz] of [[-5,-4],[5,-4],[-5,4],[5,4]]){
+        box(r.x+dx,.72,r.z+dz,1.55,1.4,1.5,std(0x68513a,.72,.38));
+        for(let k=-1;k<=1;k++) box(r.x+dx+k*.48,.74,r.z+dz-.77,.08,1.28,.06,amber);
+        box(r.x+dx,.22,r.z+dz,1.65,.08,1.6,rubber);
+      }
+    } else if(n.includes('оруж')){
+      for(let i=-1;i<=1;i++){
+        box(r.x+i*2.7,1.3,r.z-3.25,1.55,2.1,.42,hull);
+        for(let k=0;k<3;k++) box(r.x+i*2.7-.42+k*.42,1.35,r.z-3.5,.18,.82,.08,amber);
+      }
+      console(r.x,r.z+2.5,3.3,red,.9);
+    } else if(n.includes('связ')){
+      box(r.x+1.7,1.25,r.z,.9,2.4,.9,hull);
+      for(let i=0;i<5;i++) box(r.x+1.7,1.55+i*.24,r.z-.48,.55,.05,.035,i%2?mint:cyan);
+      const dish=mesh(new THREE.SphereGeometry(.78,24,16,0,Math.PI*2,0,Math.PI/2),white,r.x-1.2,1.55,r.z-1);
+      dish.rotation.x=Math.PI; animated.push({type:'dish',dish});
+      cyl(r.x-1.2,2.15,r.z-1,.045,1.2,cyan,12);
+    } else if(n.includes('o2')){
+      for(let i=0;i<3;i++){
+        const x=r.x-2.7+i*2.5;
+        cyl(x,1.2,r.z-1.8,.52,2.1,edge,32);
+        cyl(x,1.2,r.z-1.8,.42,1.85,glow(0x4bdcb7,1.7),32);
+        torus(x,.32,r.z-1.8,.54,.07,cyan);
+      }
+      console(r.x,r.z+2.1,2.8,mint,.8);
+    }
+    // Room-specific soft light accents; no shadow maps on local lights for mobile performance.
+    if(!n.includes('реактор')&&!n.includes('мед')&&!n.includes('двигател')&&!n.includes('электр')&&!n.includes('навигац'))
+      light(r.x,3.35,r.z,0x72cfff,.65,9);
   }
+  let tick=0;
+  return function updateShipPack(time) {
+    tick++;
+    for(const a of animated){
+      if(a.type==='reactor'){
+        a.ringA.rotation.y=time*.62; a.ringB.rotation.x=time*-.48; a.ringC.rotation.z=time*.38;
+        const pulse=1+Math.sin(time*3.1)*.075;
+        a.core.scale.setScalar(pulse); a.inner.material.emissiveIntensity=2.2+Math.sin(time*4)*.65;
+        a.light.intensity=4.4+Math.sin(time*2.6)*1.3;
+      } else if(a.type==='fan') a.blades.rotation.x=time*2.4;
+      else if(a.type==='globe'){a.globe.rotation.y=time*.24;a.orbit.rotation.z=time*.55;}
+      else if(a.type==='shield'){a.a.rotation.y=time*.7+a.phase;a.b.rotation.x=-time*.9;}
+      else if(a.type==='dish') a.dish.rotation.y=Math.sin(time*.28)*.18;
+      else if(a.type==='arc'){a.mesh.rotation.z=time*.7+a.phase;a.mesh.material.emissiveIntensity=1.2+Math.sin(time*5+a.phase)*.8;}
+      else if(a.type==='monitor' && tick%3===0){
+        const s=a.state,g=s.ctx,c=s.canvas;
+        g.fillStyle='#03111d';g.fillRect(0,0,c.width,c.height);
+        g.strokeStyle='#17445d';g.lineWidth=2;
+        for(let x=24;x<512;x+=48){g.beginPath();g.moveTo(x,12);g.lineTo(x,244);g.stroke();}
+        for(let y=24;y<256;y+=40){g.beginPath();g.moveTo(12,y);g.lineTo(500,y);g.stroke();}
+        g.strokeStyle='#49e8c1';g.lineWidth=5;g.beginPath();
+        for(let x=0;x<512;x+=2){
+          const p=(x+time*95+s.phase*30)%170;
+          const spike=p>55&&p<70?Math.sin((p-55)/15*Math.PI)*-72:0;
+          const y=128+Math.sin(x*.035+time*2+s.phase)*5+spike;
+          if(x===0)g.moveTo(x,y);else g.lineTo(x,y);
+        }
+        g.stroke();s.texture.needsUpdate=true;
+      }
+    }
+  };
 }
