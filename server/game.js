@@ -86,7 +86,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
   }
 
   function checkWin(code, match) {
-    if (match.phase === 'ended') return;
+    if (match.phase === 'ended' || match.testMode) return;
 
     const alive = [...match.players.values()].filter(p => p.alive);
     const impostors = alive.filter(p => p.role === 'impostor').length;
@@ -115,7 +115,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
     return { code, match, player };
   }
 
-  function startMatch(socket) {
+  function startMatch(socket, testMode = false) {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
     if (!room) return error(socket, 'Ты не находишься в комнате');
@@ -123,14 +123,14 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
     if (old && old.phase !== 'ended') return error(socket, 'Матч уже запущен');
     const players = [...room.values()];
     const maxPlayers = Number(room.maxPlayers) || 10;
-    if (players.length < 4) return error(socket, 'Для начала матча нужно минимум 4 игрока');
+    if (testMode ? players.length !== 1 : players.length < 4) return error(socket, testMode ? 'Тестовый запуск доступен только одному игроку' : 'Для начала матча нужно минимум 4 игрока');
     if (players.length > maxPlayers) return error(socket, 'Превышен лимит игроков');
     if (players[0].id !== socket.id) return error(socket, 'Запустить матч может только создатель комнаты');
 
     const impostorCount = players.length >= 7 ? 2 : 1;
-    const impostorIds = new Set(shuffled(players).slice(0, impostorCount).map(p => p.id));
+    const impostorIds = new Set(testMode ? [] : shuffled(players).slice(0, impostorCount).map(p => p.id));
     const match = {
-      started: true, phase: 'playing', players: new Map(),
+      started: true, phase: 'playing', testMode, players: new Map(),
       completedTasks: 0, totalTasks: 0,
       sabotage: null, sabotageTimer: null, meeting: null,
       bodies: new Map(), lastSabotage: 0, lastMeeting: 0, botTimer: null
@@ -391,6 +391,7 @@ function completeTask(socket, taskId) {
 
   function attach(socket) {
     socket.on('startGame', () => startMatch(socket));
+    socket.on('startTestGame', () => startMatch(socket, true));
     socket.on('completeTask', id => completeTask(socket, id));
     socket.on('eliminatePlayer', id => eliminatePlayer(socket, id));
     socket.on('useVent', id => useVent(socket, id));
