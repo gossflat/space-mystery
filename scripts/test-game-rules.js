@@ -151,6 +151,10 @@ assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === '
 host.trigger('callMeeting');
 assert.ok(impostor.outbound.some(x => x.event === 'ventMoved' && x.payload?.inVent === false && x.payload?.ventId === null));
 assert.ok(host.outbound.some(x => x.event === 'meetingStarted'));
+host.trigger('meetingMessage', 'первое сообщение');
+host.trigger('meetingMessage', 'спам');
+assert.equal(host.outbound.filter(x => x.event === 'meetingMessage').length, 1,
+  'meeting chat must enforce a server-side anti-spam cooldown');
 host.trigger('castVote', 'skip');
 impostor.trigger('castVote', 'skip');
 sockets.get('p4').trigger('castVote', 'skip');
