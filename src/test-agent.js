@@ -1,9 +1,11 @@
 // Локальный диагностический агент Space Mystery.
+// Проверяет производительность, геометрию, весь маршрут по комнатам и камеру.
 // Не отправляет данные в сеть и не меняет игровой прогресс.
 export function installTestAgent(api) {
   const samples = [];
   const errors = [];
-  let movementTest = null;
+  let movementTest = false;
+  let cameraTest = false;
   let running = false;
   let lastFrame = performance.now();
   let frameCount = 0;
@@ -13,12 +15,12 @@ export function installTestAgent(api) {
 
   const panel = document.createElement('div');
   panel.id = 'smTestAgent';
-  panel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:40;width:min(270px,75vw);padding:10px;background:#071522ed;border:1px solid #4ba4d5;border-radius:12px;color:#eaf7ff;font:12px Arial;box-shadow:0 6px 24px #0009;pointer-events:auto';
-  panel.innerHTML = '<div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ</div><div id="smAgentStatus">Ожидание запуска</div><div style="display:flex;gap:6px;margin-top:8px"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Проверить</button><button id="smAgentMove" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Тест движения</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div>';
+  panel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:40;width:min(300px,82vw);padding:10px;background:#071522ed;border:1px solid #4ba4d5;border-radius:12px;color:#eaf7ff;font:12px Arial;box-shadow:0 6px 24px #0009;pointer-events:auto';
+  panel.innerHTML = '<div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ 2.0</div><div id="smAgentStatus">Ожидание запуска матча</div><div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Метрики</button><button id="smAgentMap" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Вся карта + камера</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Отчёт</button></div>';
   document.body.appendChild(panel);
   const status = panel.querySelector('#smAgentStatus');
   const runButton = panel.querySelector('#smAgentRun');
-  const moveButton = panel.querySelector('#smAgentMove');
+  const mapButton = panel.querySelector('#smAgentMap');
   const copyButton = panel.querySelector('#smAgentCopy');
 
   const onError = event => {
@@ -50,28 +52,33 @@ export function installTestAgent(api) {
   }
   requestAnimationFrame(frameLoop);
 
-  function runChecks() {
-    if (running) return;
-    running = true;
-    runButton.disabled = true;
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const round = n => Number(Number(n).toFixed(2));
+  const reportBase = () => {
     const colliders = api.getColliders();
     let centerBlocked = 0;
-    let centerTotal = 0;
-    for (const c of colliders) {
-      centerTotal++;
-      if (api.isBlocked(c.x, c.z)) centerBlocked++;
-    }
+    for (const c of colliders) if (api.isBlocked(c.x, c.z)) centerBlocked++;
     const p = api.getPosition();
     const renderer = api.getRenderer();
     const gl = renderer.getContext();
-    const result = {
+    const scene = api.getScene();
+    let meshCount = 0, materialCount = 0;
+    scene.traverse(o => {
+      if (o.isMesh) {
+        meshCount++;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        materialCount += mats.filter(Boolean).length;
+      }
+    });
+    const recent = samples.slice(-20);
+    return {
       timestamp: new Date().toISOString(),
       game: 'Space Mystery',
       matchStarted: api.isMatchStarted(),
       location: api.getRoom(),
-      playerPosition: { x: Number(p.x.toFixed(2)), z: Number(p.z.toFixed(2)) },
+      playerPosition: { x: round(p.x), z: round(p.z) },
       graphics: {
-        renderer: renderer.isWebGLRenderer ? 'Three.js WebGL' : 'unknown',
+        renderer: gl ? 'Three.js WebGLRenderer' : 'unavailable',
         webgl: !!gl,
         canvasWidth: renderer.domElement.width,
         canvasHeight: renderer.domElement.height,
@@ -79,122 +86,270 @@ export function installTestAgent(api) {
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         geometries: renderer.info.memory.geometries,
-        textures: renderer.info.memory.textures
+        textures: renderer.info.memory.textures,
+        sceneMeshes: meshCount,
+        materials: materialCount,
+        note: 'Эти метрики считают ресурсы сцены, но не оценивают визуальное качество текстур.'
       },
       collision: {
         colliderCount: colliders.length,
         colliderCentersBlocked: centerBlocked,
-        colliderCentersTested: centerTotal,
-        centerCheckPassed: centerBlocked === centerTotal
+        colliderCentersTested: colliders.length,
+        centerCheckPassed: centerBlocked === colliders.length
       },
       performance: {
         fpsAtReport: fps,
-        recentSamples: samples.slice(-20),
-        averageFrameMs: samples.length ? Number((samples.slice(-20).reduce((a,s)=>a+(1000/Math.max(1,s.fps)),0)/Math.min(20,samples.length)).toFixed(1)) : null
+        recentSamples: recent,
+        averageFrameMs: recent.length ? round(recent.reduce((a,s)=>a+(1000/Math.max(1,s.fps)),0)/recent.length) : null
       },
       errors: errors.slice(-50)
     };
-    status.textContent = 'Проверка завершена. Коллизии: ' + centerBlocked + '/' + centerTotal + '; FPS: ' + (fps || 'сбор данных…') + '; ошибок: ' + errors.length;
-    window.__SPACE_MYSTERY_TEST_REPORT__ = result;
-    runButton.disabled = false;
-    running = false;
-    return result;
-  }
+  };
 
-  async function runMovementTest() {
-    if (movementTest) return;
-    if (!api.isMatchStarted()) {
-      status.textContent = 'Сначала начни матч и появись на карте';
-      return;
-    }
-    const start = api.getPosition();
-    if (Math.abs(start.x) > 4 || start.z < -27 || start.z > -19) {
-      status.textContent = 'Для безопасного теста вернись в центр кафетерия';
-      return;
-    }
-    movementTest = true;
-    moveButton.disabled = true;
+  function runChecks() {
+    if (running) return;
+    running = true;
     runButton.disabled = true;
-    const points = [
-      { x: start.x + 1.5, z: start.z },
-      { x: start.x + 1.5, z: start.z + 1.5 },
-      { x: start.x, z: start.z + 1.5 },
-      { x: start.x, z: start.z }
-    ];
-    const trace = [];
-    let completed = 0;
-    let failure = null;
-    try {
-      for (const point of points) {
-        const began = performance.now();
-        while (performance.now() - began < 5000) {
-          const p = api.getPosition();
-          const dx = point.x - p.x, dz = point.z - p.z;
-          const distance = Math.hypot(dx, dz);
-          if (distance < 0.22) { completed++; break; }
-          api.setTestInput(dx / distance, dz / distance);
-          await new Promise(resolve => setTimeout(resolve, 16));
-        }
-        api.setTestInput(0, 0);
-        const p = api.getPosition();
-        trace.push({
-          target: { x: Number(point.x.toFixed(2)), z: Number(point.z.toFixed(2)) },
-          actual: { x: Number(p.x.toFixed(2)), z: Number(p.z.toFixed(2)) },
-          reached: Math.hypot(point.x - p.x, point.z - p.z) < 0.22
-        });
-        if (!trace[trace.length - 1].reached) {
-          failure = 'Не удалось достичь контрольной точки — возможна блокировка или остановка движения';
-          break;
-        }
-      }
-    } finally {
-      api.setTestInput(0, 0);
-      movementTest = false;
-      moveButton.disabled = false;
+    status.textContent = 'Сбор метрик…';
+    setTimeout(() => {
+      const result = reportBase();
+      window.__SPACE_MYSTERY_TEST_REPORT__ = result;
+      status.textContent = 'Метрики готовы · FPS ' + (fps || 'сбор…') + ' · ошибок ' + errors.length;
       runButton.disabled = false;
-    }
-    const result = {
-      timestamp: new Date().toISOString(),
-      game: 'Space Mystery',
-      test: 'movement-route',
-      start: { x: Number(start.x.toFixed(2)), z: Number(start.z.toFixed(2)) },
-      checkpointsCompleted: completed,
-      checkpointsTotal: points.length,
-      passed: completed === points.length && !failure,
-      failure,
-      trace,
-      note: 'Автоматический маршрут по небольшому квадрату внутри кафетерия; игровой матч должен быть запущен.'
-    };
-    window.__SPACE_MYSTERY_MOVEMENT_REPORT__ = result;
-    window.__SPACE_MYSTERY_TEST_REPORT__ = {
-      ...(window.__SPACE_MYSTERY_TEST_REPORT__ || {}),
-      movementTest: result
-    };
-    status.textContent = result.passed
-      ? 'Маршрут пройден: ' + completed + '/' + points.length
-      : 'Маршрут: ' + completed + '/' + points.length + '. ' + (failure || 'Тест остановлен');
+      running = false;
+    }, 1800);
   }
 
-  moveButton.addEventListener('click', runMovementTest);
+  const GRID = 0.8;
+  const MIN_X = -41, MAX_X = 30, MIN_Z = -31, MAX_Z = 30;
+  const NX = Math.round((MAX_X - MIN_X) / GRID) + 1;
+  const NZ = Math.round((MAX_Z - MIN_Z) / GRID) + 1;
+  const world = idx => ({ x: MIN_X + (idx % NX) * GRID, z: MIN_Z + Math.floor(idx / NX) * GRID });
+  const indexAt = (x,z) => {
+    const ix = Math.max(0, Math.min(NX - 1, Math.round((x - MIN_X) / GRID)));
+    const iz = Math.max(0, Math.min(NZ - 1, Math.round((z - MIN_Z) / GRID)));
+    return iz * NX + ix;
+  };
+  const free = (x,z) => x >= MIN_X && x <= MAX_X && z >= MIN_Z && z <= MAX_Z && !api.isBlocked(x,z);
 
-  runButton.addEventListener('click', () => {
-    status.textContent = 'Сбор метрик…';
-    setTimeout(runChecks, 1500);
-  });
-  copyButton.addEventListener('click', async () => {
-    const report = window.__SPACE_MYSTERY_TEST_REPORT__;
-    if (!report) { status.textContent = 'Сначала нажми «Проверить»'; return; }
-    const json = JSON.stringify(report, null, 2);
+  function findNearestFree(x,z) {
+    if (free(x,z)) return {x,z};
+    for (let r=1;r<=12;r++) {
+      for (let dx=-r;dx<=r;dx++) for (let dz=-r;dz<=r;dz++) {
+        if (Math.max(Math.abs(dx),Math.abs(dz)) !== r) continue;
+        const p={x:x+dx*GRID,z:z+dz*GRID};
+        if (free(p.x,p.z)) return p;
+      }
+    }
+    return null;
+  }
+
+  function findPath(start,target) {
+    const safeStart = findNearestFree(start.x,start.z);
+    if (!safeStart) return null;
+    const startId=indexAt(safeStart.x,safeStart.z);
+    const parent=new Int32Array(NX*NZ); parent.fill(-2);
+    const queue=new Int32Array(NX*NZ);
+    let head=0,tail=0;
+    queue[tail++]=startId; parent[startId]=-1;
+    let best=startId, bestD=Infinity;
+    const targetId=indexAt(target.x,target.z);
+    const tx=target.x,tz=target.z;
+    while(head<tail) {
+      const id=queue[head++];
+      const p=world(id);
+      const d=(p.x-tx)*(p.x-tx)+(p.z-tz)*(p.z-tz);
+      if(d<bestD){bestD=d;best=id;}
+      if(d<GRID*GRID*0.35) {best=id;break;}
+      const ix=id%NX, iz=Math.floor(id/NX);
+      const ns=[];
+      if(ix>0) ns.push(id-1);
+      if(ix<NX-1) ns.push(id+1);
+      if(iz>0) ns.push(id-NX);
+      if(iz<NZ-1) ns.push(id+NX);
+      for(const ni of ns) {
+        if(parent[ni]!==-2) continue;
+        const q=world(ni);
+        if(!free(q.x,q.z)) continue;
+        parent[ni]=id; queue[tail++]=ni;
+      }
+    }
+    if(parent[best]===-2) return null;
+    const raw=[];
+    for(let id=best;id!==-1;id=parent[id]) raw.push(world(id));
+    raw.reverse();
+    const smooth=[];
+    let i=0;
+    while(i<raw.length) {
+      smooth.push(raw[i]);
+      let chosen=i+1;
+      for(let j=Math.min(raw.length-1,i+8);j>i+1;j--) {
+        const a=raw[i],b=raw[j],len=Math.hypot(b.x-a.x,b.z-a.z);
+        let clear=true;
+        for(let d=0.35;d<len;d+=0.35) {
+          const t=d/len;
+          if(api.isBlocked(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t)){clear=false;break;}
+        }
+        if(clear){chosen=j;break;}
+      }
+      i=chosen;
+    }
+    if(raw.length>1) smooth.push(raw[raw.length-1]);
+    return { path:smooth, destination:world(best), gridNodes:raw.length };
+  }
+
+  async function moveTo(point, timeoutMs=6000) {
+    const began=performance.now();
+    while(performance.now()-began<timeoutMs) {
+      const p=api.getPosition();
+      const dx=point.x-p.x,dz=point.z-p.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance<0.27){api.setTestInput(0,0);return true;}
+      api.setTestInput(dx/distance,dz/distance);
+      await wait(16);
+    }
+    api.setTestInput(0,0);
+    const p=api.getPosition();
+    return Math.hypot(point.x-p.x,point.z-p.z)<0.4;
+  }
+
+  async function runWholeMapTest() {
+    if(movementTest||cameraTest) return;
+    if(!api.isMatchStarted()) {
+      status.textContent='Сначала начни матч и появись на карте';
+      return;
+    }
+    movementTest=true;
+    mapButton.disabled=true; runButton.disabled=true;
+    const originalCamera=api.getCameraState();
+    const map=api.getMapData();
+    const rooms=map.rooms||[];
+    const roomResults=[];
+    const routeTrace=[];
+    let visited=0,failed=0;
+    try {
+      status.textContent='Строю маршруты по карте…';
+      let current=api.getPosition();
+      for(let i=0;i<rooms.length;i++) {
+        const room=rooms[i];
+        const target={x:room.x,z:room.z};
+        const planned=findPath(current,target);
+        if(!planned) {
+          roomResults.push({room:room.name,passed:false,reason:'Нет доступного маршрута'});
+          failed++; continue;
+        }
+        let reached=true;
+        for(const wp of planned.path.slice(1)) {
+          if(!(await moveTo(wp,5000))){reached=false;break;}
+        }
+        api.setTestInput(0,0);
+        await wait(180);
+        const actual=api.getPosition();
+        const distance=Math.hypot(planned.destination.x-actual.x,planned.destination.z-actual.z);
+        const ok=reached && distance<0.65;
+        roomResults.push({
+          room:room.name,passed:ok,
+          target:{x:round(target.x),z:round(target.z)},
+          reached:{x:round(actual.x),z:round(actual.z)},
+          detectedLocation:api.getRoom(),
+          distance:round(distance),
+          routeNodes:planned.gridNodes
+        });
+        routeTrace.push({room:room.name,position:{x:round(actual.x),z:round(actual.z)}});
+        if(ok){visited++;current=actual;} else {failed++;current=actual;}
+        status.textContent='Карта: '+(i+1)+'/'+rooms.length+' · '+room.name;
+        if(!ok) break;
+      }
+    } catch(err) {
+      failed++;
+      errors.push({type:'map-test',message:String(err?.message||err),time:new Date().toISOString()});
+    } finally {
+      api.setTestInput(0,0);
+    }
+    const mapResult={
+      timestamp:new Date().toISOString(),
+      test:'whole-map-route',
+      roomsTotal:rooms.length,
+      roomsVisited:visited,
+      roomsFailed:failed,
+      passed:visited===rooms.length && failed===0,
+      rooms:roomResults,
+      trace:routeTrace,
+      note:'Агент строит маршруты с обходом коллайдеров и последовательно посещает центры всех помещений. Если проход закрыт или маршрут недостижим, помещение отмечается как ошибка.'
+    };
+    window.__SPACE_MYSTERY_MAP_REPORT__=mapResult;
+    window.__SPACE_MYSTERY_TEST_REPORT__={
+      ...(window.__SPACE_MYSTERY_TEST_REPORT__||reportBase()),
+      mapTest:mapResult
+    };
+    status.textContent='Карта завершена: '+visited+'/'+rooms.length+' помещений. Проверяю камеру…';
+    await runCameraTest(originalCamera);
+    movementTest=false;
+    mapButton.disabled=false; runButton.disabled=false;
+  }
+
+  async function runCameraTest(restoreState) {
+    cameraTest=true;
+    const tests=[];
+    const yawAngles=[0,Math.PI/2,Math.PI,-Math.PI/2];
+    const pitches=[0.22,0.42,0.62];
+    const distances=[3.2,5.6,7.5];
+    try {
+      for(const yaw of yawAngles) for(const pitch of pitches) for(const distance of distances) {
+        api.setTestCameraState(yaw,pitch,distance);
+        await wait(220);
+        const c=api.getCameraState();
+        const finite=[c.x,c.y,c.z,c.yaw,c.pitch,c.distance].every(Number.isFinite);
+        const blocked=api.isCameraBlocked(c.x,c.z);
+        const passed=finite && !blocked && c.pitch>=0.22 && c.pitch<=0.62 && c.distance>=3.2 && c.distance<=7.5;
+        tests.push({
+          yaw:round(yaw),pitch:round(pitch),requestedDistance:distance,
+          cameraPosition:{x:round(c.x),y:round(c.y),z:round(c.z)},
+          finite,blocked,passed
+        });
+      }
+    } catch(err) {
+      errors.push({type:'camera-test',message:String(err?.message||err),time:new Date().toISOString()});
+    } finally {
+      if(restoreState) api.setTestCameraState(restoreState.yaw,restoreState.pitch,restoreState.distance);
+      await wait(250);
+      cameraTest=false;
+    }
+    const result={
+      timestamp:new Date().toISOString(),
+      test:'camera-sweep',
+      checks:tests.length,
+      passed:tests.filter(t=>t.passed).length,
+      failed:tests.filter(t=>!t.passed).length,
+      allPassed:tests.length===yawAngles.length*pitches.length*distances.length && tests.every(t=>t.passed),
+      results:tests,
+      restored:true,
+      note:'Проверены 4 направления обзора, 3 угла наклона и 3 расстояния камеры. Коллизии оцениваются по X/Z проекции.'
+    };
+    window.__SPACE_MYSTERY_CAMERA_REPORT__=result;
+    window.__SPACE_MYSTERY_TEST_REPORT__={
+      ...(window.__SPACE_MYSTERY_TEST_REPORT__||reportBase()),
+      cameraTest:result
+    };
+    status.textContent='Камера: '+result.passed+'/'+result.checks+' проверок пройдены';
+  }
+
+  mapButton.addEventListener('click',runWholeMapTest);
+  runButton.addEventListener('click',runChecks);
+  copyButton.addEventListener('click',async()=>{
+    const report=window.__SPACE_MYSTERY_TEST_REPORT__;
+    if(!report){status.textContent='Сначала нажми «Метрики» или «Вся карта + камера»';return;}
+    const json=JSON.stringify(report,null,2);
     try {
       await navigator.clipboard.writeText(json);
-      status.textContent = 'Отчёт скопирован. Вставь его сюда.';
+      status.textContent='Отчёт скопирован. Вставь его сюда.';
     } catch {
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'space-mystery-test-report.json'; a.click();
+      const blob=new Blob([json],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;a.download='space-mystery-test-report.json';a.click();
       URL.revokeObjectURL(url);
-      status.textContent = 'Отчёт сохранён в файл.';
+      status.textContent='Отчёт сохранён в файл.';
     }
   });
 }
