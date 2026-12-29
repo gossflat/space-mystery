@@ -158,7 +158,8 @@ assert.equal(host.outbound.filter(x => x.event === 'meetingMessage').length, 1,
 host.trigger('castVote', 'skip');
 impostor.trigger('castVote', 'skip');
 sockets.get('p3').trigger('castVote', 'skip');
-game.suspendPlayer(sockets.get('p4'));
+assert.equal(game.suspendPlayer(sockets.get('p4')), true,
+  'the live crew member should enter reconnect grace');
 assert.ok(host.outbound.some(x => x.event === 'meetingEnded'),
   'a meeting must finish immediately when a disconnected player was the only missing voter');
 const returnedDuringMeeting = game.rebindPlayer(code, 'p4', { id: 'p4-returned' });
