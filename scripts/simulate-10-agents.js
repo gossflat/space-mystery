@@ -445,7 +445,8 @@ async function runInvalidChecks(agents, shared, initialState) {
   await sleep(100);
   const farTask = await expectError(taskOwner, 'completeTask', assignedTask.id, 'Подойди ближе к терминалу');
   shared.proximityChecks.task = farTask === 'Подойди ближе к терминалу';
-  await moveTo(taskOwner, assignedTask.x, assignedTask.y);
+  const taskApproach = TASK_APPROACH[assignedTask.id] || assignedTask;
+  await moveTo(taskOwner, taskApproach.x, taskApproach.y);
   await sleep(100);
   await expectEvent(taskOwner.socket, 'taskCompleted',
     () => taskOwner.socket.emit('completeTask', assignedTask.id));
@@ -454,7 +455,7 @@ async function runInvalidChecks(agents, shared, initialState) {
   taskOwner.completed.add(assignedTask.id);
 
   // A far-away vent request must fail; a nearby request must work.
-  await moveTo(impostor, 10, -22);
+  await moveTo(impostor, 0, -22);
   const farVent = await expectError(impostor, 'useVent', 'medbay', 'Подойди ближе к люку');
   shared.regressionChecks.farVentBlocked = farVent === 'Подойди ближе к люку';
   const vent = VENTS[0];
