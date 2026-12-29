@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
+import { installTestAgent } from './test-agent.js';
 
 document.body.style.cssText =
   'margin:0;overflow:hidden;background:#030916;color:white;font-family:Arial,sans-serif;touch-action:none';
@@ -2180,6 +2181,18 @@ if (!document.getElementById('jumpBtn')) {
   hud.appendChild(jb);
   jb.onclick = () => { if (typeof doJump === 'function') doJump(); };
 }
+
+installTestAgent({
+  getPlayer: () => player,
+  getColliders: () => colliders,
+  isBlocked: blocked,
+  getRenderer: () => renderer,
+  getScene: () => scene,
+  getCamera: () => camera,
+  isMatchStarted: () => matchStarted,
+  getRoom: () => currentRoomName(),
+  getPosition: () => ({ x: player.position.x, z: player.position.z })
+});
 
 animate();
 
