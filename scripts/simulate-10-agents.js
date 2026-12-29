@@ -120,6 +120,12 @@ function bindEvents(agent, shared) {
     shared.lastState = state;
     shared.stateUpdates++;
   });
+  // Track accepted movement broadcasts as the authoritative live coordinates.
+  s.on('playerMoved', data => {
+    if (data?.id && Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.y))) {
+      shared.lastAcceptedPositions[data.id] = { x: Number(data.x), y: Number(data.y) };
+    }
+  });
   s.on('gameError', message => {
     agent.errors.push(String(message));
     shared.rejectedActions++;
@@ -166,7 +172,8 @@ async function setupRound(round) {
       farVentBlocked: false, validVentWorks: false, validSabotageRepairWorks: false,
       movementRateLimited: false
     },
-    securityFindings: { teleportPossible: false }
+    securityFindings: { teleportPossible: false },
+    lastAcceptedPositions: {}
   };
   const agents = await Promise.all(
     Array.from({ length: AGENT_COUNT }, (_, i) => connectAgent(i, round))
@@ -484,9 +491,10 @@ async function runInvalidChecks(agents, shared, initialState) {
 
   // A teleport-sized request must be rejected and never broadcast.
   const observer = agents.find(a => a !== host && a !== target);
-  const beforeMove = shared.lastState?.players?.find(p => p.id === host.socket.id);
+  const beforeMove = shared.lastAcceptedPositions[host.socket.id] ||
+    shared.lastState?.players?.find(p => p.id === host.socket.id);
   if (!beforeMove) throw new Error('Missing authoritative host position before teleport test');
-  const expectedPosition = { x: beforeMove.x, y: beforeMove.y };
+  const expectedPosition = { x: Number(beforeMove.x), y: Number(beforeMove.y) };
   let teleportBroadcast = false;
   const onMoved = data => {
     if (data.id === host.socket.id) teleportBroadcast = true;
