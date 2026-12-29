@@ -57,6 +57,15 @@ assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: 8, y: -25 }), true,
   'movement inside Cafeteria should remain walkable');
 assert.equal(isWalkablePath({ x: 0, y: -22 }, { x: -16, y: -17 }), false,
   'a direct segment through a wall must be rejected even when both ends are walkable');
+const missionTargets = [
+  [-36,12],[-36,-4],[-27,25],[-27,-24.5],[-16,-17],[-7.5,1],
+  [0,14],[23,-4],[16,-24],[17,23],[22,10],[0,-29],
+  [-16,-20],[-34,15],[-22.5,0.5],[-33.5,-9],[-11,3.5],[20,-8],[14,26]
+];
+for (const [x, y] of missionTargets) {
+  assert.ok(findGridPath({ x: 0, y: -22 }, { x, y }),
+    'the shared map must keep mission/vent destination reachable: ' + x + ',' + y);
+}
 
 const host = sockets.get('p0');
 const impostor = sockets.get('p1');
