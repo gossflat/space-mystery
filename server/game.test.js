@@ -58,6 +58,7 @@ test('solo bots automatically vote so meetings can finish', async () => {
   h.sockets.get('solo').handlers.castVote('skip');
   await new Promise(resolve => setTimeout(resolve, 1100));
   assert.ok(h.events.some(e => e.room === 'ROOM' && e.event === 'meetingEnded'));
+  h.game.removePlayer(h.sockets.get('solo'));
 });
 
 test('disconnecting the only human clears a solo match bot loop', async () => {
