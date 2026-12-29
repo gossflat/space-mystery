@@ -75,10 +75,18 @@ assert.ok(host.outbound.some(x => x.event === 'meetingStarted'));
 for (const id of ['p0', 'p1', 'p3']) sockets.get(id).trigger('castVote', 'skip');
 assert.ok(host.outbound.some(x => x.event === 'meetingEnded'));
 
+const beforeReenter = impostor.outbound.filter(x => x.event === 'ventMoved').length;
 impostor.trigger('useVent', 'electrical');
+const afterReenter = impostor.outbound.filter(x => x.event === 'ventMoved');
+assert.ok(afterReenter.length > beforeReenter && afterReenter.at(-1).payload?.inVent === true,
+  'impostor should be able to re-enter the electrical vent after the meeting');
 const beforeEnd = impostor.outbound.filter(x => x.event === 'ventMoved').length;
 game.removePlayer(host);
+game.removePlayer(sockets.get('p3'));
+assert.ok(impostor.outbound.some(x => x.event === 'gameEnded'),
+  'removing enough crew should end the match');
 const afterEndEvents = impostor.outbound.filter(x => x.event === 'ventMoved');
-assert.ok(afterEndEvents.length > beforeEnd && afterEndEvents.at(-1).payload?.inVent === false);
+assert.ok(afterEndEvents.length > beforeEnd && afterEndEvents.at(-1).payload?.inVent === false,
+  'match end must eject the vent occupant');
 
 console.log('PASS: anti-teleport, normal movement, vent kill/report restrictions, meeting eject, match-end eject');
