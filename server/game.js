@@ -567,8 +567,11 @@ function completeTask(socket, taskId) {
     const player = match?.players.get(socket.id);
     if (!player || player.connected === false) return false;
     player.connected = false;
-    if (match.phase === 'meeting') finishMeetingIfReady(socket.data.roomCode, match);
-    else broadcast(socket.data.roomCode, match);
+    if (match.phase === 'meeting') {
+      if (!finishMeetingIfReady(socket.data.roomCode, match)) broadcast(socket.data.roomCode, match);
+    } else {
+      broadcast(socket.data.roomCode, match);
+    }
     return true;
   }
 
