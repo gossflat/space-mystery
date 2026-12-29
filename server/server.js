@@ -164,6 +164,9 @@ io.on('connection', socket => {
       if (resume?.matchActive) {
         socket.emit('matchResumed', { ...resume, code: pending.code });
         io.to(pending.code).emit('gameState', resume.state);
+      } else if (resume?.result) {
+        socket.emit('gameState', resume.state);
+        socket.emit('gameEnded', resume.result);
       }
       broadcastRoomList();
     }
