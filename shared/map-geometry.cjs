@@ -8,8 +8,8 @@ const RECTS = [...MAP.rooms, ...MAP.halls].map(r => ({
 
 function isWalkablePoint(x, y) {
   return RECTS.some(r =>
-    x >= r.x0 + 0.02 && x <= r.x1 - 0.02 &&
-    y >= r.y0 + 0.02 && y <= r.y1 - 0.02
+    x >= r.x0 - 1e-6 && x <= r.x1 + 1e-6 &&
+    y >= r.y0 - 1e-6 && y <= r.y1 + 1e-6
   );
 }
 
