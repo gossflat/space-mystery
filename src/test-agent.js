@@ -355,12 +355,35 @@ export function installTestAgent(api) {
     featuresButton.disabled = true;
     status.textContent = 'Проверяю настройки и комнаты на сервере…';
     const checks = [];
-    const settings = api.getSettings?.() || {};
-    const audio = api.getAudioState?.() || {};
-    checks.push({name:'Настройки графики доступны',passed:!!document.getElementById('qualitySelect')});
-    checks.push({name:'Разрешение регулируется',passed:!!document.getElementById('resolutionSlider')});
-    checks.push({name:'Выбор качества применён',passed:Number.isFinite(settings.appliedPixelRatio) && settings.appliedPixelRatio > 0});
-    checks.push({name:'Звуковые эффекты и громкость',passed:!!document.getElementById('soundToggle') && Number.isFinite(audio.volume)});
+    const quality = document.getElementById('qualitySelect');
+    const resolution = document.getElementById('resolutionSlider');
+    const sound = document.getElementById('soundToggle');
+    const volume = document.getElementById('volumeSlider');
+    const original = api.getSettings?.() || {};
+    const originalAudio = api.getAudioState?.() || {};
+    checks.push({name:'Настройки графики доступны',passed:!!quality});
+    checks.push({name:'Разрешение регулируется',passed:!!resolution});
+    if (quality && resolution) {
+      quality.value='low'; quality.dispatchEvent(new Event('change'));
+      const low=api.getSettings?.()||{};
+      quality.value='high'; quality.dispatchEvent(new Event('change'));
+      const high=api.getSettings?.()||{};
+      checks.push({name:'Низкое качество отключает тени',passed:low.shadows===false});
+      checks.push({name:'Высокое качество включает тени',passed:high.shadows===true});
+      resolution.value='0.6'; resolution.dispatchEvent(new Event('input'));
+      const scaled=api.getSettings?.()||{};
+      checks.push({name:'Масштаб разрешения меняет pixel ratio',passed:scaled.appliedPixelRatio < high.appliedPixelRatio});
+      quality.value=original.quality||'medium'; quality.dispatchEvent(new Event('change'));
+      resolution.value=String(original.resolution||0.85); resolution.dispatchEvent(new Event('input'));
+    }
+    if (sound && volume) {
+      sound.checked=!originalAudio.enabled; sound.dispatchEvent(new Event('change'));
+      const toggled=api.getAudioState?.()||{};
+      checks.push({name:'Звук включается и выключается',passed:toggled.enabled===!originalAudio.enabled});
+      sound.checked=originalAudio.enabled; sound.dispatchEvent(new Event('change'));
+      volume.value=String(originalAudio.volume); volume.dispatchEvent(new Event('input'));
+      checks.push({name:'Громкость регулируется',passed:Number.isFinite((api.getAudioState?.()||{}).volume)});
+    }
     checks.push({name:'Приватность комнаты настраивается',passed:!!document.querySelector('#roomVisibility option[value="private"]')});
     checks.push({name:'Публичность комнаты настраивается',passed:!!document.querySelector('#roomVisibility option[value="public"]')});
     checks.push({name:'Вместимость 4–10 игроков',passed:[4,5,6,7,8,9,10].every(n=>Array.from(document.querySelectorAll('#roomMaxPlayers option')).some(o=>Number(o.value)===n))});
@@ -370,6 +393,7 @@ export function installTestAgent(api) {
       if (typeof api.runRoomMechanicsTest === 'function') serverRooms = await api.runRoomMechanicsTest();
       else throw new Error('Серверный тест не подключён');
       checks.push({name:'Сервер: приватная комната скрыта и лимит 4',passed:serverRooms.privateRoom.created && serverRooms.privateRoom.codeHiddenFromList && serverRooms.privateRoom.capacityFour});
+      checks.push({name:'Сервер: старт только от 4 реальных игроков',passed:serverRooms.privateRoom.minimumFourRequired && serverRooms.privateRoom.startsWithFourHumans});
       checks.push({name:'Сервер: открытая комната видна и доступна',passed:serverRooms.publicRoom.created && serverRooms.publicRoom.visibleInList && serverRooms.publicRoom.joinFromList});
     } catch(err) {
       serverRooms = {error:String(err?.message||err)};
