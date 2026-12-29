@@ -96,10 +96,12 @@ const colliders = [];
 const cameraBlockMeshes = [];
 const cameraRaycaster = new THREE.Raycaster();
 
+const unitBoxGeometry = new THREE.BoxGeometry(1, 1, 1);
 function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
-  const geometry = new THREE.BoxGeometry(w, h, d);
+  const tiled = !!(mat && mat.userData && mat.userData.tileWorldUV);
+  const geometry = tiled ? new THREE.BoxGeometry(w, h, d) : unitBoxGeometry;
   const uv = geometry.attributes.uv;
-  if (mat && mat.userData && mat.userData.tileWorldUV) {
+  if (tiled) {
     const faceScale = [[d/2.2,h/2.2],[d/2.2,h/2.2],[w/2.2,d/2.2],[w/2.2,d/2.2],[w/2.2,h/2.2],[w/2.2,h/2.2]];
     for (let face = 0; face < 6; face++) {
       const [su, sv] = faceScale[face];
@@ -111,6 +113,7 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
     uv.needsUpdate = true;
   }
   const mesh = new THREE.Mesh(geometry, mat);
+  if (!tiled) mesh.scale.set(w, h, d);
   mesh.position.set(x, y, z);
   mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
