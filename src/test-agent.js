@@ -111,7 +111,7 @@ export function installTestAgent(api) {
         settingsPanelPresent: !!document.getElementById('qualitySelect'),
         roomPrivacySelectorPresent: !!document.getElementById('roomVisibility'),
         roomCapacitySelectorPresent: !!document.getElementById('roomMaxPlayers'),
-        soloModeRemoved: !document.getElementById('lobbySoloImpostor')
+        soloTestLaunchAvailable: !!document.getElementById('lobbyTestStart')
       },
       errors: errors.slice(-50)
     };
@@ -387,7 +387,7 @@ export function installTestAgent(api) {
     checks.push({name:'Приватность комнаты настраивается',passed:!!document.querySelector('#roomVisibility option[value="private"]')});
     checks.push({name:'Публичность комнаты настраивается',passed:!!document.querySelector('#roomVisibility option[value="public"]')});
     checks.push({name:'Вместимость 4–10 игроков',passed:[4,5,6,7,8,9,10].every(n=>Array.from(document.querySelectorAll('#roomMaxPlayers option')).some(o=>Number(o.value)===n))});
-    checks.push({name:'Соло-режим удалён из лобби',passed:!document.getElementById('lobbySoloImpostor')});
+    checks.push({name:'Тестовый запуск для одного игрока доступен',passed:!!document.getElementById('lobbyTestStart')});
     let serverRooms = null;
     try {
       if (typeof api.runRoomMechanicsTest === 'function') serverRooms = await api.runRoomMechanicsTest();
