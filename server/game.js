@@ -87,6 +87,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
       if (p.inVent) {
         p.inVent = false;
         p.ventId = null;
+        syncRoomPosition(code, p);
         io.to(code).emit('ventMoved', { id: p.id, ventId: null, inVent: false, x: p.x, y: p.y });
       }
     }
@@ -116,6 +117,14 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
 
     if (match.totalTasks > 0 && match.completedTasks >= match.totalTasks) {
       endGame(code, match, 'crew', 'Все задания выполнены');
+    }
+  }
+
+  function syncRoomPosition(code, player) {
+    const roomPlayer = rooms.get(code)?.get(player.id);
+    if (roomPlayer) {
+      roomPlayer.x = player.x;
+      roomPlayer.y = player.y;
     }
   }
 
@@ -232,6 +241,7 @@ function completeTask(socket, taskId) {
     player.moveBudget = 1.1;
     player.lastMoveAt = Date.now();
     player.ventId = target.id;
+    syncRoomPosition(code, player);
     io.to(code).emit('ventMoved', { id: player.id, ventId: target.id, inVent: true, x: target.x, y: target.y });
     broadcast(code, match);
     return;
@@ -244,6 +254,7 @@ function completeTask(socket, taskId) {
   player.ventId = vent.id;
   player.x = vent.x;
   player.y = vent.y;
+  syncRoomPosition(code, player);
   player.moveBudget = 1.1;
   player.lastMoveAt = Date.now();
   io.to(code).emit('ventMoved', { id: player.id, ventId: vent.id, inVent: true, x: vent.x, y: vent.y });
@@ -263,6 +274,7 @@ function completeTask(socket, taskId) {
   }
   player.inVent = false;
   player.ventId = null;
+  syncRoomPosition(code, player);
   io.to(code).emit('ventMoved', { id: player.id, ventId: null, inVent: false, x: player.x, y: player.y });
   broadcast(code, match);
 }
@@ -313,6 +325,7 @@ function completeTask(socket, taskId) {
       if (p.inVent) {
         p.inVent = false;
         p.ventId = null;
+        syncRoomPosition(code, p);
         io.to(code).emit('ventMoved', { id: p.id, ventId: null, inVent: false, x: p.x, y: p.y });
       }
     }
