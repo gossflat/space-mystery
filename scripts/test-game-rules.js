@@ -53,8 +53,8 @@ const bodyOwner = sockets.get('p2');
 assert.equal(impostor.outbound.find(x => x.event === 'roleAssigned')?.payload?.role, 'impostor');
 
 assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false);
-assert.deepEqual(game.getPosition(host), { x: 0, y: -25 });
-assert.equal(game.updatePosition(host, { x: 0.3, y: -25 }), true);
+assert.deepEqual(game.getPosition(host), { x: 0, y: -22 });
+assert.equal(game.updatePosition(host, { x: 0.3, y: -22 }), true);
 
 impostor.trigger('eliminatePlayer', 'p2');
 assert.ok(bodyOwner.outbound.some(x => x.event === 'playerEliminated'));
