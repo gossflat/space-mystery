@@ -315,7 +315,7 @@ async function runAgent(agent, shared, endAt) {
         if (!agent.killSent) {
           const target = state.players?.find(p => p.alive && p.id !== agent.socket.id && shared.agents.some(a => a.socket.id === p.id && a.role === 'crew'));
           if (target) {
-            move(agent, target.x, target.y);
+            await moveTo(agent, target.x, target.y);
             agent.socket.emit('eliminatePlayer', target.id);
             agent.killSent = true;
             count(agent, 'killAttempt');
@@ -416,7 +416,7 @@ async function runInvalidChecks(agents, shared, initialState) {
   // A distant kill must fail; then eliminate one crew player at contact distance.
   const target = crew.find(a => a !== taskOwner) || taskOwner;
   const targetState = initialState.players.find(p => p.id === target.socket.id);
-  move(impostor, 30, 30);
+  await moveTo(impostor, 10, -22);
   const farKill = await expectError(impostor, 'eliminatePlayer', target.socket.id, 'Подойди ближе к игроку');
   shared.proximityChecks.kill = farKill === 'Подойди ближе к игроку';
   await moveTo(impostor, targetState?.x ?? 0, targetState?.y ?? -22);
@@ -458,7 +458,7 @@ async function runInvalidChecks(agents, shared, initialState) {
   shared.regressionChecks.validSabotageRepairWorks = true;
 
   // Body reporting must be local and one-time only.
-  move(reporter, 30, 30);
+  await moveTo(reporter, 5, -22);
   const farReport = await expectError(reporter, 'reportBody', target.socket.id, 'Подойди к телу');
   shared.proximityChecks.bodyReport = farReport === 'Подойди к телу';
   await moveTo(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
