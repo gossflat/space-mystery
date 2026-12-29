@@ -519,14 +519,23 @@ socket.on('startGame', data => startMatch(socket, data || {}));
     const nextY = Math.max(-35, Math.min(32, y));
     const now = Date.now();
     const elapsed = Math.max(0, Math.min((now - player.lastMoveAt) / 1000, 0.25));
-    const maxDistance = 22 * elapsed + 0.75;
+    const dx = nextX - player.x;
+    const dy = nextY - player.y;
+    const distance = Math.hypot(dx, dy);
+    const maxDistance = 18 * elapsed + 0.3;
+    const corrected = distance > maxDistance;
 
-    if (Math.hypot(nextX - player.x, nextY - player.y) > maxDistance) return false;
+    if (corrected && distance > 0) {
+      const scale = maxDistance / distance;
+      player.x += dx * scale;
+      player.y += dy * scale;
+    } else {
+      player.x = nextX;
+      player.y = nextY;
+    }
 
-    player.x = nextX;
-    player.y = nextY;
     player.lastMoveAt = now;
-    return { x: nextX, y: nextY };
+    return { x: player.x, y: player.y, corrected };
   }
 
   function removePlayer(socket) {
