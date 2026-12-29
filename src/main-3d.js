@@ -2320,6 +2320,7 @@ async function runRoomMechanicsTest() {
 }
 
 installTestAgent({
+  runRoomMechanicsTest,
   getSettings: () => ({ ...gameSettings, appliedPixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled }),
   getRoomConfig: () => ({ code: currentRoomCode, isPublic: roomIsPublic, maxPlayers: roomMaxPlayers, players: roomPlayers.length }),
   getPublicRooms: () => publicRooms,
