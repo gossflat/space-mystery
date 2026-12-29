@@ -524,22 +524,25 @@ async function runInvalidChecks(agents, shared, initialState) {
     if (data.id === host.socket.id) teleportBroadcast = true;
   };
   observer.socket.on('playerMoved', onMoved);
+  const rejectedMove = waitFor(host.socket, 'movementRejected', 2500);
   host.socket.emit('move', { x: 8, y: -25 });
-  await sleep(300);
+  const [serverPosition] = await rejectedMove;
+  await sleep(100);
   observer.socket.off('playerMoved', onMoved);
-  shared.regressionChecks.movementRateLimited = !teleportBroadcast;
-
-  // A normal zero-distance update must still be accepted at the pre-attack
-  // authoritative position; this detects silent server-side coordinate changes.
-  const restoredPosition = await expectEvent(observer.socket, 'playerMoved', () => {
-    host.socket.emit('move', expectedPosition);
-  });
-  shared.regressionChecks.movementStatePreserved =
-    restoredPosition.id === host.socket.id &&
-    Math.abs(restoredPosition.x - expectedPosition.x) < 0.001 &&
-    Math.abs(restoredPosition.y - expectedPosition.y) < 0.001;
+  const validServerPosition = Number.isFinite(Number(serverPosition?.x)) &&
+    Number.isFinite(Number(serverPosition?.y));
+  shared.regressionChecks.movementRateLimited = !teleportBroadcast && validServerPosition;
+  shared.regressionChecks.movementStatePreserved = validServerPosition &&
+    Math.abs(Number(serverPosition.x) - expectedPosition.x) < 0.001 &&
+    Math.abs(Number(serverPosition.y) - expectedPosition.y) < 0.001;
+  shared.movementAudit = {
+    expectedPosition,
+    serverPosition: validServerPosition ? { x: Number(serverPosition.x), y: Number(serverPosition.y) } : null,
+    teleportBroadcast
+  };
   shared.securityFindings.teleportPossible =
-    teleportBroadcast || !shared.regressionChecks.movementStatePreserved;
+    teleportBroadcast || !shared.regressionChecks.movementRateLimited ||
+    !shared.regressionChecks.movementStatePreserved;
 }
 
 async function runRound(round) {
@@ -576,6 +579,7 @@ async function runRound(round) {
       proximityChecksPassed: Object.values(shared.proximityChecks).every(Boolean),
       regressionChecks: shared.regressionChecks,
       securityFindings: shared.securityFindings,
+      movementAudit: shared.movementAudit || null,
       regressionChecksPassed: Object.values(shared.regressionChecks).every(Boolean),
       gameEnd: shared.gameEnded,
       disconnects: shared.disconnects,
