@@ -311,12 +311,15 @@ export function installTestAgent(api) {
           const actual=api.getPosition();
           const distance=Math.hypot(planned.destination.x-actual.x,planned.destination.z-actual.z);
           const distanceToTarget=Math.hypot(target.x-actual.x,target.z-actual.z);
-          const ok=reached&&distance<0.75&&distanceToTarget<=reachRadius;
+          const detectedLocation=api.getRoom();
+          const locationMatches=detectedLocation===room.name;
+          const ok=reached&&distance<0.75&&distanceToTarget<=reachRadius&&locationMatches;
           roundResults.push({room:room.name,passed:ok,target:{x:round(target.x),z:round(target.z)},
-            reached:{x:round(actual.x),z:round(actual.z)},detectedLocation:api.getRoom(),
+            reached:{x:round(actual.x),z:round(actual.z)},detectedLocation,locationMatches,
             distance:round(distance),distanceToTarget:round(distanceToTarget),
             allowedRoomRadius:round(reachRadius),routeNodes:planned.gridNodes,
-            routeVariant:variant,waypoints:planned.path.length});
+            routeVariant:variant,waypoints:planned.path.length,
+            failureReason:ok?null:(!reached?'Не достигнут контрольный waypoint':!locationMatches?'Фактическая локация не совпадает с целевой':'Игрок не вошёл в контрольный радиус')});
           collisionTrace.push({round:roundNo+1,room:room.name,position:{x:round(actual.x),z:round(actual.z)},
             blockedAtFinal:api.isBlocked(actual.x,actual.z)});
           if(ok){totalVisited++;current=actual;}else{totalFailed++;current=actual;}
