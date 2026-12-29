@@ -568,6 +568,11 @@ function completeTask(socket, taskId) {
     if (!player || player.connected === false) return false;
     player.connected = false;
     if (match.phase === 'meeting') {
+      const eligibleVoters = [...match.players.values()].filter(p => p.alive && p.connected !== false);
+      io.to(socket.data.roomCode).emit('voteUpdated', {
+        votes: match.meeting.votes.size,
+        total: eligibleVoters.length
+      });
       if (!finishMeetingIfReady(socket.data.roomCode, match)) broadcast(socket.data.roomCode, match);
     } else {
       broadcast(socket.data.roomCode, match);
