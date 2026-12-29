@@ -329,6 +329,11 @@ async function runInvalidChecks(agents, shared, initialState) {
   count(reporter, 'farSabotageFixAttempt');
   await sleep(120);
 
+  // A distant body report must fail before the valid nearby report.
+  reporter.socket.emit('reportBody', target.socket.id);
+  count(reporter, 'farBodyReportAttempt');
+  await sleep(120);
+
   // Body reporting must also require proximity; then report it from beside the body.
   move(reporter, targetState?.x ?? 0, targetState?.y ?? -22);
   reporter.socket.emit('reportBody', target.socket.id);
