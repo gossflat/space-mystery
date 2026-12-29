@@ -52,6 +52,7 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
     return {
       started: match.started,
       phase: match.phase,
+      testMode: Boolean(match.testMode),
       players: [...match.players.values()].map(p => ({
         id: p.id,
         name: p.name,
