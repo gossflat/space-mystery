@@ -52,6 +52,22 @@ const impostor = sockets.get('p1');
 const bodyOwner = sockets.get('p2');
 assert.equal(impostor.outbound.find(x => x.event === 'roleAssigned')?.payload?.role, 'impostor');
 
+const realDateNow = Date.now;
+let fakeNow = realDateNow();
+Date.now = () => (fakeNow += 100);
+function walk(socket, targetX, targetY) {
+  let pos = game.getPosition(socket);
+  while (Math.hypot(targetX - pos.x, targetY - pos.y) > 0.01) {
+    const dx = targetX - pos.x, dy = targetY - pos.y;
+    const distance = Math.hypot(dx, dy);
+    const step = Math.min(0.5, distance);
+    pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
+    assert.equal(game.updatePosition(socket, pos), true, 'legitimate walking step must be accepted');
+  }
+}
+walk(impostor, -16, -20);
+walk(bodyOwner, -16, -20);
+
 assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false);
 assert.deepEqual(game.getPosition(host), { x: 0, y: -22 });
 assert.equal(game.updatePosition(host, { x: 0.3, y: -22 }), true);
