@@ -103,6 +103,13 @@ impostor.trigger('eliminatePlayer', 'p2');
 assert.ok(bodyOwner.outbound.some(x => x.event === 'playerEliminated'));
 impostor.trigger('useVent', 'medbay');
 assert.ok(impostor.outbound.some(x => x.event === 'ventMoved' && x.payload?.inVent === true));
+const ventBeforeSpoof = impostor.outbound.filter(x => x.event === 'ventMoved').at(-1)?.payload;
+impostor.trigger('useVent', 'nav');
+assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Нельзя перейти в этот люк'),
+  'an impostor must not choose an unrelated vent while hidden');
+assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y },
+  { x: ventBeforeSpoof.x, y: ventBeforeSpoof.y },
+  'a rejected vent network spoof must not change the authoritative position');
 impostor.trigger('useVent', 'medbay');
 assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y }, { x: -34, y: 15 },
   'vent travel must synchronize room coordinates for the next match');
