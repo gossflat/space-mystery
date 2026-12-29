@@ -87,6 +87,7 @@ function createGameSystem(io, rooms) {
     match.phase = 'ended';
     match.started = false;
     clearTimeout(match.sabotageTimer);
+    clearTimeout(match.meetingTimer);
     if (match.botTimer) { clearInterval(match.botTimer); match.botTimer = null; }
     io.to(code).emit('gameEnded', { winner, reason });
     broadcast(code, match);
@@ -376,12 +377,50 @@ function completeTask(socket, taskId) {
   broadcast(code, match);
 }
 
+  function resolveMeeting(code, match) {
+    if (match.phase !== 'meeting' || !match.meeting) return;
+    const alive = [...match.players.values()].filter(p => p.alive);
+    if (!alive.length || match.meeting.votes.size < alive.length) return;
+
+    const counts = new Map();
+    for (const vote of match.meeting.votes.values()) {
+      counts.set(vote, (counts.get(vote) || 0) + 1);
+    }
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    const tied = sorted.length > 1 && sorted[0][1] === sorted[1][1];
+    const eliminatedId = !tied && sorted.length && sorted[0][0] !== 'skip' ? sorted[0][0] : null;
+    let eliminatedRole = null;
+
+    if (eliminatedId) {
+      const eliminated = match.players.get(eliminatedId);
+      if (eliminated && eliminated.alive) {
+        eliminated.alive = false;
+        eliminated.inVent = false;
+        eliminated.ventId = null;
+        eliminatedRole = eliminated.role;
+        match.bodies.set(eliminatedId, { id: eliminatedId, x: eliminated.x, y: eliminated.y });
+      }
+    }
+
+    clearTimeout(match.meetingTimer);
+    match.meetingTimer = null;
+    match.meeting = null;
+    match.phase = 'playing';
+    io.to(code).emit('meetingEnded', { eliminatedId, eliminatedRole, tied });
+    checkWin(code, match);
+    broadcast(code, match);
+  }
+
   function beginMeeting(code, match, callerId, bodyId = null) {
     if (match.phase !== 'playing') return;
 
     clearTimeout(match.sabotageTimer);
     match.sabotage = null;
-    for (const p of match.players.values()) p.inVent = false;
+    for (const p of match.players.values()) {
+      if (p.inVent) io.to(code).emit('ventMoved', { id: p.id, ventId: null, inVent: false });
+      p.inVent = false;
+      p.ventId = null;
+    }
 
     match.phase = 'meeting';
     match.meeting = { callerId, bodyId, votes: new Map() };
@@ -393,10 +432,26 @@ function completeTask(socket, taskId) {
         .filter(p => p.alive)
         .map(p => ({ id: p.id, name: p.name, color: p.color }))
     });
-
     broadcast(code, match);
 
-
+    // In solo mode, bots cast their votes automatically so the meeting cannot stall.
+    const bots = [...match.players.values()].filter(p => p.alive && String(p.id).startsWith('bot_'));
+    if (bots.length) {
+      match.meetingTimer = setTimeout(() => {
+        if (match.phase !== 'meeting' || !match.meeting) return;
+        const candidates = [...match.players.values()].filter(p => p.alive && !String(p.id).startsWith('bot_'));
+        for (const bot of bots) {
+          if (!match.players.has(bot.id) || !bot.alive || match.meeting.votes.has(bot.id)) continue;
+          const target = candidates.length && Math.random() > .55
+            ? candidates[Math.floor(Math.random() * candidates.length)].id
+            : 'skip';
+          match.meeting.votes.set(bot.id, target);
+        }
+        const alive = [...match.players.values()].filter(p => p.alive);
+        io.to(code).emit('voteUpdated', { votes: match.meeting.votes.size, total: alive.length });
+        resolveMeeting(code, match);
+      }, 900);
+    }
   }
 
   function callMeeting(socket) {
@@ -447,39 +502,7 @@ function completeTask(socket, taskId) {
       votes: match.meeting.votes.size,
       total: alive.length
     });
-
-    if (match.meeting.votes.size < alive.length) return;
-
-    const counts = new Map();
-    for (const vote of match.meeting.votes.values()) {
-      counts.set(vote, (counts.get(vote) || 0) + 1);
-    }
-
-    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-    const tied = sorted.length > 1 && sorted[0][1] === sorted[1][1];
-    const eliminatedId = !tied && sorted[0][0] !== 'skip' ? sorted[0][0] : null;
-    let eliminatedRole = null;
-
-    if (eliminatedId) {
-      const eliminated = match.players.get(eliminatedId);
-      if (eliminated) {
-        eliminated.alive = false;
-        eliminated.inVent = false;
-        eliminatedRole = eliminated.role;
-        match.bodies.set(eliminatedId, { x: eliminated.x, y: eliminated.y });
-      }
-    }
-
-    match.meeting = null;
-    match.phase = 'playing';
-    io.to(code).emit('meetingEnded', {
-      eliminatedId,
-      eliminatedRole,
-      tied
-    });
-
-    checkWin(code, match);
-    broadcast(code, match);
+    resolveMeeting(code, match);
   }
 
   function attach(socket) {
@@ -544,10 +567,18 @@ socket.on('startGame', data => startMatch(socket, data || {}));
     if (!match) return;
 
     match.players.delete(socket.id);
-    if (match.meeting) match.meeting.votes.delete(socket.id);
+    if (match.meeting) {
+      match.meeting.votes.delete(socket.id);
+      resolveMeeting(code, match);
+    }
 
-    if (match.players.size === 0) {
+    // A solo match must not leave its bot interval running after its only human leaves.
+    const humansRemaining = [...match.players.keys()].some(id => !String(id).startsWith('bot_'));
+    if (!humansRemaining || match.players.size === 0) {
       clearTimeout(match.sabotageTimer);
+      clearTimeout(match.meetingTimer);
+      if (match.botTimer) clearInterval(match.botTimer);
+      match.botTimer = null;
       matches.delete(code);
       return;
     }
