@@ -68,7 +68,10 @@ function walk(socket, targetX, targetY) {
 walk(impostor, -16, -20);
 walk(bodyOwner, -16, -20);
 
-assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false);
+assert.equal(game.updatePosition(host, { x: 8, y: -25 }), false,
+  'a teleport within the walkable cafeteria must still be rejected by the speed limit');
+assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false,
+  'movement through non-walkable map space must be rejected');
 assert.deepEqual(game.getPosition(host), { x: 0, y: -22 });
 assert.equal(game.updatePosition(host, { x: 0.3, y: -22 }), true);
 
