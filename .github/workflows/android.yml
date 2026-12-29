@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - termux-review
 
 jobs:
   build:
