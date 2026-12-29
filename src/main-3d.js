@@ -588,7 +588,12 @@ function connect(mode, code) {
     matchStarted = true;
     hud.style.display = 'block';
     lobbyPanel.style.display = 'none';
-    player.position.set(0, 0, -24);
+    const me = data && Array.isArray(data.players) ? data.players.find(p => p.id === myId) : null;
+    if (me && Number.isFinite(Number(me.x)) && Number.isFinite(Number(me.y))) {
+      player.position.set(Number(me.x), 0, Number(me.y));
+    } else {
+      player.position.set(0, 0, -24);
+    }
     killReadyAt = 0; ventId = null; player.visible = true;
     if (data && data.players) syncPlayers(data.players);
     gameState = data;

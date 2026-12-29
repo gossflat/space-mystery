@@ -153,16 +153,34 @@ function createGameSystem(io, rooms) {
 
   const match = { started: true, phase: 'playing', players: new Map(), completedTasks: 0, totalTasks: 0, sabotage: null, sabotageTimer: null, meeting: null, bodies: new Map(), lastSabotage: 0, lastMeeting: 0, botTimer: null };
 
+  const humanSpawnPoints = [
+    [0, -24], [-2, -24], [2, -24], [0, -26], [-2, -26],
+    [2, -26], [-4, -24], [4, -24], [-4, -26], [4, -26]
+  ];
+  let humanSpawnIndex = 0;
+
   for (const p of players) {
     const role = imps.has(p.id) ? 'impostor' : 'crew';
     const isBot = String(p.id).startsWith('bot_');
     const tasks = role === 'crew' ? shuffled(TASKS).slice(0, 5) : [];
     let sx = Number(p.x), sy = Number(p.y);
-    if (p.id === human.id) { sx = 0; sy = -24; }
-    if (!Number.isFinite(sx)) sx = 0;
-    if (!Number.isFinite(sy)) sy = -24;
+
+    if (!isBot) {
+      const spawn = humanSpawnPoints[humanSpawnIndex] || humanSpawnPoints[0];
+      sx = spawn[0];
+      sy = spawn[1];
+      humanSpawnIndex++;
+    } else {
+      if (!Number.isFinite(sx)) sx = 0;
+      if (!Number.isFinite(sy)) sy = -24;
+    }
+
     const pl = { id: p.id, name: p.name, color: p.color, role, alive: true, inVent: false, tasks: tasks.map(t => t.id), completed: new Set(), x: sx, y: sy, lastKill: 0, ventId: null, botPath: [] };
     match.players.set(p.id, pl);
+    if (room.has(p.id)) {
+      room.get(p.id).x = sx;
+      room.get(p.id).y = sy;
+    }
     match.totalTasks += tasks.length;
     if (!isBot) io.to(p.id).emit('roleAssigned', { role, tasks: tasks.map(t => ({ ...t })) });
   }
@@ -468,14 +486,6 @@ function completeTask(socket, taskId) {
   }
 
   function attach(socket) {
-        socket.on('move', pos => {
-      const ctx = context(socket);
-      if (!ctx || ctx.match.phase !== 'playing') return;
-      const pl = ctx.player;
-      if (!pl || pl.inVent) return;
-      pl.x = Number(pos && pos.x) || 0;
-      pl.y = Number(pos && pos.y) || 0;
-    });
 socket.on('startGame', data => startMatch(socket, data || {}));
     socket.on('completeTask', id => completeTask(socket, id));
     socket.on('eliminatePlayer', id => eliminatePlayer(socket, id));
