@@ -285,7 +285,7 @@ function terminal(x, z, color = 0x39d9ff) {
 }
 
 function crate(x, z) {
-  box(x, .55, z, 1.25, 1.1, 1.1, material(0x806344));
+  box(x, .55, z, 1.25, 1.1, 1.1, material(0x806344), true);
   box(x, .57, z, .12, 1.12, 1.13, material(0xb08a58));
   box(x, .57, z, 1.27, 1.12, .12, material(0xb08a58));
 }
@@ -820,6 +820,8 @@ let scanTimer = null;
 let cardTimer = null;
 let joystick = { x: 0, y: 0 };
 let joyActive = false;
+let moveVelocityX = 0, moveVelocityZ = 0;
+let lastMovementFrame = performance.now();
 
 const hud = $('div', 'position:fixed;inset:0;z-index:5;pointer-events:none');
 hud.innerHTML = `
@@ -1915,12 +1917,27 @@ renderer.domElement.addEventListener('wheel', event => {
   cameraDistance = THREE.MathUtils.clamp(cameraDistance + event.deltaY * .015, 3.2, 7.5);
 }, { passive: true });
 
-function blocked(x, z) {
+function blocked(x, z, radius = .48) {
   for (const c of colliders) {
-    if (Math.abs(x - c.x) < c.w / 2 + .48 &&
-        Math.abs(z - c.z) < c.d / 2 + .48) return true;
+    if (Math.abs(x - c.x) < c.w / 2 + radius &&
+        Math.abs(z - c.z) < c.d / 2 + radius) return true;
   }
   return false;
+}
+function moveWithCollision(dx, dz) {
+  // Дробим перемещение на короткие шаги: быстрый кадр или лаг не протащит игрока сквозь стену.
+  const length=Math.hypot(dx,dz);
+  const steps=Math.max(1,Math.ceil(length/.045));
+  const sx=dx/steps, sz=dz/steps;
+  let moved=false;
+  for(let i=0;i<steps;i++){
+    const nx=player.position.x+sx;
+    if(!blocked(nx,player.position.z)){player.position.x=nx;moved=true;}
+    const nz=player.position.z+sz;
+    if(!blocked(player.position.x,nz)){player.position.z=nz;moved=true;}
+    if(blocked(player.position.x,player.position.z)) break;
+  }
+  return moved;
 }
 
 function updateHudDynamic() {
@@ -1998,17 +2015,27 @@ function animate() {
   const forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joystick.y;
   const side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joystick.x;
 
-  let movedNow = false;
-  if (matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block' && (forward || side)) {
-    const length = Math.hypot(forward, side) || 1;
-    const f = forward / length, sde = side / length;
-    const dx = (sde * Math.cos(cameraYaw) - f * Math.sin(cameraYaw)) * .135;
-    const dz = (-sde * Math.sin(cameraYaw) - f * Math.cos(cameraYaw)) * .135;
-    const nx = player.position.x + dx, nz = player.position.z + dz;
-    if (!blocked(nx, player.position.z)) { player.position.x = nx; movedNow = true; }
-    if (!blocked(player.position.x, nz)) { player.position.z = nz; movedNow = true; }
-    player.rotation.y = Math.atan2(dx, dz);
+  const nowFrame=performance.now();
+  const dt=Math.min(.05,Math.max(.001,(nowFrame-lastMovementFrame)/1000));
+  lastMovementFrame=nowFrame;
+  const active=matchStarted&&player.visible&&taskPanel.style.display!=='block'&&meetingPanel.style.display!=='block';
+  const inputLength=Math.hypot(forward,side);
+  let desiredX=0,desiredZ=0;
+  if(active&&inputLength>.001){
+    const f=forward/inputLength,sde=side/inputLength;
+    desiredX=sde*Math.cos(cameraYaw)-f*Math.sin(cameraYaw);
+    desiredZ=-sde*Math.sin(cameraYaw)-f*Math.cos(cameraYaw);
   }
+  // Плавный разгон и торможение вместо резкого старта/остановки.
+  const response=(active&&inputLength>.001)?Math.min(1,dt*11):Math.min(1,dt*14);
+  moveVelocityX+=(desiredX*7.2-moveVelocityX)*response;
+  moveVelocityZ+=(desiredZ*7.2-moveVelocityZ)*response;
+  if(!active){moveVelocityX=0;moveVelocityZ=0;}
+  let movedNow=false;
+  if(Math.hypot(moveVelocityX,moveVelocityZ)>.035){
+    movedNow=moveWithCollision(moveVelocityX*dt,moveVelocityZ*dt);
+    player.rotation.y=Math.atan2(moveVelocityX,moveVelocityZ);
+  }else{moveVelocityX=0;moveVelocityZ=0;}
 
   const localName = ((byId('playerName') && byId('playerName').value) || '').trim();
   if (localName && player.userData.name !== localName) setCharacterName(player, localName);
