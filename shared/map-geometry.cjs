@@ -6,11 +6,48 @@ const RECTS = [...MAP.rooms, ...MAP.halls].map(r => ({
   y0: r.z - r.d / 2, y1: r.z + r.d / 2
 }));
 
+// Server-authoritative furniture and solid props mirrored from the 3D scene.
+const OBSTACLES = [
+  // Cafeteria tables and central serving table.
+  ...[-4.8, 4.8].flatMap(x => [-27, -24.5, -22].map(z => ({ x, z, w: 3.7, d: 1.0 }))),
+  { x: 0, z: -29, w: 2.6, d: 1.4 },
+  // Medbay beds.
+  ...[-18.2, -13.8].map(x => ({ x, z: -14.4, w: 1.7, d: 0.9 })),
+  // Reactor core.
+  { x: -36, z: -4, w: 2.2, d: 2.2 },
+  // Electrical consoles.
+  ...[-39, -36, -33].map(x => ({ x, z: -8.76, w: 1.8, d: 0.45 })),
+  // Weapons racks.
+  ...[13.4, 18.6].map(x => ({ x, z: -26.4, w: 1.8, d: 1.1 })),
+  // Navigation console.
+  { x: 23, z: -7.2, w: 5.5, d: 1.2 },
+  // Storage crates (same layout as decorateRoom).
+  ...[-4, -1.8, 0.4, 2.6, 4.8].flatMap(dx =>
+    [-4, -1.8, 0.4, 2.6, 4.8]
+      .filter(dz => !(Math.abs(dx) < 1.6 && Math.abs(dz) < 1.6))
+      .map(dz => ({ x: dx, z: 14 + dz, w: 1.25, d: 1.1 }))
+  ),
+  // Admin, engine, communications and security consoles.
+  { x: -7.5, z: 1, w: 3.6, d: 1.6 },
+  ...[-29.5, -24.5].map(x => ({ x, z: -24.5, w: 2.4, d: 1.5 })),
+  ...[-29.5, -24.5].map(x => ({ x, z: 25, w: 2.4, d: 1.5 })),
+  { x: 22, z: 7.9, w: 4, d: 1.0 },
+  { x: -20, z: -4.1, w: 3.6, d: 1.2 }
+];
+const PLAYER_RADIUS = 0.48;
+
+function isClearOfObstacles(x, y) {
+  return OBSTACLES.every(o =>
+    Math.abs(x - o.x) >= o.w / 2 + PLAYER_RADIUS ||
+    Math.abs(y - o.z) >= o.d / 2 + PLAYER_RADIUS
+  );
+}
+
 function isWalkablePoint(x, y) {
   return RECTS.some(r =>
     x >= r.x0 - 1e-6 && x <= r.x1 + 1e-6 &&
     y >= r.y0 - 1e-6 && y <= r.y1 + 1e-6
-  );
+  ) && isClearOfObstacles(x, y);
 }
 
 function roomHasHallDoor(room, side) {
@@ -127,4 +164,4 @@ function findGridPath(from, to, grid = 0.5) {
   return path;
 }
 
-module.exports = { isWalkablePoint, isWalkablePath, findGridPath };
+module.exports = { isWalkablePoint, isWalkablePath, findGridPath, OBSTACLES };
