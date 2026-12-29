@@ -78,6 +78,7 @@ io.on('connection', socket => {
     else socket.emit('sessionMissing');
   });
   socket.on('createRoom', data => {
+    if (socket.data.roomCode) return socket.emit('roomError', 'Ты уже в комнате');
     const maxPlayers = Math.max(4, Math.min(10, Math.round(Number(data?.maxPlayers) || 10)));
     const isPublic = Boolean(data?.isPublic);
     const code = makeCode();
