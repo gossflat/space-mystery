@@ -866,6 +866,7 @@ lobbyPanel.innerHTML = '<div class="panel" style="width:min(420px,96vw);text-ali
   '<div id="lobbyRoomMeta" style="color:#9bb8cc;font-size:12px"></div>' +
   '<button id="lobbySettings" style="width:100%;margin-top:8px">⚙ НАСТРОЙКИ</button>' +
   '<button id="lobbyStart" class="good" style="width:100%;margin-top:8px">НАЧАТЬ МАТЧ</button>' +
+  '<button id="lobbyTestStart" style="width:100%;margin-top:7px;background:#31516a;border:1px solid #6aa9cf;color:#eaf7ff">ТЕСТОВЫЙ ЗАПУСК · 1 ИГРОК</button>' +
   '<button id="lobbyLeave" class="danger" style="width:100%;margin-top:8px">ВЫЙТИ ИЗ ЛОББИ</button>' +
 '</div>';
 lobbyPanel.addEventListener('click', e => {
@@ -933,6 +934,11 @@ function renderLobby() {
     start.disabled = !isRoomHost || roomPlayers.length < 4;
     start.textContent = isRoomHost ? 'НАЧАТЬ МАТЧ' : 'ОЖИДАНИЕ ХОЗЯИНА';
     start.onclick = () => { if (isRoomHost) socket.emit('startGame'); };
+  }
+  const testStart = byId('lobbyTestStart');
+  if (testStart) {
+    testStart.style.display = isRoomHost && roomPlayers.length === 1 ? 'block' : 'none';
+    testStart.onclick = () => { if (isRoomHost && roomPlayers.length === 1) socket.emit('startTestGame'); };
   }
   const settingsButton = byId('lobbySettings');
   if (settingsButton) settingsButton.onclick = openSettings;
