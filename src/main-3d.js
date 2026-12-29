@@ -959,11 +959,14 @@ function closeTaskPanel() {
 }
 function finishTask(task) {
   if (!task || task.done) return;
-  task.done = true;
-  updateTaskInfo();
-  if (socket) socket.emit('completeTask', task.id);
+  if (!socket || !socket.connected) {
+    closeTaskPanel();
+    say('Нет соединения с сервером. Задание не засчитано');
+    return;
+  }
+  socket.emit('completeTask', task.id);
   closeTaskPanel();
-  say('Задание выполнено');
+  say('Проверяю выполнение задания...');
 }
 function showTaskList() {
   lockGameInput(true);
@@ -974,14 +977,13 @@ function showTaskList() {
   const roomNow = currentRoomName().toLowerCase();
   for (const task of assignedTasks) {
     const dist = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-    const sameRoom = roomNow !== 'коридор' && (task.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
     const b = document.createElement('button');
     b.textContent = (task.done ? '✓ ' : '□ ') + task.name + ' — ' + task.room + (task.done ? '' : ' • ' + Math.round(dist) + 'м');
     b.disabled = !!task.done;
     b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left';
     b.onclick = () => {
       const d = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-      if (d > 7.5 && !sameRoom) { say('Подойди ближе к комнате «' + task.room + '»'); return; }
+      if (d > 7.5) { say('Подойди ближе к терминалу: ' + task.room); return; }
       openTask(task);
     };
     list.appendChild(b);
