@@ -231,7 +231,7 @@ function moveStep(agent, x, y) {
   count(agent, 'move');
 }
 
-async function moveTo(agent, x, y) {
+async function moveTo(agent, x, y, endAt = Infinity) {
   if (!agent.connected || agent.isInVent) return;
   agent.moveTarget = null;
   agent.moveRoute = [];
@@ -243,7 +243,7 @@ async function moveTo(agent, x, y) {
     return;
   }
   for (const waypoint of route.slice(1)) {
-    while (agent.connected && !agent.isInVent && (!agent.state || agent.state.phase === 'playing')) {
+    while (Date.now() < endAt && agent.connected && !agent.isInVent && (!agent.state || agent.state.phase === 'playing')) {
       const dx = waypoint.x - pos.x, dy = waypoint.y - pos.y;
       const distance = Math.hypot(dx, dy);
       if (distance <= 0.04) break;
@@ -304,7 +304,7 @@ async function runAgent(agent, shared, endAt) {
         if (task) {
           const target = TASKS.find(t => t.id === task.id);
           if (target) {
-            await moveTo(agent, target.x, target.y);
+            await moveTo(agent, target.x, target.y, endAt);
             agent.completed.add(task.id);
             agent.socket.emit('completeTask', task.id);
             count(agent, 'taskAttempt');
@@ -317,7 +317,7 @@ async function runAgent(agent, shared, endAt) {
             oxygen: [-16, -17], communications: [22, 10]
           }[type];
           if (spot) {
-            await moveTo(agent, spot[0], spot[1]);
+            await moveTo(agent, spot[0], spot[1], endAt);
             agent.socket.emit('fixSabotage', type);
             count(agent, 'sabotageFixAttempt');
           }
@@ -331,7 +331,7 @@ async function runAgent(agent, shared, endAt) {
         if (!agent.ventSent) {
           agent.ventSent = true;
           const vent = pick(VENTS);
-          await moveTo(agent, vent.x, vent.y);
+          await moveTo(agent, vent.x, vent.y, endAt);
           agent.socket.emit('useVent', vent.id);
           count(agent, 'ventAttempt');
           setTimeout(() => {
@@ -344,7 +344,7 @@ async function runAgent(agent, shared, endAt) {
         if (!agent.killSent && !agent.isInVent) {
           const target = state.players?.find(p => p.alive && p.id !== agent.socket.id && shared.agents.some(a => a.socket.id === p.id && a.role === 'crew'));
           if (target) {
-            await moveTo(agent, target.x, target.y);
+            await moveTo(agent, target.x, target.y, endAt);
             agent.socket.emit('eliminatePlayer', target.id);
             agent.killSent = true;
             count(agent, 'killAttempt');
@@ -354,7 +354,7 @@ async function runAgent(agent, shared, endAt) {
 
       if (!agent.meetingCalled && agent.index === 0) {
         agent.meetingCalled = true;
-        await moveTo(agent, 0, -25);
+        await moveTo(agent, 0, -25, endAt);
         agent.socket.emit('callMeeting');
         count(agent, 'meetingCallAttempt');
       }
@@ -362,7 +362,7 @@ async function runAgent(agent, shared, endAt) {
       const body = state.bodies?.find(b => !agent.reportSent.has(b.id));
       if (body && agent.role === 'crew') {
         agent.reportSent.add(body.id);
-        await moveTo(agent, body.x, body.y);
+        await moveTo(agent, body.x, body.y, endAt);
         agent.socket.emit('reportBody', body.id);
         count(agent, 'bodyReportAttempt');
       }
