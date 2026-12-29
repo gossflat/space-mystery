@@ -104,6 +104,7 @@ function bindEvents(agent, shared) {
   s.on('sabotageStarted', () => count(agent, 'sawSabotage'));
   s.on('sabotageFixed', () => count(agent, 'sawSabotageFixed'));
   s.on('meetingStarted', () => {
+    if (agent.index === 0) shared.meetingCycles++;
     count(agent, 'sawMeeting');
     agent.meetingVoted = false;
   });
@@ -121,7 +122,7 @@ function bindEvents(agent, shared) {
 async function setupRound(round) {
   const shared = {
     stateUpdates: 0, rejectedActions: 0, endings: 0,
-    disconnects: [], gameEnded: null, lastState: null
+    disconnects: [], gameEnded: null, lastState: null, meetingCycles: 0
   };
   const agents = await Promise.all(
     Array.from({ length: AGENT_COUNT }, (_, i) => connectAgent(i, round))
@@ -310,6 +311,7 @@ async function runRound(round) {
     stateUpdates: shared.stateUpdates,
     rejectedActions: shared.rejectedActions,
     gameEndEvents: shared.endings,
+    meetingCycles: shared.meetingCycles,
     gameEnd: shared.gameEnded,
     disconnects: shared.disconnects,
     agentActions: agents.map(a => ({
