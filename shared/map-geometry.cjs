@@ -25,7 +25,7 @@ function isWalkablePath(from, to, spacing = 0.12) {
 }
 
 function findGridPath(from, to, grid = 0.5) {
-  const key = (x, y) => Math.round(x / grid) + ',' + Math.round(y / grid);
+  const key = (gridX, gridY) => Math.round(gridX) + ',' + Math.round(gridY);
   const point = (x, y) => ({ x: x * grid, y: y * grid });
   const start = point(Math.round(from.x / grid), Math.round(from.y / grid));
   const goal = point(Math.round(to.x / grid), Math.round(to.y / grid));
