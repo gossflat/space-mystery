@@ -113,11 +113,11 @@ export function createShipSurfaces(THREE) {
     detail.width = detail.height = 256;
     const dg = detail.getContext('2d', { willReadFrequently: true });
     dg.drawImage(c, 0, 0, 256, 256);
+    const detailSize = 256;
     const pixels = dg.getImageData(0, 0, detailSize, detailSize);
     const src = pixels.data;
     const normalPixels = new Uint8ClampedArray(src.length);
     const roughPixels = new Uint8ClampedArray(src.length);
-    const detailSize = 256;
     const heightAt = (x, y) => {
       const i = (Math.max(0, Math.min(detailSize - 1, y)) * detailSize + Math.max(0, Math.min(detailSize - 1, x))) * 4;
       return (src[i] * .2126 + src[i + 1] * .7152 + src[i + 2] * .0722) / 255;
