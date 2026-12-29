@@ -279,9 +279,17 @@ async function moveTo(agent, x, y, endAt = Infinity) {
       const distance = Math.hypot(dx, dy);
       if (distance <= 0.04) break;
       const step = Math.min(0.5, distance);
-      pos = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
-      moveStep(agent, pos.x, pos.y);
-      await sleep(100);
+      const requested = { x: pos.x + dx / distance * step, y: pos.y + dy / distance * step };
+      moveStep(agent, requested.x, requested.y);
+      const ackDeadline = Date.now() + 1200;
+      while (agent.movementPending && Date.now() < ackDeadline) await sleep(10);
+      if (agent.movementPending) {
+        agent.errors.push('Movement acknowledgement timeout');
+        agent.movementPending = false;
+        break;
+      }
+      pos = { x: agent.simPosition.x, y: agent.simPosition.y };
+      if (Math.hypot(pos.x - requested.x, pos.y - requested.y) > 0.12) break;
     }
     if (!agent.connected || agent.isInVent || (agent.state && agent.state.phase !== 'playing')) break;
     while (agent.movementPending && Date.now() < endAt) await sleep(20);
