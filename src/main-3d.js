@@ -181,6 +181,8 @@ function sideOpenings(A, side) {
 }
 
 const WALL_H = 4.4;
+const roomFloorSeamMat = new THREE.MeshStandardMaterial({ color: 0x263b49, metalness: .62, roughness: .72 });
+const hallFloorSeamMat = new THREE.MeshStandardMaterial({ color: 0x1b3444, metalness: .62, roughness: .72 });
 
 function wallLine(horizontal, fixed, a, b, openings, surfaceMat = wallMat) {
   const segs = [];
@@ -356,7 +358,7 @@ function buildRect(r, isRoom) {
   box(R.x1 - .28, .018, r.z, .055, .025, Math.max(.5, r.d - .8), edgeMat);
 
   // Fine recessed panel joints break up large uninterrupted floor surfaces.
-  const seamMat = new THREE.MeshStandardMaterial({ color: isRoom ? 0x263b49 : 0x1b3444, metalness: .62, roughness: .72 });
+  const seamMat = isRoom ? roomFloorSeamMat : hallFloorSeamMat;
   const seamY = .009;
   if (r.w >= r.d) {
     for (let x = R.x0 + 3.6; x < R.x1 - 1.8; x += 3.6) {
