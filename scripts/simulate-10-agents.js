@@ -352,8 +352,14 @@ async function runInvalidChecks(agents, shared, initialState) {
 
   // Complete one assigned task correctly, then ensure it cannot be completed twice.
   const taskOwner = crew[0];
-  const assignedTask = taskOwner.tasks.map(t => TASKS.find(x => x.id === t.id)).find(Boolean);
+  const assignedTask = taskOwner.tasks.map(t => TASKS.find(x => x.id === t.id))
+    .filter(Boolean)
+    .sort((a, b) => Math.hypot(b.x, b.y + 22) - Math.hypot(a.x, a.y + 22))[0];
   if (!assignedTask) throw new Error('Crew agent has no known assigned task');
+  move(taskOwner, 0, -22);
+  await sleep(100);
+  const farTask = await expectError(taskOwner, 'completeTask', assignedTask.id, 'Подойди ближе к терминалу');
+  shared.proximityChecks.task = farTask === 'Подойди ближе к терминалу';
   move(taskOwner, assignedTask.x, assignedTask.y);
   await sleep(100);
   await expectEvent(taskOwner.socket, 'taskCompleted',
@@ -400,13 +406,9 @@ async function runInvalidChecks(agents, shared, initialState) {
   await sleep(100);
   const duplicateVote = await expectError(firstVoter, 'castVote', 'skip', 'Ты уже проголосовал');
   shared.regressionChecks.duplicateVoteBlocked = duplicateVote === 'Ты уже проголосовал';
+  const meetingEnded = waitFor(host.socket, 'meetingEnded');
   for (const voter of voters.slice(1)) voter.socket.emit('castVote', 'skip');
-  await expectEvent(host.socket, 'meetingEnded', () => {
-    // The last vote may already have completed the meeting; if not, the remaining vote is sent above.
-  }).catch(async () => {
-    // Do not turn a missing meeting event into a false pass.
-    throw new Error('Meeting did not finish after all living agents voted');
-  });
+  await meetingEnded;
   await sleep(100);
 
   // Start sabotage, reject a distant repair, then confirm a nearby repair succeeds.
