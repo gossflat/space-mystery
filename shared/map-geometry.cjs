@@ -116,6 +116,10 @@ function findGridPath(from, to, grid = 0.5) {
     cursor = previous.get(cursor);
   }
   path.reverse();
+  if (Math.hypot(from.x - start.x, from.y - start.y) > 0.001) {
+    if (!isWalkablePath(from, start, 0.1)) return null;
+    path.unshift({ x: from.x, y: from.y });
+  }
   if (Math.hypot(to.x - goal.x, to.y - goal.y) > 0.001) {
     if (!isWalkablePath(goal, to, 0.1)) return null;
     path.push({ x: to.x, y: to.y });
