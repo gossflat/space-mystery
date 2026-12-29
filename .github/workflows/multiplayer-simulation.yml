@@ -1,0 +1,50 @@
+name: Multiplayer 10-agent simulation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'scripts/simulate-10-agents.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/multiplayer-simulation.yml'
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start game server
+        run: |
+          npm run server > /tmp/space-mystery-server.log 2>&1 &
+          echo $! > /tmp/space-mystery-server.pid
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health >/dev/null; then
+              echo "Game server is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/space-mystery-server.log
+          exit 1
+      - name: Run 10 autonomous agents
+        run: npm run test:agents
+        env:
+          GAME_URL: http://127.0.0.1:3000
+          ROUNDS: 3
+          DURATION_MS: 25000
+      - name: Upload simulation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: space-mystery-10-agent-report
+          path: test-results/*.json
+          if-no-files-found: warn
