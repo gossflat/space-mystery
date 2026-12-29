@@ -1474,11 +1474,15 @@ function animate() {
   const hits = cameraRaycaster.intersectObjects(cameraBlockMeshes, false);
   let allowed = rayLength;
   if (hits.length) allowed = Math.max(1.35, hits[0].distance - .28);
-  let dist = Math.min(desired, allowed);
+  // Raycaster distances are measured along the full 3D ray, not only on the XZ plane.
+  let dist = Math.min(rayLength, allowed);
   for (let step = .35; step < dist; step += .35) {
-    if (cameraBlocked(target.x + dirX * step, target.z + dirZ * step)) { dist = Math.max(1.35, step - .3); break; }
+    const horizontalStep = rayLength > 0 ? step * desired / rayLength : 0;
+    if (cameraBlocked(target.x + dirX * horizontalStep, target.z + dirZ * horizontalStep)) {
+      dist = Math.max(1.35, step - .3);
+      break;
+    }
   }
-  const ratio = rayLength > 0 ? dist / rayLength : 1;
   const cameraGoal = target.clone().addScaledVector(rayDirection, dist);
   cameraGoal.y = Math.min(3.92, cameraGoal.y);
   camera.position.lerp(cameraGoal, .32);
