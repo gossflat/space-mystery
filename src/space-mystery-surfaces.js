@@ -6,8 +6,10 @@ export function createShipSurfaces(THREE) {
     const key = kind + ':' + accent + ':' + room;
     if (cache.has(key)) return cache.get(key);
     const c = document.createElement('canvas');
-    c.width = c.height = 1024;
+    c.width = c.height = 512;
     const g = c.getContext('2d');
+    // Keep authoring coordinates at 1024 while storing compact 512px GPU textures.
+    g.scale(.5, .5);
     const base = new THREE.Color(accent);
     const tint = '#' + base.getHexString();
     const dark = '#' + base.clone().multiplyScalar(.34).getHexString();
@@ -81,19 +83,20 @@ export function createShipSurfaces(THREE) {
     // Build compact tangent-space normal and roughness maps from the authored panel relief.
     // These are independent linear data maps (not color textures).
     const detail = document.createElement('canvas');
-    detail.width = detail.height = 512;
+    detail.width = detail.height = 256;
     const dg = detail.getContext('2d', { willReadFrequently: true });
-    dg.drawImage(c, 0, 0, 512, 512);
+    dg.drawImage(c, 0, 0, 256, 256);
     const pixels = dg.getImageData(0, 0, 512, 512);
     const src = pixels.data;
     const normalPixels = new Uint8ClampedArray(src.length);
     const roughPixels = new Uint8ClampedArray(src.length);
+    const detailSize = 256;
     const heightAt = (x, y) => {
-      const i = (Math.max(0, Math.min(511, y)) * 512 + Math.max(0, Math.min(511, x))) * 4;
+      const i = (Math.max(0, Math.min(detailSize - 1, y)) * detailSize + Math.max(0, Math.min(detailSize - 1, x))) * 4;
       return (src[i] * .2126 + src[i + 1] * .7152 + src[i + 2] * .0722) / 255;
     };
-    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
-      const i = (y * 512 + x) * 4;
+    for (let y = 0; y < detailSize; y++) for (let x = 0; x < detailSize; x++) {
+      const i = (y * detailSize + x) * 4;
       const dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * 1.8;
       const dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * 1.8;
       let nx = -dx, ny = -dy, nz = 1;
@@ -111,18 +114,18 @@ export function createShipSurfaces(THREE) {
       roughPixels[i + 3] = 255;
     }
     const normalCanvas = document.createElement('canvas');
-    normalCanvas.width = normalCanvas.height = 512;
-    normalCanvas.getContext('2d').putImageData(new ImageData(normalPixels, 512, 512), 0, 0);
+    normalCanvas.width = normalCanvas.height = detailSize;
+    normalCanvas.getContext('2d').putImageData(new ImageData(normalPixels, detailSize, detailSize), 0, 0);
     const roughCanvas = document.createElement('canvas');
-    roughCanvas.width = roughCanvas.height = 512;
-    roughCanvas.getContext('2d').putImageData(new ImageData(roughPixels, 512, 512), 0, 0);
+    roughCanvas.width = roughCanvas.height = detailSize;
+    roughCanvas.getContext('2d').putImageData(new ImageData(roughPixels, detailSize, detailSize), 0, 0);
     const map = new THREE.CanvasTexture(c);
     const normalMap = new THREE.CanvasTexture(normalCanvas);
     const roughnessMap = new THREE.CanvasTexture(roughCanvas);
     map.colorSpace = THREE.SRGBColorSpace;
     for (const texture of [map, normalMap, roughnessMap]) {
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.anisotropy = 8;
+      texture.anisotropy = 4;
       texture.generateMipmaps = true;
     }
     const mat = new THREE.MeshStandardMaterial({
