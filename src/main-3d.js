@@ -1694,6 +1694,14 @@ function connect(mode, code, roomOptions = {}) {
     if (currentRoomCode) requestJoin(currentRoomCode);
   });
   socket.on('sessionMissing', () => {
+    if (currentRoomCode) {
+      // The 20-second grace period expired; do not keep trying to join a stale room.
+      currentRoomCode = '';
+      lastJoinSocketId = '';
+      lastJoinCode = '';
+      byId('connectInfo').textContent = 'Время возврата истекло. Подключись к комнате заново.';
+      return;
+    }
     if (initialIntentSent) return;
     initialIntentSent = true;
     socket.emit(mode, { name, code, ...roomOptions });
@@ -1701,8 +1709,8 @@ function connect(mode, code, roomOptions = {}) {
   socket.on('connect', () => {
     myId = socket.id;
     socket.emit('requestRoomList');
-    if (currentRoomCode) requestJoin(currentRoomCode);
-    else socket.emit('checkSession');
+    // Ask the server every time; it knows whether the grace session still exists.
+    socket.emit('checkSession');
     byId('connectInfo').textContent = 'Соединение установлено';
   });
 
