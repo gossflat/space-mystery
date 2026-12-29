@@ -145,7 +145,13 @@ async function setupRound(round) {
   const started = waitFor(host.socket, 'gameStarted');
   host.socket.emit('startGame');
   const [initialState] = await started;
-  await sleep(250);
+  await sleep(400);
+  const assignedRoles = agents.filter(agent => agent.role === 'crew' || agent.role === 'impostor').length;
+  if (initialState?.players?.length !== AGENT_COUNT || assignedRoles !== AGENT_COUNT) {
+    agents.forEach(agent => agent.socket.disconnect());
+    throw new Error('Expected 10 joined players and 10 assigned roles; players=' +
+      (initialState?.players?.length || 0) + ', roles=' + assignedRoles);
+  }
   return { agents, shared, code, initialState };
 }
 
