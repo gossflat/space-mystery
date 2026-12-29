@@ -75,7 +75,7 @@ assert.ok(host.outbound.some(x => x.event === 'meetingStarted'));
 for (const id of ['p0', 'p1', 'p3']) sockets.get(id).trigger('castVote', 'skip');
 assert.ok(host.outbound.some(x => x.event === 'meetingEnded'));
 
-impostor.trigger('useVent', 'medbay');
+impostor.trigger('useVent', 'electrical');
 const beforeEnd = impostor.outbound.filter(x => x.event === 'ventMoved').length;
 game.removePlayer(host);
 const afterEndEvents = impostor.outbound.filter(x => x.event === 'ventMoved');
