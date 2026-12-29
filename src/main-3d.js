@@ -1068,131 +1068,11 @@ function nearestVentInfo() {
 
 function taskRoomKnown(t) { return true; }
 
-function drawMapTo(ctx, W, H, local) {
-  if (!ctx) return;
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#030a10';
-  ctx.fillRect(0, 0, W, H);
 
-  const minX = -44, maxX = 33, minZ = -34, maxZ = 33;
-  const px = player.position.x, pz = player.position.z;
-  const localScale = 5.0;
-  const fullScale = Math.min((W - 26) / (maxX - minX), (H - 26) / (maxZ - minZ));
-  const scale = local ? localScale : fullScale;
-  const ox = (W - (maxX - minX) * fullScale) / 2;
-  const oz = (H - (maxZ - minZ) * fullScale) / 2;
-  const tx = local ? (x => W / 2 + (x - px) * scale) : (x => ox + (x - minX) * scale);
-  const tz = local ? (z => H / 2 + (z - pz) * scale) : (z => oz + (z - minZ) * scale);
 
-  for (const h of HALL_DEFS) {
-    ctx.fillStyle = '#0a1a24';
-    ctx.fillRect(tx(h.x - h.w / 2), tz(h.z - h.d / 2), h.w * scale, h.d * scale);
-  }
 
-  for (const r of ROOM_DEFS) {
-    const known = true;
-    if (local && !known) continue;
-    const rx = tx(r.x - r.w / 2), rz = tz(r.z - r.d / 2), rw = r.w * scale, rd = r.d * scale;
-    if (local && (rx > W || rz > H || rx + rw < 0 || rz + rd < 0)) continue;
-    if (known) {
-      ctx.fillStyle = '#' + Number(r.accent).toString(16).padStart(6, '0');
-      ctx.fillRect(rx, rz, rw, rd);
-      ctx.strokeStyle = '#457e95';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(rx, rz, rw, rd);
-      if (!local) {
-        ctx.fillStyle = '#9fd6e8';
-        ctx.font = '9px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(r.name.slice(0, 11), rx + rw / 2, rz + rd / 2 + 3);
-      }
-    } else {
-      ctx.fillStyle = '#050d14';
-      ctx.fillRect(rx, rz, rw, rd);
-      ctx.strokeStyle = '#102633';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(rx, rz, rw, rd);
-    }
-  }
 
-  if (assignedTasks) {
-    for (const t of assignedTasks) {
-      if (t.done || !Number.isFinite(Number(t.x))) continue;
-      if (!taskRoomKnown(t) && local) continue;
-      if (!taskRoomKnown(t) && !local) continue;
-      const mx = tx(Number(t.x)), mz = tz(Number(t.y));
-      if (local && (mx < 0 || mx > W || mz < 0 || mz > H)) continue;
-      const pulse = (Date.now() % 900) < 450;
-      ctx.fillStyle = pulse ? '#fff27a' : '#ffb300';
-      ctx.beginPath();
-      ctx.arc(mx, mz, (local ? 2.6 : 3.4) + (pulse ? 1.2 : 0), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
 
-  if (myRole === 'impostor') {
-    for (const v of VENTS) {
-      const vx = tx(v.x), vz = tz(v.y);
-      if (local && (vx < 0 || vx > W || vz < 0 || vz > H)) continue;
-      ctx.fillStyle = '#3fe0a0';
-      ctx.fillRect(vx - 2, vz - 2, 4, 4);
-    }
-  }
-
-  if (gameState && gameState.bodies) {
-    for (const b of gameState.bodies) {
-      const bx = tx(Number(b.x)), bz = tz(Number(b.y !== undefined ? b.y : b.z));
-      if (!Number.isFinite(bx) || !Number.isFinite(bz)) continue;
-      if (local && (bx < 0 || bx > W || bz < 0 || bz > H)) continue;
-      ctx.strokeStyle = '#ff5b6e';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(bx - 3, bz - 3); ctx.lineTo(bx + 3, bz + 3);
-      ctx.moveTo(bx + 3, bz - 3); ctx.lineTo(bx - 3, bz + 3);
-      ctx.stroke();
-    }
-  }
-
-  remotePlayers.forEach((remote, id) => {
-    const m = remote && remote.mesh;
-    if (!m) return;
-    const rn = roomAt(m.position.x, m.position.z);
-    /* all rooms visible */
-    const cx = tx(m.position.x), cy = tz(m.position.z);
-    if (local && (cx < 0 || cx > W || cy < 0 || cy > H)) return;
-    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
-    const info = roomPlayers.find(q => q.id === id);
-    const col = info && Number.isFinite(Number(info.color)) ? '#' + Number(info.color).toString(16).padStart(6, '0') : '#ffffff';
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(cx, cy, local ? 2.6 : 3.4, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  const cx = tx(px), cy = tz(pz);
-  const yaw = player.rotation.y;
-  const fx = Math.sin(yaw) * (local ? 7 : 8), fz = Math.cos(yaw) * (local ? 7 : 8);
-  const pxo = -fz * .4, pzo = fx * .4;
-  ctx.fillStyle = '#7ef0ff';
-  ctx.beginPath();
-  ctx.moveTo(cx + fx, cy + fz);
-  ctx.lineTo(cx - fx * .55 + pxo, cy - fz * .55 + pzo);
-  ctx.lineTo(cx - fx * .55 - pxo, cy - fz * .55 - pzo);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawMinimap() {
-  const ctx = miniCanvas.getContext('2d');
-  if (!ctx) return;
-  drawMapTo(ctx, miniCanvas.width, miniCanvas.height, true);
-}
-
-function drawFullMap() {
-  const ctx = fullMapCanvas.getContext('2d');
-  if (!ctx) return;
-  drawMapTo(ctx, fullMapCanvas.width, fullMapCanvas.height, false);
-}
 
 function showTaskList() {
   lockGameInput(true);
@@ -1504,60 +1384,13 @@ function showSabotage() {
 
 
 
-function reportNearbyBody() {
-  const body = nearestBody();
-  if (body && body.distance < 2.8) socket.emit('reportBody', body.id);
-  else say('Рядом нет тела');
-}
 
-function fixSabotageAttempt() {
-  if (!gameState || !gameState.sabotage) return;
-  const type = gameState.sabotage.type;
-  const info = SABOTAGE_INFO[type];
-  if (!info) return;
-  const d = Math.hypot(player.position.x - info.x, player.position.z - info.z);
-  if (d > 4.2) { say('Подойди к месту саботажа: ' + info.loc); return; }
-  socket.emit('fixSabotage', type);
-}
 
-function killAttempt() {
-  if (Date.now() < killReadyAt) { say('Перезарядка убийства: ' + Math.ceil((killReadyAt - Date.now()) / 1000) + 'с'); return; }
-  const target = nearestPlayer();
-  if (!target || target.distance > 2.9) { say('Рядом нет цели'); return; }
-  socket.emit('eliminatePlayer', target.id);
-}
 
-function nearbyAction() {
-  if (myRole === 'impostor') {
-    const body = nearestBody();
-    if (body && body.distance < 2.8) { socket.emit('reportBody', body.id); return; }
-    const target = nearestPlayer();
-    if (target && target.distance < 2.9) { killAttempt(); return; }
-    say('Подойди к игроку или телу');
-    return;
-  }
-  const roomNow = currentRoomName().toLowerCase();
-  let bestTask = null;
-  for (const t of assignedTasks) {
-    if (t.done || !Number.isFinite(Number(t.x))) continue;
-    const d = distance(player.position, worldPosition(t.x, t.y));
-    const sameRoom = roomNow !== 'коридор' && (t.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
-    if (d < 6.0 || sameRoom) {
-      if (!bestTask || d < bestTask.distance) bestTask = { task: t, distance: d };
-    }
-  }
-  if (bestTask) { openTask(bestTask.task); return; }
-  const body = nearestBody();
-  if (body && body.distance < 2.8) { socket.emit('reportBody', body.id); return; }
-  if (gameState && gameState.sabotage) {
-    const info = SABOTAGE_INFO[gameState.sabotage.type];
-    if (info && Math.hypot(player.position.x - info.x, player.position.z - info.z) < 4.2) {
-      socket.emit('fixSabotage', gameState.sabotage.type);
-      return;
-    }
-  }
-  say('Рядом нет доступного действия');
-}
+
+
+
+
 
 function leaveMatch() {
   try { if (socket) { socket.disconnect(); socket = null; } } catch (e) {}
@@ -1584,8 +1417,7 @@ function refreshControls() {
   if (!matchStarted) return;
 
   button('Задания', showTaskList);
-  button('Прыжок', doJump, 'action');
-  button('Действие', nearbyAction, 'action');
+button('Действие', nearbyAction, 'action');
   button('Репорт', reportNearbyBody);
   button('Собрание', () => {
     if (Math.hypot(player.position.x, player.position.z + 25) > 3.9) {
@@ -2027,6 +1859,8 @@ function updateHudDynamic() {
     sabotageBanner.textContent = '⚠ САБОТАЖ: ' + (info ? info.name + ' — устранить в «' + info.loc + '»' : gameState.sabotage.type);
   } else sabotageBanner.style.display = 'none';
 
+  const jb2 = byId('jumpBtn');
+  if (jb2) jb2.style.display = (matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block') ? 'block' : 'none';
   if (myRole === 'impostor' && matchStarted && player.visible && taskPanel.style.display !== 'block' && meetingPanel.style.display !== 'block') {
     const target = nearestPlayer();
     const nearVictim = target && target.distance < 2.9;
@@ -2130,6 +1964,223 @@ addEventListener('resize', () => {
 
 updateTop();
 updateTaskInfo();
+
+function nearestBody() {
+  let best = null;
+  bodyMeshes.forEach((mesh, id) => {
+    const d = distance(player.position, mesh.position);
+    if (!best || d < best.distance) best = { id, distance: d };
+  });
+  return best;
+}
+function reportNearbyBody() {
+  const body = nearestBody();
+  if (body && body.distance < 2.9) socket.emit('reportBody', body.id);
+  else say('Рядом нет тела');
+}
+function fixSabotageAttempt() {
+  if (!gameState || !gameState.sabotage) return;
+  const type = gameState.sabotage.type;
+  const info = SABOTAGE_INFO[type];
+  if (!info) return;
+  const d = Math.hypot(player.position.x - info.x, player.position.z - info.z);
+  if (d > 4.5) { say('Подойди к месту саботажа: ' + info.loc); return; }
+  socket.emit('fixSabotage', type);
+}
+function killAttempt() {
+  if (Date.now() < killReadyAt) { say('Перезарядка убийства: ' + Math.ceil((killReadyAt - Date.now()) / 1000) + 'с'); return; }
+  const target = nearestPlayer();
+  if (!target || target.distance > 3.0) { say('Рядом нет цели'); return; }
+  socket.emit('eliminatePlayer', target.id);
+}
+function nearbyAction() {
+  if (myRole === 'impostor') {
+    const body = nearestBody();
+    if (body && body.distance < 2.9) { socket.emit('reportBody', body.id); return; }
+    const target = nearestPlayer();
+    if (target && target.distance < 3.0) { killAttempt(); return; }
+    say('Подойди к игроку или телу');
+    return;
+  }
+  const roomNow = currentRoomName().toLowerCase();
+  let bestTask = null;
+  for (const t of assignedTasks) {
+    if (t.done || !Number.isFinite(Number(t.x))) continue;
+    const d = distance(player.position, worldPosition(t.x, t.y));
+    const sameRoom = roomNow !== 'коридор' && (t.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
+    if (d < 7.5 || sameRoom) {
+      if (!bestTask || d < bestTask.distance) bestTask = { task: t, distance: d };
+    }
+  }
+  if (bestTask) { openTask(bestTask.task); return; }
+  const body = nearestBody();
+  if (body && body.distance < 2.9) { socket.emit('reportBody', body.id); return; }
+  if (gameState && gameState.sabotage) {
+    const info = SABOTAGE_INFO[gameState.sabotage.type];
+    if (info && Math.hypot(player.position.x - info.x, player.position.z - info.z) < 4.5) {
+      socket.emit('fixSabotage', gameState.sabotage.type);
+      return;
+    }
+  }
+  say('Рядом нет доступного действия');
+}
+function drawMapTo(ctx, W, H, local) {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#06131d';
+  ctx.fillRect(0, 0, W, H);
+
+  const minX = -45, maxX = 34, minZ = -35, maxZ = 34;
+  const px = player.position.x, pz = player.position.z;
+  const localScale = 5.2;
+  const fullScale = Math.min((W - 16) / (maxX - minX), (H - 16) / (maxZ - minZ));
+  const scale = local ? localScale : fullScale;
+  const ox = (W - (maxX - minX) * fullScale) / 2;
+  const oz = (H - (maxZ - minZ) * fullScale) / 2;
+  const tx = local ? (x => W / 2 + (x - px) * scale) : (x => ox + (x - minX) * scale);
+  const tz = local ? (z => H / 2 + (z - pz) * scale) : (z => oz + (z - minZ) * scale);
+
+  for (const h of HALL_DEFS) {
+    const rx = tx(h.x - h.w / 2), rz = tz(h.z - h.d / 2), rw = h.w * scale, rd = h.d * scale;
+    if (local && (rx > W || rz > H || rx + rw < 0 || rz + rd < 0)) continue;
+    ctx.fillStyle = '#173343';
+    ctx.fillRect(rx, rz, rw, rd);
+    ctx.strokeStyle = '#2e6078';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rx, rz, rw, rd);
+  }
+
+  for (const r of ROOM_DEFS) {
+    const c = new THREE.Color(r.accent).offsetHSL(0, 0.12, 0.14);
+    const col = '#' + c.getHex().toString(16).padStart(6, '0');
+    const rx = tx(r.x - r.w / 2), rz = tz(r.z - r.d / 2), rw = r.w * scale, rd = r.d * scale;
+    if (local && (rx > W || rz > H || rx + rw < 0 || rz + rd < 0)) continue;
+    ctx.fillStyle = col;
+    ctx.fillRect(rx, rz, rw, rd);
+    ctx.strokeStyle = '#7cc9e4';
+    ctx.lineWidth = local ? 1.2 : 1.6;
+    ctx.strokeRect(rx, rz, rw, rd);
+    if (!local) {
+      ctx.fillStyle = '#e8f6ff';
+      ctx.font = 'bold 10px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(r.name, rx + rw / 2, rz + rd / 2);
+    } else if (rw > 26 && rd > 14) {
+      ctx.fillStyle = '#d5eefc';
+      ctx.font = 'bold 6px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(r.name.slice(0, 6), rx + rw / 2, rz + rd / 2);
+    }
+  }
+
+  const curRoom = ROOM_DEFS.find(r => r.name === currentRoomName());
+  if (curRoom) {
+    const rx = tx(curRoom.x - curRoom.w / 2), rz = tz(curRoom.z - curRoom.d / 2);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = local ? 1.5 : 2.5;
+    ctx.strokeRect(rx, rz, curRoom.w * scale, curRoom.d * scale);
+  }
+
+  if (assignedTasks) {
+    const pulse = (Date.now() % 800) < 400;
+    for (const t of assignedTasks) {
+      if (t.done || !Number.isFinite(Number(t.x))) continue;
+      const mx = tx(Number(t.x)), mz = tz(Number(t.y));
+      if (local && (mx < 0 || mx > W || mz < 0 || mz > H)) continue;
+      ctx.fillStyle = pulse ? '#fff27a' : '#ffab00';
+      ctx.beginPath();
+      ctx.arc(mx, mz, (local ? 2.8 : 4.2) + (pulse ? 1.2 : 0), 0, Math.PI * 2);
+      ctx.fill();
+      if (pulse) {
+        ctx.strokeStyle = '#fff9c4';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(mx, mz, local ? 4.6 : 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  if (myRole === 'impostor') {
+    for (const v of VENTS) {
+      const vx = tx(v.x), vz = tz(v.y);
+      if (local && (vx < 0 || vx > W || vz < 0 || vz > H)) continue;
+      ctx.fillStyle = '#49f0ad';
+      ctx.fillRect(vx - (local ? 2 : 3), vz - (local ? 2 : 3), local ? 4 : 6, local ? 4 : 6);
+    }
+  }
+
+  if (gameState && gameState.bodies) {
+    for (const b of gameState.bodies) {
+      const bx = tx(Number(b.x)), bz = tz(Number(b.y !== undefined ? b.y : b.z));
+      if (!Number.isFinite(bx) || !Number.isFinite(bz)) continue;
+      if (local && (bx < 0 || bx > W || bz < 0 || bz > H)) continue;
+      ctx.strokeStyle = '#ff5b6e';
+      ctx.lineWidth = local ? 2 : 3;
+      const rr = local ? 3 : 5;
+      ctx.beginPath();
+      ctx.moveTo(bx - rr, bz - rr); ctx.lineTo(bx + rr, bz + rr);
+      ctx.moveTo(bx + rr, bz - rr); ctx.lineTo(bx - rr, bz + rr);
+      ctx.stroke();
+    }
+  }
+
+  remotePlayers.forEach((remote, id) => {
+    const m = remote && remote.mesh;
+    if (!m) return;
+    const cx = tx(m.position.x), cy = tz(m.position.z);
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    if (local && (cx < 0 || cx > W || cy < 0 || cy > H)) return;
+    const info = roomPlayers.find(q => q.id === id);
+    const col = info && Number.isFinite(Number(info.color)) ? '#' + Number(info.color).toString(16).padStart(6, '0') : '#ffffff';
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(cx, cy, local ? 2.8 : 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#02121c';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  const cx = tx(px), cy = tz(pz);
+  const yaw = player.rotation.y;
+  const arrowSize = local ? 7 : 10;
+  const fx = Math.sin(yaw) * arrowSize, fz = Math.cos(yaw) * arrowSize;
+  const pxo = -fz * .45, pzo = fx * .45;
+  ctx.fillStyle = '#7ef0ff';
+  ctx.beginPath();
+  ctx.moveTo(cx + fx, cy + fz);
+  ctx.lineTo(cx - fx * .55 + pxo, cy - fz * .55 + pzo);
+  ctx.lineTo(cx - fx * .55 - pxo, cy - fz * .55 - pzo);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#02121c';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+function drawMinimap() {
+  const ctx = miniCanvas.getContext('2d');
+  if (!ctx) return;
+  drawMapTo(ctx, miniCanvas.width, miniCanvas.height, true);
+}
+function drawFullMap() {
+  const ctx = fullMapCanvas.getContext('2d');
+  if (!ctx) return;
+  drawMapTo(ctx, fullMapCanvas.width, fullMapCanvas.height, false);
+}
+
+// Круглая кнопка прыжка рядом с джойстиком
+if (!document.getElementById('jumpBtn')) {
+  const jb = document.createElement('button');
+  jb.id = 'jumpBtn';
+  jb.textContent = '⤒';
+  jb.style.cssText = 'position:absolute;bottom:26px;left:126px;width:62px;height:62px;border-radius:50%;background:#1f5f7a;border:2px solid #6fd8ff;color:#eaf7ff;font-size:24px;font-weight:bold;display:none;pointer-events:auto;z-index:6;';
+  hud.appendChild(jb);
+  jb.onclick = () => { if (typeof doJump === 'function') doJump(); };
+}
+
 animate();
 
 
