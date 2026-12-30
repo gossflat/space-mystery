@@ -122,7 +122,9 @@ export function installTestAgent(api) {
         settingsPanelPresent: !!document.getElementById('qualitySelect'),
         roomPrivacySelectorPresent: !!document.getElementById('roomVisibility'),
         roomCapacitySelectorPresent: !!document.getElementById('roomMaxPlayers'),
-        soloTestLaunchAvailable: !!document.getElementById('lobbyTestStart')
+        soloTestLaunchAvailable: !!document.getElementById('lobbyTestStart'),
+        reportControlPresent: [...(document.getElementById('controls')?.querySelectorAll('button') || [])].some(b => b.textContent.trim() === 'Репорт'),
+        meetingControlPresent: [...(document.getElementById('controls')?.querySelectorAll('button') || [])].some(b => b.textContent.trim() === 'Собрание')
       },
       errors: errors.slice(-50)
     };
