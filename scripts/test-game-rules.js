@@ -295,10 +295,17 @@ assert.ok(afterEndEvents.length > beforeEnd && afterEndEvents.at(-1).payload?.in
 
 host.trigger('startGame');
 const restarted = host.outbound.filter(x => x.event === 'gameStarted').at(-1)?.payload;
-assert.ok(restarted?.players?.every(p => p.x === 0 && p.y === -22),
-  'a rematch must reset every player to the shared spawn point');
-assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y }, { x: 0, y: -22 },
-  'room positions must be reset before the next match');
+const rematchPlayers = restarted?.players || [];
+assert.equal(new Set(rematchPlayers.map(p => p.x + ',' + p.y)).size, rematchPlayers.length,
+  'a rematch must restore distinct player spawn points');
+assert.ok(rematchPlayers.every(p => isWalkablePath({ x: p.x, y: p.y }, { x: p.x, y: p.y })),
+  'all rematch spawn points must remain walkable');
+assert.deepEqual({ x: rematchPlayers[0].x, y: rematchPlayers[0].y }, { x: 0, y: -22 },
+  'the host must retain the central spawn on rematch');
+const rematchP1 = rematchPlayers.find(p => p.id === 'p1');
+assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y },
+  { x: rematchP1.x, y: rematchP1.y },
+  'room positions must be reset to the correct distinct spawn before the next match');
 
 // Solo QA mode must retain the meeting flow so the host can test it alone.
 const soloCode = 'SOLO01';
