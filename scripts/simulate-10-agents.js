@@ -530,8 +530,9 @@ async function runInvalidChecks(agents, shared, initialState) {
     () => reporter.socket.emit('fixSabotage', 'reactor'));
   shared.regressionChecks.validSabotageRepairWorks = true;
 
-  // Body reporting must be local and one-time only.
-  await moveTo(reporter, 5, -22);
+  // Body reporting must be local and one-time only. Stay at the valid reactor
+  // repair position for the distant-report check; the old (5, -22) point is
+  // inside a cafeteria table's collision footprint.
   const farReport = await expectError(reporter, 'reportBody', target.socket.id, 'Подойди к телу');
   shared.proximityChecks.bodyReport = farReport === 'Подойди к телу';
 
