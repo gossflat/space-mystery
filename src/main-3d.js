@@ -2380,6 +2380,10 @@ function animate() {
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), .28);
   camera.lookAt(target);
   cameraOccluded(target);
+  // Decide avatar visibility from the corrected, actual camera position.
+  // The requested shoulder distance can be clear while the smoothed camera
+  // is still inside furniture or the character during its transition.
+  setCameraAvatarVisibility(camera.position.distanceTo(target) > 1.15);
 
   updateHudDynamic();
   drawMinimap();
