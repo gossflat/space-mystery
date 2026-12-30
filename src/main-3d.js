@@ -2232,8 +2232,9 @@ function animate() {
   let desiredX=0,desiredZ=0;
   if(active&&inputLength>.001){
     const f=forward/inputLength,sde=side/inputLength;
-    desiredX=sde*Math.cos(cameraYaw)-f*Math.sin(cameraYaw);
-    desiredZ=-sde*Math.sin(cameraYaw)-f*Math.cos(cameraYaw);
+    const movementYaw = cameraYaw + cameraAutoYawOffset;
+    desiredX=sde*Math.cos(movementYaw)-f*Math.sin(movementYaw);
+    desiredZ=-sde*Math.sin(movementYaw)-f*Math.cos(movementYaw);
   }
   // Плавный разгон и торможение вместо резкого старта/остановки.
   const response=(active&&inputLength>.001)?Math.min(1,dt*11):Math.min(1,dt*14);
@@ -2613,7 +2614,8 @@ installTestAgent({
   },
   isCameraBlocked: cameraBlockedAt,
   setTestInput: (x, z) => {
-    const c = Math.cos(cameraYaw), s = Math.sin(cameraYaw);
+    const movementYaw = cameraYaw + cameraAutoYawOffset;
+    const c = Math.cos(movementYaw), s = Math.sin(movementYaw);
     joystick.x = x * c - z * s;
     joystick.y = x * s + z * c;
   }
