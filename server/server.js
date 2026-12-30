@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { createGameSystem } = require('./game');
+const { getAvailableSpawn } = require('../shared/player-spawn.cjs');
 
 const app = express();
 const server = http.createServer(app);
@@ -56,11 +57,12 @@ function joinRoom(socket, code, name, requirePublic = false) {
   }
   if (room.size >= meta.maxPlayers) return socket.emit('roomError', 'Комната заполнена');
   if (game.isMatchActive(code)) return socket.emit('roomError', 'Матч уже начался');
+  const spawn = getAvailableSpawn([...room.values()]);
   const player = {
     id: socket.id,
     name: String(name || 'Игрок').trim().slice(0, 16) || 'Игрок',
     color: COLORS[room.size % COLORS.length],
-    x: 0, y: -22
+    x: spawn.x, y: spawn.y
   };
   room.set(socket.id, player);
   socket.data.roomCode = code;
