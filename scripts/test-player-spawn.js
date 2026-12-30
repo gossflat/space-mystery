@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { getPlayerSpawn } = require('../shared/player-spawn.cjs');
+const { SPAWN_POINTS, getAvailableSpawn, getPlayerSpawn } = require('../shared/player-spawn.cjs');
 
 const players = [
   { id: 'host', x: 0, y: -22 },
@@ -14,8 +14,21 @@ assert.deepEqual(getPlayerSpawn(players, 'player-2'), { x: -2.2, y: -19.8 },
 assert.deepEqual(getPlayerSpawn(players, 'host'), { x: 0, y: -22 },
   'the host must retain the central spawn');
 assert.deepEqual(getPlayerSpawn(players, 'missing'), { x: 0, y: -22 },
-  'older or incomplete game-start payloads must retain the safe legacy fallback');
+  'older or incomplete room payloads must retain the safe legacy fallback');
 assert.deepEqual(getPlayerSpawn([{ id: 'bad', x: 'NaN', y: 1 }], 'bad'), { x: 0, y: -22 },
   'invalid server coordinates must not poison the local player transform');
 
-console.log('PASS: authoritative local player spawn selection');
+assert.equal(SPAWN_POINTS.length, 10, 'the room must provide one lobby/match spawn for each player');
+const allocated = [];
+for (let i = 0; i < 10; i++) {
+  const point = getAvailableSpawn(allocated);
+  assert.ok(allocated.every(other => Math.hypot(point.x - other.x, point.y - other.y) >= 1.0),
+    'lobby players must receive separated spawn points');
+  allocated.push(point);
+}
+assert.equal(new Set(allocated.map(p => p.x + ',' + p.y)).size, 10,
+  'all ten players must receive distinct lobby spawn points');
+assert.deepEqual(allocated[0], { x: 0, y: -22 },
+  'the host must retain the familiar central Cafeteria spawn');
+
+console.log('PASS: authoritative lobby and match spawn selection');
