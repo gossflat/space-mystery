@@ -2030,6 +2030,8 @@ renderer.domElement.addEventListener('pointermove', event => {
     cameraDrag.y = event.clientY;
     cameraYaw -= dx * 0.008;
     cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.22, 0.62);
+    cameraAutoYawOffset = 0;
+    cameraPitchAssist = cameraPitch;
   }
 });
 const releasePointer = event => {
@@ -2602,6 +2604,8 @@ installTestAgent({
   setTestCameraState: (yaw, pitch, distance) => {
     cameraYaw = yaw;
     cameraPitch = THREE.MathUtils.clamp(pitch, 0.22, 0.62);
+    cameraAutoYawOffset = 0;
+    cameraPitchAssist = cameraPitch;
     cameraDistance = THREE.MathUtils.clamp(distance, 3.2, 7.5);
   },
   isCameraBlocked: cameraBlockedAt,
