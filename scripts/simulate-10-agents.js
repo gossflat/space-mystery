@@ -4,7 +4,7 @@
 // 10-client multiplayer stress simulation for Space Mystery.
 // Run against a dedicated test server: npm run test:agents
 const { io } = require('socket.io-client');
-const { findGridPath } = require('../shared/map-geometry.cjs');
+const { findGridPath, isWalkablePath } = require('../shared/map-geometry.cjs');
 
 const URL = process.env.GAME_URL || process.env.SERVER_URL || 'http://127.0.0.1:3000';
 const AGENT_COUNT = 10;
@@ -202,7 +202,9 @@ async function setupRound(round) {
       impostorCannotTask: false, duplicateTaskBlocked: false, duplicateVoteBlocked: false,
       deadPlayerCannotVote: false, duplicateBodyReportBlocked: false,
       farVentBlocked: false, validVentWorks: false, validSabotageRepairWorks: false,
-      movementRateLimited: false
+      movementRateLimited: false,
+      spawnPositionsUnique: false, spawnPositionsWalkable: false,
+      spawnPositionsSeparated: false, hostSpawnPreserved: false
     },
     securityFindings: { teleportPossible: false },
     lastAcceptedPositions: {}
@@ -251,6 +253,26 @@ async function setupRound(round) {
     agents.forEach(agent => agent.socket.disconnect());
     throw new Error('Expected 10 joined players and 10 assigned roles; players=' +
       (initialState?.players?.length || 0) + ', roles=' + assignedRoles);
+  }
+  const spawnPlayers = initialState.players;
+  shared.regressionChecks.spawnPositionsUnique =
+    new Set(spawnPlayers.map(p => p.x + ',' + p.y)).size === AGENT_COUNT;
+  shared.regressionChecks.spawnPositionsWalkable =
+    spawnPlayers.every(p => isWalkablePath({ x: p.x, y: p.y }, { x: p.x, y: p.y }));
+  shared.regressionChecks.spawnPositionsSeparated =
+    spawnPlayers.every((p, i) => spawnPlayers.slice(i + 1).every(q =>
+      Math.hypot(p.x - q.x, p.y - q.y) >= 1.0));
+  const hostSpawn = spawnPlayers.find(p => p.id === host.socket.id);
+  shared.regressionChecks.hostSpawnPreserved =
+    Boolean(hostSpawn) && Math.abs(hostSpawn.x) < 0.001 && Math.abs(hostSpawn.y + 22) < 0.001;
+  if (!shared.regressionChecks.spawnPositionsUnique ||
+      !shared.regressionChecks.spawnPositionsWalkable ||
+      !shared.regressionChecks.spawnPositionsSeparated ||
+      !shared.regressionChecks.hostSpawnPreserved) {
+    agents.forEach(agent => agent.socket.disconnect());
+    throw new Error('Invalid 10-player spawn layout: ' + JSON.stringify(
+      spawnPlayers.map(p => ({ id: p.id, x: p.x, y: p.y }))
+    ));
   }
   return { agents, shared, code, initialState };
 }
