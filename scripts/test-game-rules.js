@@ -91,6 +91,22 @@ const impostor = sockets.get('p1');
 const bodyOwner = sockets.get('p2');
 assert.equal(impostor.outbound.find(x => x.event === 'roleAssigned')?.payload?.role, 'impostor');
 
+const hostAssignment = host.outbound.find(x => x.event === 'roleAssigned')?.payload;
+assert.equal(hostAssignment?.role, 'crew');
+assert.ok(hostAssignment?.tasks?.some(task => task.id === 'cafeteria'),
+  'the deterministic crew assignment must include the nearby cafeteria task');
+host.trigger('completeTask', 'cafeteria');
+assert.ok(host.outbound.some(x => x.event === 'taskCompleted' && x.payload?.taskId === 'cafeteria'),
+  'a living crew member must be able to complete an assigned nearby task');
+assert.ok(host.outbound.some(x => x.event === 'taskProgress' && x.payload?.completed === 1),
+  'task completion must update shared task progress');
+host.trigger('completeTask', 'cafeteria');
+assert.ok(host.outbound.some(x => x.event === 'gameError' && x.payload === 'Задание уже выполнено'),
+  'the server must reject duplicate task completion');
+impostor.trigger('completeTask', 'cafeteria');
+assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Задания доступны только живому экипажу'),
+  'an impostor must not complete crew tasks');
+
 const realDateNow = Date.now;
 let fakeNow = realDateNow();
 Date.now = () => (fakeNow += 100);
