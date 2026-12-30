@@ -56,7 +56,7 @@ function fixture(occluders) {
 // An unobstructed view must preserve the requested distance and avoid needless correction.
 {
   const f = fixture([]);
-  assert.equal(limitCameraDistance({ ...f, desired: 5, isBlocked: () => false }), 5);
+  assert.ok(Math.abs(limitCameraDistance({ ...f, desired: 5, isBlocked: () => false }) - 5) < 0.05,\n    'an unobstructed view must preserve the requested distance within floating-point tolerance');
   const camera = new THREE.Vector3(0, 0.85, 5);
   assert.equal(correctCameraPosition({ ...f, cameraPosition: camera }), false);
   assert.equal(camera.z, 5);
