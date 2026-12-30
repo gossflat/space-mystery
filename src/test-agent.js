@@ -15,7 +15,7 @@ export function installTestAgent(api) {
 
   const panel = document.createElement('div');
   panel.id = 'smTestAgent';
-  panel.style.cssText = 'position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));z-index:40;width:38px;max-height:42vh;overflow:auto;padding:3px;background:#071522ed;border:1px solid #4ba4d5;border-radius:10px;color:#eaf7ff;font:12px Arial;box-shadow:0 4px 14px #0008;pointer-events:auto';
+  panel.style.cssText = 'position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;width:38px;max-height:42vh;overflow:auto;padding:3px;background:#071522ed;border:1px solid #4ba4d5;border-radius:10px;color:#eaf7ff;font:12px Arial;box-shadow:0 4px 14px #0008;pointer-events:auto';
   panel.innerHTML = '<button id="smAgentToggle" aria-label="Открыть тестовый агент" style="width:30px;height:30px;padding:0;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:7px;font-weight:bold">QA</button><div id="smAgentBody" style="display:none;width:100%;padding:8px 0 2px"><div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ 2.1</div><div id="smAgentStatus">Ожидание запуска матча</div><div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Метрики</button><button id="smAgentMap" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Карта + камера</button><button id="smAgentFeatures" style="flex:1;padding:8px;background:#394c76;color:white;border:1px solid #829bd4;border-radius:8px">Механики</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Копировать</button><button id="smAgentUpload" style="padding:8px;background:#245b46;color:white;border:1px solid #54c9a2;border-radius:8px">В GitHub</button></div></div>';
   document.body.appendChild(panel);
   const toggleButton = panel.querySelector('#smAgentToggle');
@@ -271,9 +271,12 @@ export function installTestAgent(api) {
         const finite=[c.x,c.y,c.z,c.yaw,c.pitch,c.distance].every(Number.isFinite);
         const blocked=api.isCameraBlocked(c.x,c.z);
         const occluded=api.isCameraOccluded?.() ?? false;
+        const actualDistance=Number(c.actualDistance);
         tests.push({yaw:round(yaw),pitch:round(pitch),requestedDistance:distance,
-          cameraPosition:{x:round(c.x),y:round(c.y),z:round(c.z)},finite,blocked,occluded,
-          passed:finite&&!blocked&&!occluded&&c.pitch>=0.22&&c.pitch<=0.62&&c.distance>=3.2&&c.distance<=7.5});
+          cameraPosition:{x:round(c.x),y:round(c.y),z:round(c.z)},actualDistance:round(actualDistance),
+          autoYawOffset:round(c.autoYawOffset),assistPitch:round(c.assistPitch),
+          finite,blocked,occluded,
+          passed:finite&&!blocked&&!occluded&&actualDistance>=2.0&&c.pitch>=0.22&&c.pitch<=0.62&&c.distance>=3.2&&c.distance<=7.5});
       }
       api.setTestCameraState(restore.yaw,restore.pitch,restore.distance);
       await wait(80);
@@ -374,11 +377,15 @@ export function installTestAgent(api) {
         const c=api.getCameraState();
         const finite=[c.x,c.y,c.z,c.yaw,c.pitch,c.distance].every(Number.isFinite);
         const blocked=api.isCameraBlocked(c.x,c.z);
-        const passed=finite && !blocked && c.pitch>=0.22 && c.pitch<=0.62 && c.distance>=3.2 && c.distance<=7.5;
+        const occluded=api.isCameraOccluded?.() ?? false;
+        const actualDistance=Number(c.actualDistance);
+        const passed=finite && !blocked && !occluded && actualDistance>=2.0 &&
+          c.pitch>=0.22 && c.pitch<=0.62 && c.distance>=3.2 && c.distance<=7.5;
         tests.push({
           yaw:round(yaw),pitch:round(pitch),requestedDistance:distance,
           cameraPosition:{x:round(c.x),y:round(c.y),z:round(c.z)},
-          finite,blocked,passed
+          actualDistance:round(actualDistance),autoYawOffset:round(c.autoYawOffset),
+          assistPitch:round(c.assistPitch),finite,blocked,occluded,passed
         });
       }
     } catch(err) {
