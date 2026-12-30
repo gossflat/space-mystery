@@ -42,6 +42,34 @@ function fixture(occluders) {
   assert.ok(camera.z < 2.8, 'the corrected camera must not cross the wall');
 }
 
+// Non-box reactor/engine cylinders must also be handled by the same raycaster.
+{
+  const cylinder = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.2, 1.2, 2.8, 16),
+    new THREE.MeshBasicMaterial()
+  );
+  cylinder.position.set(0, 1.4, 2.5);
+  cylinder.updateMatrixWorld(true);
+  const f = fixture([cylinder]);
+  const distance = limitCameraDistance({ ...f, desired: 5, isBlocked: () => false });
+  assert.ok(distance < 1.7,
+    'a cylindrical reactor core must obstruct the camera just like box furniture');
+
+  const engine = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 0.9, 3.2, 14),
+    new THREE.MeshBasicMaterial()
+  );
+  engine.rotation.z = Math.PI / 2;
+  engine.position.set(0, 0.9, 2.5);
+  engine.updateMatrixWorld(true);
+  const engineFixture = fixture([engine]);
+  const engineDistance = limitCameraDistance({
+    ...engineFixture, desired: 5, isBlocked: () => false
+  });
+  assert.ok(engineDistance < 2.0,
+    'a horizontally mounted engine cylinder must obstruct the camera');
+}
+
 // Walkable-floor/collider checks remain part of the production camera limit.
 {
   const f = fixture([]);
