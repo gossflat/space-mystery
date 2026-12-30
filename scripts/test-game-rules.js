@@ -115,7 +115,22 @@ function walk(socket, targetX, targetY) {
 }
 
 const assignedTask = hostAssignment.tasks[0];
-walk(host, assignedTask.x, assignedTask.y);
+let taskApproach = null;
+for (let radius = 0; radius <= 7.5 && !taskApproach; radius += 0.5) {
+  for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+    const candidate = {
+      x: assignedTask.x + Math.cos(angle) * radius,
+      y: assignedTask.y + Math.sin(angle) * radius
+    };
+    if (Math.hypot(candidate.x - assignedTask.x, candidate.y - assignedTask.y) <= 8 &&
+        findGridPath(game.getPosition(host), candidate)) {
+      taskApproach = candidate;
+      break;
+    }
+  }
+}
+assert.ok(taskApproach, 'an assigned task must have a reachable interaction position');
+walk(host, taskApproach.x, taskApproach.y);
 host.trigger('completeTask', assignedTask.id);
 assert.ok(host.outbound.some(x => x.event === 'taskCompleted' && x.payload?.taskId === assignedTask.id),
   'a living crew member must be able to complete an assigned task at its terminal');
