@@ -473,22 +473,7 @@ function roomBox(r) {
   box(x, 2.6, z - d / 2 + .32, w - 1.2, .12, .12, new THREE.MeshBasicMaterial({ color: glow }));
   box(x, 2.6, z + d / 2 - .32, w - 1.2, .12, .12, new THREE.MeshBasicMaterial({ color: glow }));
 
-  const ribMat = material(0x2c3b47, .85, .2);
-  // Decorative ribs must never intrude into a doorway's clear opening.
-  const northOpen = doors.includes('N') && doorHasHall(r, 'N');
-  const southOpen = doors.includes('S') && doorHasHall(r, 'S');
-  const eastOpen = doors.includes('E') && doorHasHall(r, 'E');
-  const westOpen = doors.includes('W') && doorHasHall(r, 'W');
-  for (let dx = -w / 2 + 2.5; dx < w / 2 - .5; dx += 2.5) {
-    const inDoor = Math.abs(dx) < 1.55;
-    if (!(northOpen && inDoor)) box(x + dx, 2.1, z - d / 2 + .3, .16, 4.2, .14, ribMat);
-    if (!(southOpen && inDoor)) box(x + dx, 2.1, z + d / 2 - .3, .16, 4.2, .14, ribMat);
-  }
-  for (let dz = -d / 2 + 2.5; dz < d / 2 - .5; dz += 2.5) {
-    const inDoor = Math.abs(dz) < 1.55;
-    if (!(westOpen && inDoor)) box(x - w / 2 + .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
-    if (!(eastOpen && inDoor)) box(x + w / 2 - .3, 2.1, z + dz, .14, 4.2, .16, ribMat);
-  }
+  // Removed tall decorative ribs: they read as black beams on mobile and obscured door clearance.
   box(x, 4.42, z - d / 2 + .3, w - 1, .12, .12, material(0x344956));
   box(x, 4.42, z + d / 2 - .3, w - 1, .12, .12, material(0x344956));
 
@@ -679,28 +664,31 @@ function createCharacter(color = 0x21a8e8, name = '') {
     new THREE.SphereGeometry(.4, 18, 14),
     new THREE.MeshStandardMaterial({ color: 0x142a3a, metalness: .7, roughness: .3 })
   );
-  visorFrame.scale.set(1, .58, .42);
-  visorFrame.position.set(0, 1.48, .38);
+  visorFrame.scale.set(.94, .54, .31);
+  visorFrame.position.set(0, 1.48, .39);
   group.add(visorFrame);
 
   const visor = new THREE.Mesh(
     new THREE.SphereGeometry(.36, 20, 16),
     new THREE.MeshStandardMaterial({ color: 0xe6fbff, metalness: .35, roughness: .08, emissive: 0x2a7c99, emissiveIntensity: .8 })
   );
-  visor.scale.set(1, .56, .46);
-  visor.position.set(0, 1.49, .43);
+  visor.scale.set(.91, .50, .34);
+  visor.position.set(0, 1.49, .445);
   group.add(visor);
+  const visorGlint = new THREE.Mesh(new THREE.SphereGeometry(.105, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .58 }));
+  visorGlint.scale.set(1.45, .55, .18);
+  visorGlint.position.set(-.13, 1.62, .565);
+  group.add(visorGlint);
 
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(.52, .68, .3), dark);
+  const pack = new THREE.Mesh(new THREE.CapsuleGeometry(.24, .34, 4, 10), dark);
+  pack.scale.set(1, 1, .72);
   pack.position.set(0, 1.18, -.48);
   pack.castShadow = true;
   group.add(pack);
-  const packTop = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .42, 10), dark);
-  packTop.rotation.z = Math.PI / 2;
-  packTop.position.set(0, 1.54, -.48);
-  group.add(packTop);
-  const packLight = new THREE.Mesh(new THREE.BoxGeometry(.18, .14, .06), new THREE.MeshBasicMaterial({ color: 0x5ff0c0 }));
-  packLight.position.set(0, 1.26, -.64);
+  const packLight = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5ff0c0, emissive: 0x1b8c70, emissiveIntensity: .65, roughness: .3 }));
+  packLight.position.set(0, 1.25, -.685);
   group.add(packLight);
 
   group.userData = {
@@ -761,8 +749,8 @@ function setCharacterName(group, name) {
 
   const tex = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  sprite.scale.set(3.4, 0.9, 1);
-  sprite.position.set(0, 2.65, 0);
+  sprite.scale.set(2.35, 0.58, 1);
+  sprite.position.set(0, 2.48, 0);
   group.add(sprite);
   group.userData.nameSprite = sprite;
 }
@@ -821,7 +809,7 @@ hud.innerHTML = `
 <div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:60vw">Ожидание подключения</div>
 <div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:43vw">Задания: 0/0</div>
 <div id="message" style="position:absolute;top:146px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
-<div id="controls" style="position:absolute;top:94px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:64vw;overflow-x:auto;padding:2px"></div>
+<div id="controls" style="position:absolute;top:54px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:66vw;overflow-x:auto;padding:2px"></div>
 <div id="stick" style="position:absolute;bottom:18px;left:18px;width:96px;height:96px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
   <div id="knob" style="position:absolute;width:38px;height:38px;left:29px;top:29px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
 </div>
@@ -839,11 +827,11 @@ const meetingPanel = byId('meetingPanel');
 hud.style.display = 'none';
 
 const miniWrap = document.createElement('div');
-miniWrap.style.cssText = 'position:absolute;top:64px;right:8px;width:124px;height:124px;background:#071522cc;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:auto;z-index:6';
+miniWrap.style.cssText = 'position:absolute;top:58px;right:8px;width:108px;height:108px;background:#071522e8;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:auto;z-index:6';
 const miniCanvas = document.createElement('canvas');
-miniCanvas.width = 124;
-miniCanvas.height = 124;
-miniCanvas.style.cssText = 'width:124px;height:124px;display:block';
+miniCanvas.width = 108;
+miniCanvas.height = 108;
+miniCanvas.style.cssText = 'width:108px;height:108px;display:block';
 miniWrap.appendChild(miniCanvas);
 hud.appendChild(miniWrap);
 
@@ -1134,10 +1122,15 @@ if (miniWrap) {
 }
 
 function roomAt(x, z) {
+  let best = null;
+  let bestScore = Infinity;
   for (const r of ROOM_DEFS) {
-    if (Math.abs(x - r.x) <= r.w / 2 + .4 && Math.abs(z - r.z) <= r.d / 2 + .4) return r.name;
+    const dx = Math.abs(x - r.x), dz = Math.abs(z - r.z);
+    if (dx > r.w / 2 || dz > r.d / 2) continue;
+    const score = (dx / Math.max(.1, r.w / 2)) ** 2 + (dz / Math.max(.1, r.d / 2)) ** 2;
+    if (score < bestScore) { best = r; bestScore = score; }
   }
-  return 'КОРИДОР';
+  return best ? best.name : 'КОРИДОР';
 }
 
 function currentRoomName() { return roomAt(player.position.x, player.position.z); }
@@ -2064,10 +2057,11 @@ function updateHudDynamic() {
   locEl.textContent = 'ЛОКАЦИЯ: ' + room;
 
   let nearTask = null;
+  let nearTaskDistance = 6.0;
   for (const t of assignedTasks) {
     if (t.done || !Number.isFinite(Number(t.x))) continue;
     const d = distance(player.position, worldPosition(t.x, t.y));
-    if (d < 6.0) { nearTask = t; break; }
+    if (d < nearTaskDistance) { nearTask = t; nearTaskDistance = d; }
   }
   if (nearTask) {
     taskHintEl.style.display = 'block';
@@ -2114,22 +2108,20 @@ function cameraBlockedAt(x, z) {
   return false;
 }
 function cameraMaxDistance(tx, tz, dx, dz, desired) {
-  let d = 1.1;
-  while (d < desired) {
-    const nd = Math.min(desired, d + .2);
-    const nx = tx + dx * nd, nz = tz + dz * nd;
-    if (cameraBlockedAt(nx, nz)) return Math.max(.85, d);
-    d = nd;
-  }
-  // Also test the complete 3D camera ray: a valid endpoint can still be behind a wall or beam.
   cameraRayOrigin.set(tx, .85 + jumpY * .6, tz);
   cameraRayDirection.set(dx, Math.sin(cameraPitch) * 1.15, dz).normalize();
   const rayScale = Math.sqrt(1 + Math.pow(Math.sin(cameraPitch) * 1.15, 2));
   cameraRaycaster.set(cameraRayOrigin, cameraRayDirection);
-  cameraRaycaster.near = .35;
+  cameraRaycaster.near = .05;
   cameraRaycaster.far = desired * rayScale;
   const hit = cameraRaycaster.intersectObjects(cameraOccluders, false)[0];
-  return hit ? Math.max(.85, Math.min(desired, (hit.distance - .4) / rayScale)) : desired;
+  const rayLimit = hit ? Math.max(.3, Math.min(desired, (hit.distance - .48) / rayScale)) : desired;
+  let safe = .3;
+  for (let d = .3; d <= rayLimit + .001; d += .1) {
+    if (cameraBlockedAt(tx + dx * d, tz + dz * d)) break;
+    safe = d;
+  }
+  return Math.min(desired, safe);
 }
 function animate() {
   requestAnimationFrame(animate);
@@ -2508,6 +2500,7 @@ installTestAgent({
   getRenderer: () => renderer,
   getScene: () => scene,
   getCamera: () => camera,
+  getServerUrl: () => byId('serverUrl')?.value?.trim()?.replace(/\/+$/, '') || '',
   isMatchStarted: () => matchStarted,
   getRoom: () => currentRoomName(),
   getPosition: () => ({ x: player.position.x, z: player.position.z }),

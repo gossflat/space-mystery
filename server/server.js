@@ -181,6 +181,48 @@ io.on('connection', socket => {
   }
 });
 
+app.use(express.json({ limit: '1mb' }));
+
+app.options('/qa-report', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.sendStatus(204);
+});
+
+app.post('/qa-report', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return res.status(503).json({ error: 'На сервере не настроен GITHUB_TOKEN для QA-отчётов' });
+  const report = req.body;
+  if (!report || typeof report !== 'object' || Array.isArray(report) || report.game !== 'Space Mystery') {
+    return res.status(400).json({ error: 'Некорректный QA-отчёт Space Mystery' });
+  }
+  try {
+    const ownerRepo = process.env.GITHUB_REPOSITORY || 'gossflat/space-mystery';
+    const branch = process.env.QA_REPORT_BRANCH || 'main';
+    const filePath = 'reports/qa/latest.json';
+    const apiUrl = 'https://api.github.com/repos/' + ownerRepo + '/contents/' + filePath;
+    const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    const current = await fetch(apiUrl + '?ref=' + encodeURIComponent(branch), { headers });
+    let sha;
+    if (current.ok) sha = (await current.json()).sha;
+    else if (current.status !== 404) throw new Error('GitHub read failed (' + current.status + '): ' + (await current.text()).slice(0, 240));
+    const content = Buffer.from(JSON.stringify(report, null, 2), 'utf8').toString('base64');
+    const saved = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Upload Android QA report', content, branch, ...(sha ? { sha } : {}) })
+    });
+    if (!saved.ok) throw new Error('GitHub write failed (' + saved.status + '): ' + (await saved.text()).slice(0, 240));
+    const result = await saved.json();
+    res.json({ ok: true, path: filePath, commit: result.commit?.sha || null });
+  } catch (error) {
+    console.error('QA report upload failed:', error);
+    res.status(502).json({ error: 'GitHub не принял отчёт: ' + String(error.message || error).slice(0, 300) });
+  }
+});
+
 app.use(express.static(path.join(__dirname, '..', 'dist')));
 app.get('/health', (req, res) => res.send('SPACE MYSTERY SERVER ONLINE'));
 app.get('/rooms', (req, res) => res.json(publicRoomList()));
