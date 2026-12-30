@@ -822,6 +822,8 @@ let lastMove = 0;
 let cameraYaw = Math.PI;
 let cameraAutoYawOffset = 0;
 let cameraPitchAssist = 0;
+let cameraLastOrbitSearchAt = 0;
+let cameraNeedsOrbitSearch = true;
 let cameraDistance = 5.6;
 let cameraPitch = 0.55;
 let activePointers = new Map();
@@ -2172,19 +2174,27 @@ function cameraMaxDistance(tx, tz, dx, dz, desired, pitch = cameraPitch) {
 function resolveCameraPlacement(tx, tz) {
   const basePitch = cameraPitch;
   const baseDesired = Math.cos(basePitch) * cameraDistance;
-  const baseDx = Math.sin(cameraYaw), baseDz = Math.cos(cameraYaw);
-  const directDistance = cameraMaxDistance(tx, tz, baseDx, baseDz, baseDesired, basePitch);
   const currentPitch = Math.max(basePitch, cameraPitchAssist);
   const currentYaw = cameraYaw + cameraAutoYawOffset;
-  const currentDesired = Math.cos(currentPitch) * cameraDistance;
-  const currentDistance = cameraMaxDistance(
-    tx, tz, Math.sin(currentYaw), Math.cos(currentYaw), currentDesired, currentPitch
+  let selectedDx = Math.sin(currentYaw);
+  let selectedDz = Math.cos(currentYaw);
+  let selectedPitch = currentPitch;
+  let selectedDistance = cameraMaxDistance(
+    tx, tz, selectedDx, selectedDz,
+    Math.cos(selectedPitch) * cameraDistance, selectedPitch
   );
   const comfortDistance = Math.min(2.7, baseDesired * 0.56);
+  const now = performance.now();
 
-  if (currentDistance < comfortDistance) {
-    const offsets = [0, .45, -.45, .9, -.9, 1.35, -1.35, 1.8, -1.8, Math.PI];
-    const pitches = [basePitch, Math.max(basePitch, .84), Math.max(basePitch, 1.04)];
+  // Search immediately when the current view becomes obstructed, then throttle
+  // retries while the player remains beside the same wall. Normal frames need
+  // only one camera raycast; the multi-angle search runs occasionally.
+  if (selectedDistance < comfortDistance &&
+      (cameraNeedsOrbitSearch || now - cameraLastOrbitSearchAt > 320)) {
+    cameraLastOrbitSearchAt = now;
+    cameraNeedsOrbitSearch = false;
+    const offsets = [0, .55, -.55, 1.1, -1.1, 1.65, -1.65, Math.PI];
+    const pitches = [basePitch, Math.max(basePitch, 1.02), Math.max(basePitch, 1.12)];
     let best = null;
     for (const pitch of pitches) {
       const desired = Math.cos(pitch) * cameraDistance;
@@ -2192,29 +2202,44 @@ function resolveCameraPlacement(tx, tz) {
         const yaw = cameraYaw + offset;
         const dx = Math.sin(yaw), dz = Math.cos(yaw);
         const distance = cameraMaxDistance(tx, tz, dx, dz, desired, pitch);
-        const score = distance - Math.abs(offset) * .34 - (pitch - basePitch) * 1.05;
+        const score = distance - Math.abs(offset) * .30 - (pitch - basePitch) * .95;
         if (!best || score > best.score) best = { offset, pitch, desired, distance, score };
       }
     }
-    if (best && best.distance > currentDistance + .35) {
+    if (best && best.distance > selectedDistance + .35) {
       cameraAutoYawOffset = best.offset;
       cameraPitchAssist = best.pitch;
+      selectedDx = Math.sin(cameraYaw + cameraAutoYawOffset);
+      selectedDz = Math.cos(cameraYaw + cameraAutoYawOffset);
+      selectedPitch = Math.max(basePitch, cameraPitchAssist);
+      selectedDistance = best.distance;
     }
-  } else if (directDistance > currentDistance + .65) {
-    cameraAutoYawOffset *= .78;
-    cameraPitchAssist = basePitch + (cameraPitchAssist - basePitch) * .78;
-    if (Math.abs(cameraAutoYawOffset) < .035) cameraAutoYawOffset = 0;
-    if (Math.abs(cameraPitchAssist - basePitch) < .025) cameraPitchAssist = basePitch;
-  } else if (cameraPitchAssist < basePitch) {
-    cameraPitchAssist = basePitch;
+  } else if (selectedDistance >= comfortDistance) {
+    cameraNeedsOrbitSearch = true;
+    const hasAssist = Math.abs(cameraAutoYawOffset) > .035 ||
+      cameraPitchAssist > basePitch + .025;
+    if (hasAssist && now - cameraLastOrbitSearchAt > 320) {
+      cameraLastOrbitSearchAt = now;
+      const directDistance = cameraMaxDistance(
+        tx, tz, Math.sin(cameraYaw), Math.cos(cameraYaw), baseDesired, basePitch
+      );
+      if (directDistance > selectedDistance + .65) {
+        cameraAutoYawOffset *= .78;
+        cameraPitchAssist = basePitch + (cameraPitchAssist - basePitch) * .78;
+        if (Math.abs(cameraAutoYawOffset) < .035) cameraAutoYawOffset = 0;
+        if (Math.abs(cameraPitchAssist - basePitch) < .025) cameraPitchAssist = basePitch;
+        selectedDx = Math.sin(cameraYaw + cameraAutoYawOffset);
+        selectedDz = Math.cos(cameraYaw + cameraAutoYawOffset);
+        selectedPitch = Math.max(basePitch, cameraPitchAssist);
+        selectedDistance = cameraMaxDistance(
+          tx, tz, selectedDx, selectedDz,
+          Math.cos(selectedPitch) * cameraDistance, selectedPitch
+        );
+      }
+    }
   }
 
-  const pitch = Math.max(basePitch, cameraPitchAssist);
-  const yaw = cameraYaw + cameraAutoYawOffset;
-  const dx = Math.sin(yaw), dz = Math.cos(yaw);
-  const desired = Math.cos(pitch) * cameraDistance;
-  const distance = cameraMaxDistance(tx, tz, dx, dz, desired, pitch);
-  return { dx, dz, distance, pitch };
+  return { dx: selectedDx, dz: selectedDz, distance: selectedDistance, pitch: selectedPitch };
 }
 function animate() {
   requestAnimationFrame(animate);
