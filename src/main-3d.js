@@ -1816,6 +1816,11 @@ function connect(mode, code, roomOptions = {}) {
       roomIsPublic = Boolean(data.isPublic);
       if (byId('roomCode')) byId('roomCode').value = data.code || '';
       if (overlay) overlay.style.display = 'none';
+      const lobbySpawn = getPlayerSpawn(data.players, myId);
+      player.position.set(lobbySpawn.x, 0, lobbySpawn.y);
+      movementPath.length = 0;
+      moveVelocityX = 0;
+      moveVelocityZ = 0;
       try { syncPlayers(data.players || []); } catch (err) {}
       if (matchStarted) {
         if (lobbyPanel) lobbyPanel.style.display = 'none';
