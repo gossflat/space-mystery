@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { io } from 'socket.io-client';
 import mapData from '../shared/map-data.json';
 import mapGeometry from '../shared/map-geometry.cjs';
+import cameraCollision from '../shared/camera-collision.cjs';
+const { cameraMaxDistance: limitCameraDistance, correctCameraPosition } = cameraCollision;
 const { isWalkablePath } = mapGeometry;
 const ROOM_DEFS = mapData.rooms;
 const HALL_DEFS = mapData.halls;
@@ -2208,40 +2210,31 @@ function setCameraAvatarVisibility(visible) {
 }
 function cameraOccluded(target) {
   const origin = target || new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
-  cameraRayDirection.copy(camera.position).sub(origin);
-  const length = cameraRayDirection.length();
-  if (length < .1) return false;
-  cameraRaycaster.set(origin, cameraRayDirection.normalize());
-  cameraRaycaster.near = .04;
-  cameraRaycaster.far = Math.max(.04, length - .22);
-  const hit = cameraRaycaster.intersectObjects(cameraOccluders, false)[0];
-  if (!hit) return false;
-
-  // Correct the smoothed camera itself, not only its desired destination.
-  // Stop before the first obstruction so lerp cannot leave the camera behind a wall.
-  const safeDistance = Math.max(.16, hit.distance - .28);
-  camera.position.copy(origin).addScaledVector(cameraRayDirection, safeDistance);
-  camera.lookAt(origin);
-  return true;
+  const corrected = correctCameraPosition({
+    raycaster: cameraRaycaster,
+    occluders: cameraOccluders,
+    origin,
+    cameraPosition: camera.position,
+    direction: cameraRayDirection
+  });
+  if (corrected) camera.lookAt(origin);
+  return corrected;
 }
 function cameraMaxDistance(tx, tz, dx, dz, desired, pitch = cameraPitch) {
   cameraRayOrigin.set(tx, .85 + jumpY * .6, tz);
   const rise = Math.sin(pitch) * 1.15;
   cameraRayDirection.set(dx, rise, dz).normalize();
   const rayScale = Math.sqrt(1 + rise * rise);
-  cameraRaycaster.set(cameraRayOrigin, cameraRayDirection);
-  cameraRaycaster.near = .04;
-  cameraRaycaster.far = desired * rayScale;
-  const hit = cameraRaycaster.intersectObjects(cameraOccluders, false)[0];
-  const rayLimit = hit ? Math.max(0, Math.min(desired, (hit.distance - .32) / rayScale)) : desired;
-  let safe = 0;
-  for (let d = .24; d <= rayLimit + .001; d += .08) {
-    if (cameraBlockedAt(tx + dx * d, tz + dz * d)) break;
-    safe = d;
-  }
-  // A short shoulder/near-first-person view is safer than forcing a camera
-  // position through an obstruction or jumping to the far side of a wall.
-  return Math.min(desired, safe || Math.min(.24, desired));
+  // Keep the full raycast and stepped floor/collider checks in one tested helper.
+  return limitCameraDistance({
+    raycaster: cameraRaycaster,
+    occluders: cameraOccluders,
+    origin: cameraRayOrigin,
+    direction: cameraRayDirection,
+    desired,
+    rayScale,
+    isBlocked: distance => cameraBlockedAt(tx + dx * distance, tz + dz * distance)
+  });
 }
 
 // When a wall or corridor edge blocks the preferred shoulder view, search nearby
@@ -2387,6 +2380,10 @@ function animate() {
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), .28);
   camera.lookAt(target);
   cameraOccluded(target);
+  // Decide avatar visibility from the corrected, actual camera position.
+  // The requested shoulder distance can be clear while the smoothed camera
+  // is still inside furniture or the character during its transition.
+  setCameraAvatarVisibility(camera.position.distanceTo(target) > 1.15);
 
   updateHudDynamic();
   drawMinimap();
