@@ -4,7 +4,7 @@
 // so the exact production collision logic can be regression-tested in Node.
 function correctCameraPosition({
   raycaster, occluders, origin, cameraPosition, direction,
-  near = 0.04, endMargin = 0.22, obstructionMargin = 0.28, minDistance = 0.16
+  near = 0.04, endMargin = 0.22, obstructionMargin = 0.28
 }) {
   direction.copy(cameraPosition).sub(origin);
   const length = direction.length();
@@ -19,7 +19,7 @@ function correctCameraPosition({
 
   // Correct the already-smoothed camera, not only its requested destination.
   cameraPosition.copy(origin).addScaledVector(
-    direction, Math.max(minDistance, hit.distance - obstructionMargin)
+    direction, Math.max(0, hit.distance - obstructionMargin)
   );
   return true;
 }
@@ -38,13 +38,14 @@ function limitCameraDistance({
     : desired;
 
   let safe = 0;
-  for (let distance = sampleStart; distance <= rayLimit + 0.001; distance += sampleStep) {
+  const firstSample = Math.min(sampleStart, desired);
+  for (let distance = firstSample; distance <= rayLimit + 0.001; distance += sampleStep) {
     if (isBlocked(distance)) break;
     safe = distance;
   }
-  // Never jump through an obstruction. The caller switches to its avatar-hidden
-  // near-first-person fallback when this minimum clearance is all that remains.
-  return Math.min(desired, safe || Math.min(sampleStart, desired));
+  // Zero clearance is a deliberate near-first-person fallback. Never force a
+  // minimum offset that could place the camera on the far side of a nearby prop.
+  return Math.min(desired, safe);
 }
 
 module.exports = { correctCameraPosition, limitCameraDistance };
