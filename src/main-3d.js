@@ -2599,6 +2599,8 @@ installTestAgent({
   getMapData: () => ({ rooms: ROOM_DEFS, halls: HALL_DEFS }),
   getCameraState: () => ({
     yaw: cameraYaw, pitch: cameraPitch, distance: cameraDistance,
+    actualDistance: camera.position.distanceTo(new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z)),
+    autoYawOffset: cameraAutoYawOffset, assistPitch: cameraPitchAssist,
     x: camera.position.x, y: camera.position.y, z: camera.position.z
   }),
   setTestCameraState: (yaw, pitch, distance) => {
