@@ -533,16 +533,16 @@ function decorateRoom(r) {
   const n = (r.name || '').toLowerCase();
   const x = r.x, z = r.z, w = r.w, d = r.d;
   if (n.includes('кафетер')) {
-    for (const dz of [-27, -24.5, -22]) {
+    for (const dz of [-2, 0, 2]) {
       for (const dx of [-4.8, 4.8]) {
-        box(x + dx, .75, dz, 4.0, .22, 1.15, material(0x8aa4b5), true, 3.7, 1.0);
-        box(x + dx, .15, dz, 4.0, .3, .8, material(0x355268));
+        box(x + dx, .75, z + dz, 4.0, .22, 1.15, material(0x8aa4b5), true, 3.7, 1.0);
+        box(x + dx, .15, z + dz, 4.0, .3, .8, material(0x355268));
       }
     }
-    box(0, .82, -29, 3.0, .24, 1.7, material(0x4e6070, .55, .3), true, 2.6, 1.4);
-    box(0, 1.04, -29, .78, .22, .78, material(0x7a2a31));
-    box(0, 1.3, -29, .38, .3, .38, new THREE.MeshBasicMaterial({ color: 0xffd54a }));
-    for (let i = -2; i <= 2; i++) box(x + i * 3, 4.5, z - d * .3, .3, .18, 2.0, new THREE.MeshBasicMaterial({ color: 0x7fcbe5 }));
+    box(x, .82, z - d * .28, 3.0, .24, 1.7, material(0x4e6070, .55, .3), true, 2.6, 1.4);
+    box(x, 1.04, z - d * .28, .78, .22, .78, material(0x7a2a31));
+    box(x, 1.3, z - d * .28, .38, .3, .38, new THREE.MeshBasicMaterial({ color: 0xffd54a }));
+    for (let i = -2; i <= 2; i++) box(x + i * 3, 3.12, z - d * .3, .3, .07, 1.4, new THREE.MeshBasicMaterial({ color: 0x7fcbe5 }));
   } else if (n.includes('мед')) {
     for (const dx of [-2.2, 2.2]) {
       box(x + dx, .55, z + 2.6, 2.0, .45, 1.1, material(0xb2c7d2), true, 1.7, .9);
@@ -831,11 +831,11 @@ let lastMovementFrame = performance.now();
 
 const hud = $('div', 'position:fixed;inset:0;z-index:5;pointer-events:none');
 hud.innerHTML = `
-<div id="topInfo" class="panel" style="position:absolute;top:8px;left:8px;font-size:13px;max-width:60vw">Ожидание подключения</div>
-<div id="taskInfo" class="panel" style="position:absolute;top:8px;right:8px;font-size:12px;text-align:right;max-width:43vw">Задания: 0/0</div>
+<div id="topInfo" class="panel" style="position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));font-size:13px;max-width:44vw">Ожидание подключения</div>
+<div id="taskInfo" class="panel" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));font-size:12px;text-align:right;max-width:42vw">Задания: 0/0</div>
 <div id="message" style="position:absolute;top:146px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
-<div id="controls" style="position:absolute;top:54px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:66vw;overflow-x:auto;padding:2px"></div>
-<div id="stick" style="position:absolute;bottom:18px;left:18px;width:96px;height:96px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
+<div id="controls" style="position:absolute;top:calc(54px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:60vw;overflow-x:auto;padding:2px"></div>
+<div id="stick" style="position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:96px;height:96px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
   <div id="knob" style="position:absolute;width:38px;height:38px;left:29px;top:29px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
 </div>
 <div id="taskPanel" class="panel" style="display:none;pointer-events:auto;position:fixed;inset:4%;max-width:520px;margin:auto;overflow:auto;text-align:center;max-height:92%;z-index:20;background:#071522f5"></div>
@@ -852,7 +852,7 @@ const meetingPanel = byId('meetingPanel');
 hud.style.display = 'none';
 
 const miniWrap = document.createElement('div');
-miniWrap.style.cssText = 'position:absolute;top:58px;right:8px;width:108px;height:108px;background:#071522e8;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:auto;z-index:6';
+miniWrap.style.cssText = 'position:absolute;top:calc(58px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:108px;height:108px;background:#071522e8;border:1px solid #31516c;border-radius:10px;overflow:hidden;pointer-events:auto;z-index:6';
 const miniCanvas = document.createElement('canvas');
 miniCanvas.width = 108;
 miniCanvas.height = 108;
@@ -1110,11 +1110,11 @@ const SABOTAGE_INFO = {
 
 const locEl = document.createElement('div');
 locEl.className = 'panel';
-locEl.style.cssText = 'position:absolute;top:58px;left:8px;font-size:12px;padding:6px 10px;pointer-events:none';
+locEl.style.cssText = 'position:absolute;top:calc(58px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));font-size:12px;padding:6px 10px;pointer-events:none';
 hud.appendChild(locEl);
 
 const taskHintEl = document.createElement('div');
-taskHintEl.style.cssText = 'position:absolute;bottom:124px;left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:none';
+taskHintEl.style.cssText = 'position:absolute;bottom:calc(124px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#071522ee;border:1px solid #31516c;padding:8px 14px;border-radius:10px;font-size:13px;display:none;pointer-events:none';
 hud.appendChild(taskHintEl);
 
 const sabotageBanner = document.createElement('div');
