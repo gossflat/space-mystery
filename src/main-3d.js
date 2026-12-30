@@ -135,7 +135,7 @@ let audioContext = null;
 function saveSettings() { localStorage.setItem('sm_settings', JSON.stringify(gameSettings)); }
 function applyGraphicsSettings() {
   const qualityScale = gameSettings.quality === 'low' ? 0.65 : gameSettings.quality === 'high' ? 1 : 0.85;
-  const scale = Math.min(1, gameSettings.resolution * qualityScale / 0.85);
+  const scale = Math.min(1, gameSettings.resolution) * qualityScale;
   renderer.setPixelRatio(Math.max(0.5, Math.min(Math.min(devicePixelRatio, 2) * scale, 2)));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.shadowMap.enabled = gameSettings.quality === 'high';
