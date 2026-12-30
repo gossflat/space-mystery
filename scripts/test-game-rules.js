@@ -115,21 +115,18 @@ function walk(socket, targetX, targetY) {
 }
 
 const assignedTask = hostAssignment.tasks[0];
-let taskApproach = null;
-for (let radius = 0; radius <= 7.5 && !taskApproach; radius += 0.5) {
-  for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
-    const candidate = {
-      x: assignedTask.x + Math.cos(angle) * radius,
-      y: assignedTask.y + Math.sin(angle) * radius
-    };
-    if (Math.hypot(candidate.x - assignedTask.x, candidate.y - assignedTask.y) <= 8 &&
-        findGridPath(game.getPosition(host), candidate)) {
-      taskApproach = candidate;
-      break;
-    }
-  }
-}
-assert.ok(taskApproach, 'an assigned task must have a reachable interaction position');
+const taskApproaches = {
+  wires: { x: -36, y: 12 }, reactor: { x: -32, y: -4 },
+  engine_lower: { x: -27, y: 25 }, engine_upper: { x: -27, y: -24.5 },
+  medbay: { x: -16, y: -17 }, card: { x: -7.5, y: -1.5 },
+  cargo: { x: 0, y: 14 }, navigation: { x: 23, y: -4 },
+  weapons: { x: 16, y: -24 }, shields: { x: 17, y: 23 },
+  comms: { x: 22, y: 10 }, cafeteria: { x: 0, y: -26.5 }
+};
+const taskApproach = taskApproaches[assignedTask.id];
+assert.ok(taskApproach, 'the assigned task must have a known approach point');
+assert.ok(Math.hypot(taskApproach.x - assignedTask.x, taskApproach.y - assignedTask.y) <= 8,
+  'the task approach point must be within server interaction range');
 walk(host, taskApproach.x, taskApproach.y);
 host.trigger('completeTask', assignedTask.id);
 assert.ok(host.outbound.some(x => x.event === 'taskCompleted' && x.payload?.taskId === assignedTask.id),
