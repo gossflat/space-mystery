@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { io } from 'socket.io-client';
 import mapData from '../shared/map-data.json';
 import mapGeometry from '../shared/map-geometry.cjs';
-const { isWalkablePoint } = mapGeometry;
+const { isWalkablePath } = mapGeometry;
 const ROOM_DEFS = mapData.rooms;
 const HALL_DEFS = mapData.halls;
 
@@ -2065,9 +2065,13 @@ function insideWalkableFloor(x, z) {
   );
 }
 function blocked(x, z) {
-  // Use the same geometry and obstacle hitboxes as the authoritative server.
-  // This prevents local movement from entering positions the server rejects.
-  return !isWalkablePoint(x, z);
+  // Validate each local movement segment with the same room-transition,
+  // floor and obstacle rules used by the authoritative server.
+  return !isWalkablePath(
+    { x: player.position.x, y: player.position.z },
+    { x, y: z },
+    .12
+  );
 }
 function moveWithCollision(dx, dz) {
   // Keep the collision margin smaller at doorways and use bounded substeps.
