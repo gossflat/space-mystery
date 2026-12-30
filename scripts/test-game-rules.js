@@ -86,6 +86,29 @@ for (const [x, y] of missionTargets) {
     'the shared map must keep mission/vent destination reachable: ' + x + ',' + y);
 }
 
+const taskApproachCases = [
+  ['wires', { x: -36, y: 12 }, { x: -36, y: 12 }],
+  ['reactor', { x: -36, y: -4 }, { x: -32, y: -4 }],
+  ['engine_lower', { x: -27, y: 25 }, { x: -27, y: 25 }],
+  ['engine_upper', { x: -27, y: -24.5 }, { x: -27, y: -24.5 }],
+  ['medbay', { x: -16, y: -17 }, { x: -16, y: -17 }],
+  ['card', { x: -7.5, y: 1 }, { x: -7.5, y: -1.5 }],
+  ['cargo', { x: 0, y: 14 }, { x: 0, y: 14 }],
+  ['navigation', { x: 23, y: -4 }, { x: 23, y: -4 }],
+  ['weapons', { x: 16, y: -24 }, { x: 16, y: -24 }],
+  ['shields', { x: 17, y: 23 }, { x: 17, y: 23 }],
+  ['comms', { x: 22, y: 10 }, { x: 22, y: 10 }],
+  ['cafeteria', { x: 0, y: -29 }, { x: 0, y: -26.5 }]
+];
+for (const [id, terminal, approach] of taskApproachCases) {
+  assert.ok(findGridPath({ x: 0, y: -22 }, approach),
+    'every task must have a reachable approach point: ' + id);
+  assert.ok(isWalkablePath(approach, approach),
+    'every task approach must be on walkable floor: ' + id);
+  assert.ok(Math.hypot(terminal.x - approach.x, terminal.y - approach.y) <= 8,
+    'every task approach must remain inside the server completion radius: ' + id);
+}
+
 const host = sockets.get('p0');
 const impostor = sockets.get('p1');
 const firstStart = host.outbound.find(x => x.event === 'gameStarted')?.payload;
