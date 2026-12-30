@@ -1224,7 +1224,7 @@ function finishTask(task) {
 }
 
 function openTask(task) {
-  lockGameInput(true);
+
 if (myRole === 'impostor') {
     say('Предатель не выполняет задания');
     return;
