@@ -13,20 +13,8 @@ const TASKS = [
   { id: 'cafeteria', name: 'Пополнить запасы еды', room: 'Кафетерий', x: 0, y: -29 }
 ];
 
-const SPAWN_POINTS = [
-  { x: 0, y: -22 },
-  { x: -2.2, y: -19.8 },
-  { x: 2.2, y: -19.8 },
-  { x: -5.6, y: -19.8 },
-  { x: 5.6, y: -19.8 },
-  { x: -7.2, y: -23.5 },
-  { x: 7.2, y: -23.5 },
-  { x: -7.2, y: -20.2 },
-  { x: 7.2, y: -20.2 },
-  { x: 0, y: -20.5 }
-];
-
 const { isWalkablePath } = require('../shared/map-geometry.cjs');
+const { SPAWN_POINTS } = require('../shared/player-spawn.cjs');
 
 const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
 const SABOTAGE = {
