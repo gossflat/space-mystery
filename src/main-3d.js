@@ -817,6 +817,7 @@ let completedTasks = 0;
 let totalTasks = 0;
 let gameState = null;
 let currentTask = null;
+let pendingTaskCompletionId = null;
 let ventId = null;
 let lastMove = 0;
 // Start behind the character, facing from the cafeteria toward the ship interior.
@@ -1190,17 +1191,15 @@ function showTaskList() {
   taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
   if (!assignedTasks.length) list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
-  const roomNow = currentRoomName().toLowerCase();
   for (const task of assignedTasks) {
     const dist = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-    const sameRoom = roomNow !== 'коридор' && (task.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
     const b = document.createElement('button');
     b.textContent = (task.done ? '✓ ' : '□ ') + task.name + ' — ' + task.room + (task.done ? '' : ' • ' + Math.round(dist) + 'м');
     b.disabled = !!task.done;
     b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left';
     b.onclick = () => {
       const d = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-      if (d > 6.0 && !sameRoom) { say('Подойди ближе к комнате «' + task.room + '»'); return; }
+      if (d > 7.5) { say('Подойди ближе к терминалу «' + task.room + '»'); return; }
       openTask(task);
     };
     list.appendChild(b);
@@ -1219,10 +1218,12 @@ function closeTaskPanel() {
 }
 
 function finishTask(task) {
-  if (!task || task.done || !socket?.connected) return;
-  // Completion is authoritative: only taskCompleted from the server may increment the UI.
+  if (!task || task.done || pendingTaskCompletionId) return;
+  if (!socket?.connected) { say('Нет соединения с сервером'); return; }
+  // Keep the task panel open until the server confirms the completion.
+  pendingTaskCompletionId = task.id;
+  say('Проверяем выполнение задания...');
   socket.emit('completeTask', task.id);
-  closeTaskPanel();
 }
 
 function openTask(task) {
@@ -1780,7 +1781,14 @@ function connect(mode, code, roomOptions = {}) {
 
   socket.on('roomError', e => say(typeof e === 'string' ? e : 'Ошибка комнаты'));
   socket.on('roomList', list => { publicRooms = Array.isArray(list) ? list : []; renderPublicRooms(); });
-  socket.on('gameError', e => say(typeof e === 'string' ? e : 'Ошибка игры'));
+  socket.on('gameError', e => {
+    if (pendingTaskCompletionId) {
+      pendingTaskCompletionId = null;
+      const retryTask = currentTask;
+      if (retryTask && taskPanel.style.display === 'block') openTask(retryTask);
+    }
+    say(typeof e === 'string' ? e : 'Ошибка игры');
+  });
 
   socket.on('roomJoined', data => {
     try {
@@ -1903,6 +1911,10 @@ function connect(mode, code, roomOptions = {}) {
   socket.on('taskCompleted', data => {
     const task = assignedTasks.find(t => t.id === data.taskId);
     if (task) task.done = true;
+    if (pendingTaskCompletionId === data.taskId) {
+      pendingTaskCompletionId = null;
+      if (currentTask?.id === data.taskId) closeTaskPanel();
+    }
     say('Задание выполнено');
     updateTaskInfo();
   });
@@ -2308,7 +2320,7 @@ function animate() {
     m.userData.lastPos.copy(m.position);
   });
 
-  if (socket && socket.connected && matchStarted && Date.now() - lastMove > 70) {
+  if (socket && socket.connected && matchStarted && Date.now() - lastMove > 100) {
     lastMove = Date.now();
     socket.emit('move', serverPosition());
   }
@@ -2374,13 +2386,11 @@ function nearbyAction() {
     say('Подойди к игроку или телу');
     return;
   }
-  const roomNow = currentRoomName().toLowerCase();
   let bestTask = null;
   for (const t of assignedTasks) {
     if (t.done || !Number.isFinite(Number(t.x))) continue;
     const d = distance(player.position, worldPosition(t.x, t.y));
-    const sameRoom = roomNow !== 'коридор' && (t.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
-    if (d < 7.5 || sameRoom) {
+    if (d < 7.5) {
       if (!bestTask || d < bestTask.distance) bestTask = { task: t, distance: d };
     }
   }
