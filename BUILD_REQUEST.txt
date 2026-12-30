@@ -1,0 +1,1 @@
+Build request for Last Signal APK. Trigger GitHub Actions workflow build-last-signal-apk.yml.
