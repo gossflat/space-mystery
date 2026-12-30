@@ -549,12 +549,12 @@ function completeTask(socket, taskId) {
     if (!isWalkablePath(player, { x, y })) return false;
     const now = Date.now();
     const elapsed = Math.max(0, Math.min(1, (now - player.lastMoveAt) / 1000));
-    // Token bucket: normal speed is 7.2 world units/sec, with a small burst
-    // allowance for startup and mobile network jitter. The cap prevents idle
-    // time from accumulating into a teleport-sized movement allowance.
-    player.moveBudget = Math.min(1.1, player.moveBudget + elapsed * 7.2);
+    // Token bucket: normal speed is 7.2 world units/sec. A 1.8-unit cap
+    // tolerates roughly 250 ms of mobile-network jitter without allowing idle
+    // time to accumulate into a large teleport allowance.
+    player.moveBudget = Math.min(1.8, player.moveBudget + elapsed * 7.2);
     const travelled = Math.hypot(x - player.x, y - player.y);
-    if (travelled > player.moveBudget + 0.08) return false;
+    if (travelled > player.moveBudget + 0.12) return false;
 
     player.moveBudget = Math.max(0, player.moveBudget - travelled);
     player.lastMoveAt = now;
