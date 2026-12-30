@@ -560,6 +560,7 @@ function decorateRoom(r) {
     core.position.set(x, 1.4, z);
     core.castShadow = true;
     scene.add(core);
+    cameraOccluders.push(core);
     colliders.push({ x, z, w: 2.2, d: 2.2 });
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2;
@@ -600,6 +601,7 @@ function decorateRoom(r) {
       eng.position.set(x + dx, .9, z);
       eng.castShadow = true;
       scene.add(eng);
+      cameraOccluders.push(eng);
       colliders.push({ x: x + dx, z, w: 2.4, d: 1.5 });
       box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xf08a5c }));
     }
