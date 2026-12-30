@@ -268,9 +268,10 @@ export function installTestAgent(api) {
         const c=api.getCameraState();
         const finite=[c.x,c.y,c.z,c.yaw,c.pitch,c.distance].every(Number.isFinite);
         const blocked=api.isCameraBlocked(c.x,c.z);
+        const occluded=api.isCameraOccluded?.() ?? false;
         tests.push({yaw:round(yaw),pitch:round(pitch),requestedDistance:distance,
-          cameraPosition:{x:round(c.x),y:round(c.y),z:round(c.z)},finite,blocked,
-          passed:finite&&!blocked&&c.pitch>=0.22&&c.pitch<=0.62&&c.distance>=3.2&&c.distance<=7.5});
+          cameraPosition:{x:round(c.x),y:round(c.y),z:round(c.z)},finite,blocked,occluded,
+          passed:finite&&!blocked&&!occluded&&c.pitch>=0.22&&c.pitch<=0.62&&c.distance>=3.2&&c.distance<=7.5});
       }
       api.setTestCameraState(restore.yaw,restore.pitch,restore.distance);
       await wait(80);
