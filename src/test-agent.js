@@ -10,12 +10,13 @@ export function installTestAgent(api) {
   let lastFrame = performance.now();
   let frameCount = 0;
   let fps = 0;
+  let panelVisible = false;
   let frameSum = 0;
   let frameMax = 0;
 
   const panel = document.createElement('div');
   panel.id = 'smTestAgent';
-  panel.style.cssText = 'position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;width:38px;max-height:42vh;overflow:auto;padding:3px;background:#071522ed;border:1px solid #4ba4d5;border-radius:10px;color:#eaf7ff;font:12px Arial;box-shadow:0 4px 14px #0008;pointer-events:auto';
+  panel.style.cssText = 'display:none;position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;width:38px;max-height:42vh;overflow:auto;padding:3px;background:#071522ed;border:1px solid #4ba4d5;border-radius:10px;color:#eaf7ff;font:12px Arial;box-shadow:0 4px 14px #0008;pointer-events:auto';
   panel.innerHTML = '<button id="smAgentToggle" aria-label="Открыть тестовый агент" style="width:30px;height:30px;padding:0;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:7px;font-weight:bold">QA</button><div id="smAgentBody" style="display:none;width:100%;padding:8px 0 2px"><div style="font-weight:bold;color:#67d8ff;margin-bottom:6px">ТЕСТОВЫЙ АГЕНТ 2.1</div><div id="smAgentStatus">Ожидание запуска матча</div><div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap"><button id="smAgentRun" style="flex:1;padding:8px;background:#164f70;color:white;border:1px solid #4ba4d5;border-radius:8px">Метрики</button><button id="smAgentMap" style="flex:1;padding:8px;background:#72521b;color:white;border:1px solid #d5aa4a;border-radius:8px">Карта + камера</button><button id="smAgentFeatures" style="flex:1;padding:8px;background:#394c76;color:white;border:1px solid #829bd4;border-radius:8px">Механики</button><button id="smAgentCopy" style="padding:8px;background:#17634f;color:white;border:1px solid #54c9a2;border-radius:8px">Копировать</button><button id="smAgentUpload" style="padding:8px;background:#245b46;color:white;border:1px solid #54c9a2;border-radius:8px">В GitHub</button></div></div>';
   document.body.appendChild(panel);
   const toggleButton = panel.querySelector('#smAgentToggle');
@@ -45,6 +46,18 @@ export function installTestAgent(api) {
   addEventListener('unhandledrejection', onRejection);
 
   function frameLoop(now) {
+    const activeMatch = Boolean(api.isMatchStarted?.());
+    if (activeMatch !== panelVisible) {
+      panelVisible = activeMatch;
+      panel.style.display = activeMatch ? 'block' : 'none';
+      if (!activeMatch && body.style.display !== 'none') {
+        body.style.display = 'none';
+        panel.style.width = '38px';
+        panel.style.padding = '3px';
+        toggleButton.textContent = 'QA';
+        toggleButton.setAttribute('aria-label', 'Открыть тестовый агент');
+      }
+    }
     const delta = now - lastFrame;
     lastFrame = now;
     if (delta > 0 && delta < 1000) {
