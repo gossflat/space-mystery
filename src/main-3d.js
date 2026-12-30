@@ -2107,6 +2107,16 @@ function cameraBlockedAt(x, z) {
   }
   return false;
 }
+function cameraOccluded() {
+  const origin = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
+  const ray = camera.position.clone().sub(origin);
+  const length = ray.length();
+  if (length < .1) return false;
+  cameraRaycaster.set(origin, ray.normalize());
+  cameraRaycaster.near = .05;
+  cameraRaycaster.far = Math.max(.05, length - .35);
+  return cameraRaycaster.intersectObjects(cameraOccluders, false).length > 0;
+}
 function cameraMaxDistance(tx, tz, dx, dz, desired) {
   cameraRayOrigin.set(tx, .85 + jumpY * .6, tz);
   cameraRayDirection.set(dx, Math.sin(cameraPitch) * 1.15, dz).normalize();
@@ -2500,6 +2510,7 @@ installTestAgent({
   getRenderer: () => renderer,
   getScene: () => scene,
   getCamera: () => camera,
+  isCameraOccluded: cameraOccluded,
   getServerUrl: () => byId('serverUrl')?.value?.trim()?.replace(/\/+$/, '') || '',
   isMatchStarted: () => matchStarted,
   getRoom: () => currentRoomName(),
