@@ -259,7 +259,9 @@ function box(x, y, z, w, h, d, mat, collide = false, cw = w, cd = d) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   scene.add(mesh);
-  if (h >= .7 && y >= .7) cameraOccluders.push(mesh);
+  // Camera collision must include low furniture and props as well as walls.
+  // Floor slabs and floor decals sit below the camera target and are excluded.
+  if (y + h / 2 > .38 && y < 5.5) cameraOccluders.push(mesh);
   if (collide) colliders.push({ x, z, w: cw, d: cd });
   return mesh;
 }
@@ -558,6 +560,7 @@ function decorateRoom(r) {
     core.position.set(x, 1.4, z);
     core.castShadow = true;
     scene.add(core);
+    cameraOccluders.push(core);
     colliders.push({ x, z, w: 2.2, d: 2.2 });
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2;
@@ -598,6 +601,7 @@ function decorateRoom(r) {
       eng.position.set(x + dx, .9, z);
       eng.castShadow = true;
       scene.add(eng);
+      cameraOccluders.push(eng);
       colliders.push({ x: x + dx, z, w: 2.4, d: 1.5 });
       box(x + dx, 1.8, z, 1.6, .3, 1.6, new THREE.MeshBasicMaterial({ color: 0xf08a5c }));
     }
@@ -825,6 +829,7 @@ let cameraAutoYawOffset = 0;
 let cameraPitchAssist = 0;
 let cameraLastOrbitSearchAt = 0;
 let cameraNeedsOrbitSearch = true;
+let cameraAvatarHidden = false;
 let cameraDistance = 5.6;
 let cameraPitch = 0.55;
 let activePointers = new Map();
@@ -2156,15 +2161,32 @@ function cameraBlockedAt(x, z) {
   }
   return false;
 }
-function cameraOccluded() {
-  const origin = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
-  const ray = camera.position.clone().sub(origin);
-  const length = ray.length();
+function setCameraAvatarVisibility(visible) {
+  const hidden = !visible;
+  if (cameraAvatarHidden === hidden) return;
+  cameraAvatarHidden = hidden;
+  // Keep the player group active for movement while hiding only its rendered parts.
+  player.traverse(object => {
+    if (object.isMesh || object.isSprite) object.visible = visible;
+  });
+}
+function cameraOccluded(target) {
+  const origin = target || new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
+  cameraRayDirection.copy(camera.position).sub(origin);
+  const length = cameraRayDirection.length();
   if (length < .1) return false;
-  cameraRaycaster.set(origin, ray.normalize());
-  cameraRaycaster.near = .05;
-  cameraRaycaster.far = Math.max(.05, length - .35);
-  return cameraRaycaster.intersectObjects(cameraOccluders, false).length > 0;
+  cameraRaycaster.set(origin, cameraRayDirection.normalize());
+  cameraRaycaster.near = .04;
+  cameraRaycaster.far = Math.max(.04, length - .22);
+  const hit = cameraRaycaster.intersectObjects(cameraOccluders, false)[0];
+  if (!hit) return false;
+
+  // Correct the smoothed camera itself, not only its desired destination.
+  // Stop before the first obstruction so lerp cannot leave the camera behind a wall.
+  const safeDistance = Math.max(.16, hit.distance - .28);
+  camera.position.copy(origin).addScaledVector(cameraRayDirection, safeDistance);
+  camera.lookAt(origin);
+  return true;
 }
 function cameraMaxDistance(tx, tz, dx, dz, desired, pitch = cameraPitch) {
   cameraRayOrigin.set(tx, .85 + jumpY * .6, tz);
@@ -2172,16 +2194,18 @@ function cameraMaxDistance(tx, tz, dx, dz, desired, pitch = cameraPitch) {
   cameraRayDirection.set(dx, rise, dz).normalize();
   const rayScale = Math.sqrt(1 + rise * rise);
   cameraRaycaster.set(cameraRayOrigin, cameraRayDirection);
-  cameraRaycaster.near = .05;
+  cameraRaycaster.near = .04;
   cameraRaycaster.far = desired * rayScale;
   const hit = cameraRaycaster.intersectObjects(cameraOccluders, false)[0];
-  const rayLimit = hit ? Math.max(.3, Math.min(desired, (hit.distance - .48) / rayScale)) : desired;
-  let safe = .3;
-  for (let d = .3; d <= rayLimit + .001; d += .1) {
+  const rayLimit = hit ? Math.max(0, Math.min(desired, (hit.distance - .32) / rayScale)) : desired;
+  let safe = 0;
+  for (let d = .24; d <= rayLimit + .001; d += .08) {
     if (cameraBlockedAt(tx + dx * d, tz + dz * d)) break;
     safe = d;
   }
-  return Math.min(desired, safe);
+  // A short shoulder/near-first-person view is safer than forcing a camera
+  // position through an obstruction or jumping to the far side of a wall.
+  return Math.min(desired, safe || Math.min(.24, desired));
 }
 
 // When a wall or corridor edge blocks the preferred shoulder view, search nearby
@@ -2315,12 +2339,16 @@ function animate() {
 
   const target = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
   const cameraPlan = resolveCameraPlacement(player.position.x, player.position.z);
+  // If every shoulder angle is obstructed, switch to a clean near-first-person
+  // fallback instead of rendering the camera inside the avatar.
+  setCameraAvatarVisibility(cameraPlan.distance > 1.15);
   const maxHoriz = cameraPlan.distance;
   const cx = target.x + cameraPlan.dx * maxHoriz;
   const cz = target.z + cameraPlan.dz * maxHoriz;
   const cy = Math.min(4.65, .85 + Math.sin(cameraPlan.pitch) * Math.max(maxHoriz, 1.2) * 1.15);
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), .28);
   camera.lookAt(target);
+  cameraOccluded(target);
 
   updateHudDynamic();
   drawMinimap();
