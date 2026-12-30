@@ -49,7 +49,7 @@ function isWalkablePoint(x, y) {
 
 function roomHasHallDoor(room, side) {
   if (!room.doors.includes(side)) return false;
-  const doorHalf = 1.35;
+  const doorHalf = 1.5;
   if (side === 'N' || side === 'S') {
     const edgeY = room.z + (side === 'N' ? -room.d / 2 : room.d / 2);
     return MAP.halls.some(h => {
