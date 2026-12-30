@@ -85,6 +85,12 @@ for (const [x, y] of missionTargets) {
   assert.ok(findGridPath({ x: 0, y: -22 }, { x, y }),
     'the shared map must keep mission/vent destination reachable: ' + x + ',' + y);
 }
+const medbayToCafeteria = findGridPath({ x: -16, y: -20 }, { x: -8.5, y: -22 });
+assert.ok(medbayToCafeteria, 'A* must find a route from Medbay through the Cafeteria doorway');
+for (let i = 1; i < medbayToCafeteria.length; i++) {
+  assert.equal(isWalkablePath(medbayToCafeteria[i - 1], medbayToCafeteria[i], 0.1), true,
+    'every A* route segment must obey the shared collision geometry');
+}
 
 const taskApproachCases = [
   ['wires', { x: -36, y: 12 }, { x: -36, y: 12 }],
