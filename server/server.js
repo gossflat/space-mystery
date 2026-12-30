@@ -106,7 +106,7 @@ io.on('connection', socket => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const nextX = Math.max(-41, Math.min(30, x));
     const nextY = Math.max(-31, Math.min(30, y));
-    if (!game.updatePosition(socket, { x: nextX, y: nextY })) {
+    if (!game.updatePosition(socket, { x: nextX, y: nextY, path: position.path })) {
       const authoritative = game.getPosition(socket);
       if (authoritative) socket.emit('movementRejected', authoritative);
       return;

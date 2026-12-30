@@ -135,8 +135,8 @@ let audioContext = null;
 function saveSettings() { localStorage.setItem('sm_settings', JSON.stringify(gameSettings)); }
 function applyGraphicsSettings() {
   const qualityScale = gameSettings.quality === 'low' ? 0.65 : gameSettings.quality === 'high' ? 1 : 0.85;
-  const scale = Math.min(1, gameSettings.resolution * qualityScale / 0.85);
-  renderer.setPixelRatio(Math.max(0.5, Math.min(devicePixelRatio * scale, 1.6)));
+  const scale = Math.min(1, gameSettings.resolution) * qualityScale;
+  renderer.setPixelRatio(Math.max(0.5, Math.min(Math.min(devicePixelRatio, 2) * scale, 2)));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.shadowMap.enabled = gameSettings.quality === 'high';
   renderer.shadowMap.needsUpdate = true;
@@ -177,7 +177,12 @@ function syncSettingsUI() {
   soundToggle.checked = gameSettings.sound;
   volumeSlider.value = String(gameSettings.volume);
 }
-function openSettings() { syncSettingsUI(); settingsPanel.style.display = 'flex'; }
+function openSettings() {
+  syncSettingsUI();
+  settingsPanel.style.display = 'flex';
+  const panel = settingsPanel.firstElementChild;
+  if (panel) panel.scrollTop = 0;
+}
 function closeSettings() { settingsPanel.style.display = 'none'; saveSettings(); }
 qualitySelect.onchange = () => { gameSettings.quality = qualitySelect.value; applyGraphicsSettings(); saveSettings(); playSound('tap'); };
 resolutionSlider.oninput = () => { gameSettings.resolution = Number(resolutionSlider.value); resolutionValue.textContent = Math.round(gameSettings.resolution * 100) + '%'; applyGraphicsSettings(); saveSettings(); };
@@ -821,6 +826,7 @@ let completedTasks = 0;
 let totalTasks = 0;
 let gameState = null;
 let currentTask = null;
+let pendingTaskCompletionId = null;
 let ventId = null;
 let lastMove = 0;
 // Start behind the character, facing from the cafeteria toward the ship interior.
@@ -839,6 +845,7 @@ let scanTimer = null;
 let cardTimer = null;
 let joystick = { x: 0, y: 0 };
 let joyActive = false;
+let movementPath = [];
 let moveVelocityX = 0, moveVelocityZ = 0;
 let lastMovementFrame = performance.now();
 
@@ -1195,17 +1202,15 @@ function showTaskList() {
   taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
   if (!assignedTasks.length) list.innerHTML = '<p>Задания отсутствуют. Возможно, ты предатель.</p>';
-  const roomNow = currentRoomName().toLowerCase();
   for (const task of assignedTasks) {
     const dist = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-    const sameRoom = roomNow !== 'коридор' && (task.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
     const b = document.createElement('button');
     b.textContent = (task.done ? '✓ ' : '□ ') + task.name + ' — ' + task.room + (task.done ? '' : ' • ' + Math.round(dist) + 'м');
     b.disabled = !!task.done;
     b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left';
     b.onclick = () => {
       const d = Number.isFinite(Number(task.x)) ? distance(player.position, worldPosition(task.x, task.y)) : 0;
-      if (d > 6.0 && !sameRoom) { say('Подойди ближе к комнате «' + task.room + '»'); return; }
+      if (d > 7.5) { say('Подойди ближе к терминалу «' + task.room + '»'); return; }
       openTask(task);
     };
     list.appendChild(b);
@@ -1220,14 +1225,17 @@ function closeTaskPanel() {
   if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
   if (cardTimer) { clearInterval(cardTimer); cardTimer = null; }
   currentTask = null;
+  pendingTaskCompletionId = null;
   taskPanel.style.display = 'none';
 }
 
 function finishTask(task) {
-  if (!task || task.done || !socket?.connected) return;
-  // Completion is authoritative: only taskCompleted from the server may increment the UI.
+  if (!task || task.done || pendingTaskCompletionId) return;
+  if (!socket?.connected) { say('Нет соединения с сервером'); return; }
+  // Keep the task panel open until the server confirms the completion.
+  pendingTaskCompletionId = task.id;
+  say('Проверяем выполнение задания...');
   socket.emit('completeTask', task.id);
-  closeTaskPanel();
 }
 
 function openTask(task) {
@@ -1774,6 +1782,9 @@ function connect(mode, code, roomOptions = {}) {
   });
 
   socket.on('disconnect', reason => {
+    movementPath.length = 0;
+    moveVelocityX = 0;
+    moveVelocityZ = 0;
     if (currentRoomCode) {
       byId('connectInfo').textContent = 'Связь потеряна (' + reason + '). Переподключаемся...';
     }
@@ -1785,7 +1796,17 @@ function connect(mode, code, roomOptions = {}) {
 
   socket.on('roomError', e => say(typeof e === 'string' ? e : 'Ошибка комнаты'));
   socket.on('roomList', list => { publicRooms = Array.isArray(list) ? list : []; renderPublicRooms(); });
-  socket.on('gameError', e => say(typeof e === 'string' ? e : 'Ошибка игры'));
+  socket.on('gameError', e => {
+    if (pendingTaskCompletionId) {
+      pendingTaskCompletionId = null;
+      const retryTask = currentTask;
+      if (retryTask && taskPanel.style.display === 'block') {
+        closeTaskPanel();
+        openTask(retryTask);
+      }
+    }
+    say(typeof e === 'string' ? e : 'Ошибка игры');
+  });
 
   socket.on('roomJoined', data => {
     try {
@@ -1847,6 +1868,7 @@ function connect(mode, code, roomOptions = {}) {
     totalTasks = Number(state.totalTasks) || 0;
     ventId = resumedPlayer.ventId || null;
     player.position.set(Number(resumedPlayer.x) || 0, 0, Number(resumedPlayer.y) || 0);
+    movementPath.length = 0;
     player.visible = Boolean(resumedPlayer.alive) && !resumedPlayer.inVent;
     moveVelocityX = 0;
     moveVelocityZ = 0;
@@ -1883,6 +1905,7 @@ function connect(mode, code, roomOptions = {}) {
     matchStarted = true;
     hud.style.display = 'block';
     player.position.set(0, 0, -22);
+    movementPath.length = 0;
     discoveredRooms.add('КАФЕТЕРИЙ');
     if (socket) socket.emit('move', serverPosition());
     lobbyPanel.style.display = 'none';
@@ -1908,6 +1931,10 @@ function connect(mode, code, roomOptions = {}) {
   socket.on('taskCompleted', data => {
     const task = assignedTasks.find(t => t.id === data.taskId);
     if (task) task.done = true;
+    if (pendingTaskCompletionId === data.taskId) {
+      pendingTaskCompletionId = null;
+      if (currentTask?.id === data.taskId) closeTaskPanel();
+    }
     say('Задание выполнено');
     updateTaskInfo();
   });
@@ -1927,6 +1954,7 @@ function connect(mode, code, roomOptions = {}) {
       if (Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.y))) {
         player.position.x = Number(data.x);
         player.position.z = Number(data.y);
+        movementPath.length = 0;
         moveVelocityX = 0;
         moveVelocityZ = 0;
       }
@@ -1939,6 +1967,7 @@ function connect(mode, code, roomOptions = {}) {
     if (!position || !Number.isFinite(Number(position.x)) || !Number.isFinite(Number(position.y))) return;
     player.position.x = Number(position.x);
     player.position.z = Number(position.y);
+    movementPath.length = 0;
     moveVelocityX = 0;
     moveVelocityZ = 0;
   });
@@ -2078,6 +2107,11 @@ function blocked(x, z) {
     .12
   );
 }
+function recordMovementPath() {
+  const point = { x: player.position.x, y: player.position.z };
+  const last = movementPath[movementPath.length - 1];
+  if (!last || Math.hypot(point.x - last.x, point.y - last.y) > 0.001) movementPath.push(point);
+}
 function moveWithCollision(dx, dz) {
   // Keep the collision margin smaller at doorways and use bounded substeps.
   // Resolve axes separately so a wall contact does not cancel the open axis.
@@ -2090,11 +2124,13 @@ function moveWithCollision(dx, dz) {
     const nextX = player.position.x + sx;
     if (!blocked(nextX, player.position.z)) {
       player.position.x = nextX;
+      recordMovementPath();
       moved = true;
     }
     const nextZ = player.position.z + sz;
     if (!blocked(player.position.x, nextZ)) {
       player.position.z = nextZ;
+      recordMovementPath();
       moved = true;
     }
   }
@@ -2291,7 +2327,7 @@ function animate() {
   const nowFrame=performance.now();
   const dt=Math.min(.05,Math.max(.001,(nowFrame-lastMovementFrame)/1000));
   lastMovementFrame=nowFrame;
-  const active=matchStarted&&player.visible&&taskPanel.style.display!=='block'&&meetingPanel.style.display!=='block';
+  const active=matchStarted&&player.visible&&socket?.connected&&taskPanel.style.display!=='block'&&meetingPanel.style.display!=='block';
   const inputLength=Math.hypot(forward,side);
   let desiredX=0,desiredZ=0;
   if(active&&inputLength>.001){
@@ -2332,9 +2368,11 @@ function animate() {
     m.userData.lastPos.copy(m.position);
   });
 
-  if (socket && socket.connected && matchStarted && Date.now() - lastMove > 70) {
+  if (socket && socket.connected && matchStarted && Date.now() - lastMove > 100) {
     lastMove = Date.now();
-    socket.emit('move', serverPosition());
+    const position = serverPosition();
+    position.path = movementPath.splice(0, movementPath.length);
+    socket.emit('move', position);
   }
 
   const target = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
@@ -2402,13 +2440,11 @@ function nearbyAction() {
     say('Подойди к игроку или телу');
     return;
   }
-  const roomNow = currentRoomName().toLowerCase();
   let bestTask = null;
   for (const t of assignedTasks) {
     if (t.done || !Number.isFinite(Number(t.x))) continue;
     const d = distance(player.position, worldPosition(t.x, t.y));
-    const sameRoom = roomNow !== 'коридор' && (t.room || '').toLowerCase().includes(roomNow.split(' ')[0]);
-    if (d < 7.5 || sameRoom) {
+    if (d < 7.5) {
       if (!bestTask || d < bestTask.distance) bestTask = { task: t, distance: d };
     }
   }

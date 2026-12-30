@@ -544,17 +544,36 @@ function completeTask(socket, taskId) {
 
     const x = Math.max(-41, Math.min(30, rawX));
     const y = Math.max(-31, Math.min(30, rawY));
-    // Validate the entire movement segment against the shared ship floor map.
-    // Client-side collision is for feel; this server check is authoritative.
-    if (!isWalkablePath(player, { x, y })) return false;
+    // Validate the exact axis-resolved path supplied by the client. A single
+    // straight chord can cross a wall even when collision sliding went around it.
+    const suppliedPath = Array.isArray(position?.path) ? position.path : [];
+    if (suppliedPath.length > 64) return false;
+    const waypoints = suppliedPath.length ? suppliedPath : [{ x, y }];
+    let cursor = { x: player.x, y: player.y };
+    let travelled = 0;
+    for (const waypoint of waypoints) {
+      const px = Number(waypoint?.x), py = Number(waypoint?.y);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
+      const next = {
+        x: Math.max(-41, Math.min(30, px)),
+        y: Math.max(-31, Math.min(30, py))
+      };
+      if (!isWalkablePath(cursor, next)) return false;
+      travelled += Math.hypot(next.x - cursor.x, next.y - cursor.y);
+      cursor = next;
+    }
+    if (Math.hypot(cursor.x - x, cursor.y - y) > 0.02) {
+      if (!isWalkablePath(cursor, { x, y })) return false;
+      travelled += Math.hypot(x - cursor.x, y - cursor.y);
+    }
+
     const now = Date.now();
     const elapsed = Math.max(0, Math.min(1, (now - player.lastMoveAt) / 1000));
-    // Token bucket: normal speed is 7.2 world units/sec, with a small burst
-    // allowance for startup and mobile network jitter. The cap prevents idle
-    // time from accumulating into a teleport-sized movement allowance.
-    player.moveBudget = Math.min(1.1, player.moveBudget + elapsed * 7.2);
-    const travelled = Math.hypot(x - player.x, y - player.y);
-    if (travelled > player.moveBudget + 0.08) return false;
+    // Token bucket: normal speed is 7.2 world units/sec. A 1.8-unit cap
+    // tolerates roughly 250 ms of mobile-network jitter without allowing idle
+    // time to accumulate into a large teleport allowance.
+    player.moveBudget = Math.min(1.8, player.moveBudget + elapsed * 7.2);
+    if (travelled > player.moveBudget + 0.12) return false;
 
     player.moveBudget = Math.max(0, player.moveBudget - travelled);
     player.lastMoveAt = now;
