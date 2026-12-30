@@ -23,7 +23,7 @@ input{background:#0b1c2b;color:white;border:1px solid #54718c;border-radius:9px;
 .action{background:#164f70;border-color:#4ba4d5}
 .danger{background:#792c38;border-color:#dc6877}
 .good{background:#17634f;border-color:#54c9a2}
-#controls button{padding:6px 8px;font-size:11px;border-radius:8px;white-space:nowrap}
+#controls button{padding:8px 10px;min-height:34px;font-size:clamp(11px,1.4vw,13px);border-radius:8px;white-space:nowrap;flex:0 0 auto}
 `;
 document.head.appendChild(style);
 
@@ -186,7 +186,8 @@ settingsPanel.querySelector('#settingsClose').onclick = closeSettings;
 byId('openSettings').onclick = openSettings;
 applyGraphicsSettings();
 
-scene.add(new THREE.HemisphereLight(0xa9c4d8, 0x111a22, 2.2));
+scene.add(new THREE.HemisphereLight(0xb9d4e6, 0x1b2731, 2.35));
+scene.add(new THREE.AmbientLight(0xa9c9dc, 0.22));
 const sun = new THREE.DirectionalLight(0xc8e2ff, 1.8);
 sun.position.set(-12, 26, 12);
 sun.castShadow = true;
@@ -236,11 +237,12 @@ function makePanelTexture(base = '#253847', accent = '#4d7185', floor = false) {
   tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   return tex;
 }
-const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makePanelTexture('#1d303d','#4d91a8',true), roughness: .78, metalness: .18 });
-const wallMat = new THREE.MeshStandardMaterial({ color: 0xd4e1e8, map: makePanelTexture('#354b5a','#63899a',false), roughness: .72, metalness: .22 });
+const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makePanelTexture('#263b49','#62a5bb',true), roughness: .78, metalness: .18 });
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xe0eaf0, map: makePanelTexture('#405867','#79a6b8',false), roughness: .72, metalness: .22 });
 const trimMat = material(0x3aa6c9, .4, .5);
 function deckMaterial(accent) {
-  return new THREE.MeshStandardMaterial({ color: accent, map: makePanelTexture('#1b2e3b', '#' + new THREE.Color(accent).getHexString(), true), roughness: .72, metalness: .2 });
+  const tint = new THREE.Color(accent).lerp(new THREE.Color(0xffffff), 0.32);
+  return new THREE.MeshStandardMaterial({ color: tint, map: makePanelTexture('#243a48', '#' + new THREE.Color(accent).getHexString(), true), roughness: .72, metalness: .2 });
 }
 const darkMat = material(0x16232e);
 const colliders = [];
@@ -774,8 +776,8 @@ function setCharacterName(group, name) {
 
   const tex = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  sprite.scale.set(2.35, 0.58, 1);
-  sprite.position.set(0, 2.48, 0);
+  sprite.scale.set(1.85, 0.46, 1);
+  sprite.position.set(0, 2.34, 0);
   group.add(sprite);
   group.userData.nameSprite = sprite;
 }
@@ -816,7 +818,12 @@ let gameState = null;
 let currentTask = null;
 let ventId = null;
 let lastMove = 0;
-let cameraYaw = 0;
+// Start behind the character, facing from the cafeteria toward the ship interior.
+let cameraYaw = Math.PI;
+let cameraAutoYawOffset = 0;
+let cameraPitchAssist = 0;
+let cameraLastOrbitSearchAt = 0;
+let cameraNeedsOrbitSearch = true;
 let cameraDistance = 5.6;
 let cameraPitch = 0.55;
 let activePointers = new Map();
@@ -834,7 +841,7 @@ hud.innerHTML = `
 <div id="topInfo" class="panel" style="position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));font-size:13px;max-width:44vw">Ожидание подключения</div>
 <div id="taskInfo" class="panel" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));font-size:12px;text-align:right;max-width:42vw">Задания: 0/0</div>
 <div id="message" style="position:absolute;top:146px;left:50%;transform:translateX(-50%);background:#071522ed;padding:9px 14px;border-radius:10px;display:none;text-align:center;max-width:85vw"></div>
-<div id="controls" style="position:absolute;top:calc(54px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:60vw;overflow-x:auto;padding:2px"></div>
+<div id="controls" style="position:absolute;top:calc(54px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;max-width:76vw;overflow-x:auto;padding:3px 4px;scrollbar-width:none"></div>
 <div id="stick" style="position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:96px;height:96px;border:2px solid #9edaff77;border-radius:50%;background:#10283b99;pointer-events:auto;touch-action:none">
   <div id="knob" style="position:absolute;width:38px;height:38px;left:29px;top:29px;border-radius:50%;background:#6dcfffaa;border:2px solid #d5f5ff"></div>
 </div>
@@ -2000,6 +2007,7 @@ renderer.domElement.addEventListener('pointerdown', event => {
   activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (activePointers.size === 1) {
     cameraDrag = { x: event.clientX, y: event.clientY };
+    cameraNeedsOrbitSearch = true;
   } else if (activePointers.size === 2) {
     cameraDrag = null;
     const pts = [...activePointers.values()];
@@ -2026,6 +2034,8 @@ renderer.domElement.addEventListener('pointermove', event => {
     cameraDrag.y = event.clientY;
     cameraYaw -= dx * 0.008;
     cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.22, 0.62);
+    cameraAutoYawOffset = 0;
+    cameraPitchAssist = cameraPitch;
   }
 });
 const releasePointer = event => {
@@ -2142,10 +2152,11 @@ function cameraOccluded() {
   cameraRaycaster.far = Math.max(.05, length - .35);
   return cameraRaycaster.intersectObjects(cameraOccluders, false).length > 0;
 }
-function cameraMaxDistance(tx, tz, dx, dz, desired) {
+function cameraMaxDistance(tx, tz, dx, dz, desired, pitch = cameraPitch) {
   cameraRayOrigin.set(tx, .85 + jumpY * .6, tz);
-  cameraRayDirection.set(dx, Math.sin(cameraPitch) * 1.15, dz).normalize();
-  const rayScale = Math.sqrt(1 + Math.pow(Math.sin(cameraPitch) * 1.15, 2));
+  const rise = Math.sin(pitch) * 1.15;
+  cameraRayDirection.set(dx, rise, dz).normalize();
+  const rayScale = Math.sqrt(1 + rise * rise);
   cameraRaycaster.set(cameraRayOrigin, cameraRayDirection);
   cameraRaycaster.near = .05;
   cameraRaycaster.far = desired * rayScale;
@@ -2157,6 +2168,79 @@ function cameraMaxDistance(tx, tz, dx, dz, desired) {
     safe = d;
   }
   return Math.min(desired, safe);
+}
+
+// When a wall or corridor edge blocks the preferred shoulder view, search nearby
+// orbit positions before allowing the camera to collapse into the character.
+function resolveCameraPlacement(tx, tz) {
+  const basePitch = cameraPitch;
+  const baseDesired = Math.cos(basePitch) * cameraDistance;
+  const currentPitch = Math.max(basePitch, cameraPitchAssist);
+  const currentYaw = cameraYaw + cameraAutoYawOffset;
+  let selectedDx = Math.sin(currentYaw);
+  let selectedDz = Math.cos(currentYaw);
+  let selectedPitch = currentPitch;
+  let selectedDistance = cameraMaxDistance(
+    tx, tz, selectedDx, selectedDz,
+    Math.cos(selectedPitch) * cameraDistance, selectedPitch
+  );
+  const comfortDistance = Math.min(2.7, baseDesired * 0.56);
+  const now = performance.now();
+
+  // Search immediately when the current view becomes obstructed, then throttle
+  // retries while the player remains beside the same wall. Normal frames need
+  // only one camera raycast; the multi-angle search runs occasionally.
+  if (selectedDistance < comfortDistance &&
+      (cameraNeedsOrbitSearch || now - cameraLastOrbitSearchAt > 320)) {
+    cameraLastOrbitSearchAt = now;
+    cameraNeedsOrbitSearch = false;
+    const offsets = [0, .55, -.55, 1.1, -1.1, 1.65, -1.65, Math.PI];
+    const pitches = [basePitch, Math.max(basePitch, 1.02), Math.max(basePitch, 1.12)];
+    let best = null;
+    for (const pitch of pitches) {
+      const desired = Math.cos(pitch) * cameraDistance;
+      for (const offset of offsets) {
+        const yaw = cameraYaw + offset;
+        const dx = Math.sin(yaw), dz = Math.cos(yaw);
+        const distance = cameraMaxDistance(tx, tz, dx, dz, desired, pitch);
+        const score = distance - Math.abs(offset) * .30 - (pitch - basePitch) * .95;
+        if (!best || score > best.score) best = { offset, pitch, desired, distance, score };
+      }
+    }
+    if (best && best.distance > selectedDistance + .35) {
+      cameraAutoYawOffset = best.offset;
+      cameraPitchAssist = best.pitch;
+      selectedDx = Math.sin(cameraYaw + cameraAutoYawOffset);
+      selectedDz = Math.cos(cameraYaw + cameraAutoYawOffset);
+      selectedPitch = Math.max(basePitch, cameraPitchAssist);
+      selectedDistance = best.distance;
+    }
+  } else if (selectedDistance >= comfortDistance) {
+    cameraNeedsOrbitSearch = true;
+    const hasAssist = Math.abs(cameraAutoYawOffset) > .035 ||
+      cameraPitchAssist > basePitch + .025;
+    if (hasAssist && now - cameraLastOrbitSearchAt > 320) {
+      cameraLastOrbitSearchAt = now;
+      const directDistance = cameraMaxDistance(
+        tx, tz, Math.sin(cameraYaw), Math.cos(cameraYaw), baseDesired, basePitch
+      );
+      if (directDistance > selectedDistance + .65) {
+        cameraAutoYawOffset *= .78;
+        cameraPitchAssist = basePitch + (cameraPitchAssist - basePitch) * .78;
+        if (Math.abs(cameraAutoYawOffset) < .035) cameraAutoYawOffset = 0;
+        if (Math.abs(cameraPitchAssist - basePitch) < .025) cameraPitchAssist = basePitch;
+        selectedDx = Math.sin(cameraYaw + cameraAutoYawOffset);
+        selectedDz = Math.cos(cameraYaw + cameraAutoYawOffset);
+        selectedPitch = Math.max(basePitch, cameraPitchAssist);
+        selectedDistance = cameraMaxDistance(
+          tx, tz, selectedDx, selectedDz,
+          Math.cos(selectedPitch) * cameraDistance, selectedPitch
+        );
+      }
+    }
+  }
+
+  return { dx: selectedDx, dz: selectedDz, distance: selectedDistance, pitch: selectedPitch };
 }
 function animate() {
   requestAnimationFrame(animate);
@@ -2174,8 +2258,9 @@ function animate() {
   let desiredX=0,desiredZ=0;
   if(active&&inputLength>.001){
     const f=forward/inputLength,sde=side/inputLength;
-    desiredX=sde*Math.cos(cameraYaw)-f*Math.sin(cameraYaw);
-    desiredZ=-sde*Math.sin(cameraYaw)-f*Math.cos(cameraYaw);
+    const movementYaw = cameraYaw + cameraAutoYawOffset;
+    desiredX=sde*Math.cos(movementYaw)-f*Math.sin(movementYaw);
+    desiredZ=-sde*Math.sin(movementYaw)-f*Math.cos(movementYaw);
   }
   // Плавный разгон и торможение вместо резкого старта/остановки.
   const response=(active&&inputLength>.001)?Math.min(1,dt*11):Math.min(1,dt*14);
@@ -2215,12 +2300,11 @@ function animate() {
   }
 
   const target = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
-  const desiredHoriz = Math.cos(cameraPitch) * cameraDistance;
-  const dirX = Math.sin(cameraYaw), dirZ = Math.cos(cameraYaw);
-  const maxHoriz = cameraMaxDistance(player.position.x, player.position.z, dirX, dirZ, desiredHoriz);
-  const cx = target.x + dirX * maxHoriz;
-  const cz = target.z + dirZ * maxHoriz;
-  const cy = Math.min(4.45, .85 + Math.sin(cameraPitch) * Math.max(maxHoriz, 1.2) * 1.15);
+  const cameraPlan = resolveCameraPlacement(player.position.x, player.position.z);
+  const maxHoriz = cameraPlan.distance;
+  const cx = target.x + cameraPlan.dx * maxHoriz;
+  const cz = target.z + cameraPlan.dz * maxHoriz;
+  const cy = Math.min(4.65, .85 + Math.sin(cameraPlan.pitch) * Math.max(maxHoriz, 1.2) * 1.15);
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), .28);
   camera.lookAt(target);
 
@@ -2543,16 +2627,22 @@ installTestAgent({
   getMapData: () => ({ rooms: ROOM_DEFS, halls: HALL_DEFS }),
   getCameraState: () => ({
     yaw: cameraYaw, pitch: cameraPitch, distance: cameraDistance,
+    actualDistance: camera.position.distanceTo(new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z)),
+    autoYawOffset: cameraAutoYawOffset, assistPitch: cameraPitchAssist,
     x: camera.position.x, y: camera.position.y, z: camera.position.z
   }),
   setTestCameraState: (yaw, pitch, distance) => {
     cameraYaw = yaw;
     cameraPitch = THREE.MathUtils.clamp(pitch, 0.22, 0.62);
+    cameraAutoYawOffset = 0;
+    cameraPitchAssist = cameraPitch;
+    cameraNeedsOrbitSearch = true;
     cameraDistance = THREE.MathUtils.clamp(distance, 3.2, 7.5);
   },
   isCameraBlocked: cameraBlockedAt,
   setTestInput: (x, z) => {
-    const c = Math.cos(cameraYaw), s = Math.sin(cameraYaw);
+    const movementYaw = cameraYaw + cameraAutoYawOffset;
+    const c = Math.cos(movementYaw), s = Math.sin(movementYaw);
     joystick.x = x * c - z * s;
     joystick.y = x * s + z * c;
   }
