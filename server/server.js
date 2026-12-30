@@ -183,7 +183,15 @@ io.on('connection', socket => {
 
 app.use(express.json({ limit: '1mb' }));
 
+app.options('/qa-report', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.sendStatus(204);
+});
+
 app.post('/qa-report', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
   const token = process.env.GITHUB_TOKEN;
   if (!token) return res.status(503).json({ error: 'На сервере не настроен GITHUB_TOKEN для QA-отчётов' });
   const report = req.body;
