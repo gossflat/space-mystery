@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
 import mapData from '../shared/map-data.json';
+import mapGeometry from '../shared/map-geometry.cjs';
+const { isWalkablePath } = mapGeometry;
 const ROOM_DEFS = mapData.rooms;
 const HALL_DEFS = mapData.halls;
 
@@ -2062,13 +2064,14 @@ function insideWalkableFloor(x, z) {
     z >= h.z - h.d / 2 && z <= h.z + h.d / 2
   );
 }
-function blocked(x, z, radius = .38) {
-  if (!insideWalkableFloor(x, z)) return true;
-  for (const c of colliders) {
-    if (Math.abs(x - c.x) < c.w / 2 + radius &&
-        Math.abs(z - c.z) < c.d / 2 + radius) return true;
-  }
-  return false;
+function blocked(x, z) {
+  // Validate each local movement segment with the same room-transition,
+  // floor and obstacle rules used by the authoritative server.
+  return !isWalkablePath(
+    { x: player.position.x, y: player.position.z },
+    { x, y: z },
+    .12
+  );
 }
 function moveWithCollision(dx, dz) {
   // Keep the collision margin smaller at doorways and use bounded substeps.

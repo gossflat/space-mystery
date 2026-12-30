@@ -91,6 +91,11 @@ const impostor = sockets.get('p1');
 const bodyOwner = sockets.get('p2');
 assert.equal(impostor.outbound.find(x => x.event === 'roleAssigned')?.payload?.role, 'impostor');
 
+const hostAssignment = host.outbound.find(x => x.event === 'roleAssigned')?.payload;
+assert.equal(hostAssignment?.role, 'crew');
+assert.equal(hostAssignment?.tasks?.length, 5,
+  'a living crew member must receive five assigned tasks');
+
 const realDateNow = Date.now;
 let fakeNow = realDateNow();
 Date.now = () => (fakeNow += 100);
@@ -108,6 +113,33 @@ function walk(socket, targetX, targetY) {
     }
   }
 }
+
+const assignedTask = hostAssignment.tasks[0];
+const taskApproaches = {
+  wires: { x: -36, y: 12 }, reactor: { x: -32, y: -4 },
+  engine_lower: { x: -27, y: 25 }, engine_upper: { x: -27, y: -24.5 },
+  medbay: { x: -16, y: -17 }, card: { x: -7.5, y: -1.5 },
+  cargo: { x: 0, y: 14 }, navigation: { x: 23, y: -4 },
+  weapons: { x: 16, y: -24 }, shields: { x: 17, y: 23 },
+  comms: { x: 22, y: 10 }, cafeteria: { x: 0, y: -26.5 }
+};
+const taskApproach = taskApproaches[assignedTask.id];
+assert.ok(taskApproach, 'the assigned task must have a known approach point');
+assert.ok(Math.hypot(taskApproach.x - assignedTask.x, taskApproach.y - assignedTask.y) <= 8,
+  'the task approach point must be within server interaction range');
+walk(host, taskApproach.x, taskApproach.y);
+host.trigger('completeTask', assignedTask.id);
+assert.ok(host.outbound.some(x => x.event === 'taskCompleted' && x.payload?.taskId === assignedTask.id),
+  'a living crew member must be able to complete an assigned task at its terminal');
+assert.ok(host.outbound.some(x => x.event === 'taskProgress' && x.payload?.completed === 1),
+  'task completion must update shared task progress');
+host.trigger('completeTask', assignedTask.id);
+assert.ok(host.outbound.some(x => x.event === 'gameError' && x.payload === 'Задание уже выполнено'),
+  'the server must reject duplicate task completion');
+impostor.trigger('completeTask', assignedTask.id);
+assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Задания доступны только живому экипажу'),
+  'an impostor must not complete crew tasks');
+walk(host, 0, -22);
 walk(impostor, -16, -20);
 walk(bodyOwner, -16, -20);
 
