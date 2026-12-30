@@ -1786,7 +1786,10 @@ function connect(mode, code, roomOptions = {}) {
     if (pendingTaskCompletionId) {
       pendingTaskCompletionId = null;
       const retryTask = currentTask;
-      if (retryTask && taskPanel.style.display === 'block') openTask(retryTask);
+      if (retryTask && taskPanel.style.display === 'block') {
+        closeTaskPanel();
+        openTask(retryTask);
+      }
     }
     say(typeof e === 'string' ? e : 'Ошибка игры');
   });
