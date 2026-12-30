@@ -119,28 +119,75 @@ function isWalkablePath(from, to, spacing = 0.12) {
 }
 
 function findGridPath(from, to, grid = 0.5) {
-  const key = (gridX, gridY) => Math.round(gridX) + ',' + Math.round(gridY);
-  const point = (x, y) => ({ x: x * grid, y: y * grid });
-  const start = point(Math.round(from.x / grid), Math.round(from.y / grid));
-  const goal = point(Math.round(to.x / grid), Math.round(to.y / grid));
+  const key = (gx, gy) => gx + ',' + gy;
+  const point = (gx, gy) => ({ x: gx * grid, y: gy * grid });
+  const startGX = Math.round(from.x / grid), startGY = Math.round(from.y / grid);
+  const goalGX = Math.round(to.x / grid), goalGY = Math.round(to.y / grid);
+  const start = point(startGX, startGY), goal = point(goalGX, goalGY);
   if (!isWalkablePoint(start.x, start.y) || !isWalkablePoint(goal.x, goal.y)) return null;
-  const startKey = key(start.x / grid, start.y / grid);
-  const goalKey = key(goal.x / grid, goal.y / grid);
-  const queue = [start];
+
+  const startKey = key(startGX, startGY), goalKey = key(goalGX, goalGY);
+  // All eight grid directions have equal step cost, so Chebyshev distance is
+  // an admissible and consistent heuristic. A* avoids exploring most of the
+  // ship for every QA-agent route while preserving the same legal path rules.
+  const heuristic = (gx, gy) => Math.max(Math.abs(goalGX - gx), Math.abs(goalGY - gy));
+  const open = [];
+  const bestCost = new Map([[startKey, 0]]);
   const previous = new Map([[startKey, null]]);
   const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-  for (let head = 0; head < queue.length; head++) {
-    const current = queue[head];
-    const currentKey = key(current.x / grid, current.y / grid);
+
+  function push(node) {
+    let i = open.length;
+    open.push(node);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (open[parent].f <= node.f) break;
+      open[i] = open[parent];
+      i = parent;
+    }
+    open[i] = node;
+  }
+
+  function pop() {
+    const first = open[0];
+    const last = open.pop();
+    if (open.length) {
+      let i = 0;
+      while (true) {
+        const left = i * 2 + 1, right = left + 1;
+        if (left >= open.length) break;
+        let child = left;
+        if (right < open.length && open[right].f < open[left].f) child = right;
+        if (open[child].f >= last.f) break;
+        open[i] = open[child];
+        i = child;
+      }
+      open[i] = last;
+    }
+    return first;
+  }
+
+  push({ gx: startGX, gy: startGY, g: 0, f: heuristic(startGX, startGY) });
+  while (open.length) {
+    const current = pop();
+    const currentKey = key(current.gx, current.gy);
+    if (current.g !== bestCost.get(currentKey)) continue;
     if (currentKey === goalKey) break;
+
+    const currentPoint = point(current.gx, current.gy);
     for (const [dx, dy] of dirs) {
-      const nx = current.x + dx * grid, ny = current.y + dy * grid;
-      const nextKey = key(nx / grid, ny / grid);
-      if (previous.has(nextKey) || !isWalkablePath(current, { x: nx, y: ny }, 0.1)) continue;
+      const gx = current.gx + dx, gy = current.gy + dy;
+      const nextKey = key(gx, gy);
+      const nextCost = current.g + 1;
+      if (nextCost >= (bestCost.get(nextKey) ?? Infinity)) continue;
+      const nextPoint = point(gx, gy);
+      if (!isWalkablePath(currentPoint, nextPoint, 0.1)) continue;
+      bestCost.set(nextKey, nextCost);
       previous.set(nextKey, currentKey);
-      queue.push({ x: nx, y: ny });
+      push({ gx, gy, g: nextCost, f: nextCost + heuristic(gx, gy) });
     }
   }
+
   if (!previous.has(goalKey)) return null;
   const path = [];
   let cursor = goalKey;
@@ -160,5 +207,4 @@ function findGridPath(from, to, grid = 0.5) {
   }
   return path;
 }
-
 module.exports = { isWalkablePoint, isWalkablePath, findGridPath, OBSTACLES };
