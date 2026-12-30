@@ -127,6 +127,7 @@ assert.ok(host.outbound.some(x => x.event === 'gameError' && x.payload === 'За
 impostor.trigger('completeTask', assignedTask.id);
 assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Задания доступны только живому экипажу'),
   'an impostor must not complete crew tasks');
+walk(host, 0, -22);
 walk(impostor, -16, -20);
 walk(bodyOwner, -16, -20);
 
