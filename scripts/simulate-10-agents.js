@@ -4,7 +4,7 @@
 // 10-client multiplayer stress simulation for Space Mystery.
 // Run against a dedicated test server: npm run test:agents
 const { io } = require('socket.io-client');
-const { findGridPath } = require('../shared/map-geometry.cjs');
+const { findGridPath, isWalkablePath } = require('../shared/map-geometry.cjs');
 
 const URL = process.env.GAME_URL || process.env.SERVER_URL || 'http://127.0.0.1:3000';
 const AGENT_COUNT = 10;
