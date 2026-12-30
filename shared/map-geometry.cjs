@@ -31,7 +31,7 @@ const OBSTACLES = [
   { x: 22, z: 7.9, w: 4, d: 1.0 },
   { x: -20, z: -4.1, w: 3.6, d: 1.2 }
 ];
-const PLAYER_RADIUS = 0.48;
+const PLAYER_RADIUS = 0.38;
 
 function isClearOfObstacles(x, y) {
   return OBSTACLES.every(o =>
@@ -49,7 +49,7 @@ function isWalkablePoint(x, y) {
 
 function roomHasHallDoor(room, side) {
   if (!room.doors.includes(side)) return false;
-  const doorHalf = 1.35;
+  const doorHalf = 1.5;
   if (side === 'N' || side === 'S') {
     const edgeY = room.z + (side === 'N' ? -room.d / 2 : room.d / 2);
     return MAP.halls.some(h => {
@@ -96,7 +96,7 @@ function roomTransitionAllowed(a, b, room) {
   }
   return candidates.length === 1 &&
     roomHasHallDoor(room, candidates[0][0]) &&
-    Math.abs(candidates[0][1] - candidates[0][2]) <= 0.58;
+    Math.abs(candidates[0][1] - candidates[0][2]) <= 1.1;
 }
 
 function isWalkablePath(from, to, spacing = 0.12) {

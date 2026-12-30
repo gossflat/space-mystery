@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
-import { installTestAgent } from './test-agent.js';
 import mapData from '../shared/map-data.json';
 const ROOM_DEFS = mapData.rooms;
 const HALL_DEFS = mapData.halls;
@@ -1185,7 +1184,6 @@ function taskRoomKnown(t) { return true; }
 
 
 function showTaskList() {
-  lockGameInput(true);
   taskPanel.style.display = 'block';
   taskPanel.innerHTML = '<h2>ЗАДАНИЯ ЭКИПАЖА</h2><div id="taskList"></div>';
   const list = taskPanel.querySelector('#taskList');
@@ -1211,6 +1209,13 @@ function showTaskList() {
   taskPanel.appendChild(close);
 }
 
+function closeTaskPanel() {
+  if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+  if (cardTimer) { clearInterval(cardTimer); cardTimer = null; }
+  currentTask = null;
+  taskPanel.style.display = 'none';
+}
+
 function finishTask(task) {
   if (!task || task.done || !socket?.connected) return;
   // Completion is authoritative: only taskCompleted from the server may increment the UI.
@@ -1219,10 +1224,9 @@ function finishTask(task) {
 }
 
 function openTask(task) {
-  lockGameInput(true);
+
 if (myRole === 'impostor') {
     say('Предатель не выполняет задания');
-    lockGameInput(false);
     return;
   }
   currentTask = task;
@@ -2058,7 +2062,7 @@ function insideWalkableFloor(x, z) {
     z >= h.z - h.d / 2 && z <= h.z + h.d / 2
   );
 }
-function blocked(x, z, radius = .48) {
+function blocked(x, z, radius = .38) {
   if (!insideWalkableFloor(x, z)) return true;
   for (const c of colliders) {
     if (Math.abs(x - c.x) < c.w / 2 + radius &&
@@ -2067,17 +2071,24 @@ function blocked(x, z, radius = .48) {
   return false;
 }
 function moveWithCollision(dx, dz) {
-  // Дробим перемещение на короткие шаги: быстрый кадр или лаг не протащит игрока сквозь стену.
-  const length=Math.hypot(dx,dz);
-  const steps=Math.max(1,Math.ceil(length/.045));
-  const sx=dx/steps, sz=dz/steps;
-  let moved=false;
-  for(let i=0;i<steps;i++){
-    const nx=player.position.x+sx;
-    if(!blocked(nx,player.position.z)){player.position.x=nx;moved=true;}
-    const nz=player.position.z+sz;
-    if(!blocked(player.position.x,nz)){player.position.z=nz;moved=true;}
-    if(blocked(player.position.x,player.position.z)) break;
+  // Keep the collision margin smaller at doorways and use bounded substeps.
+  // Resolve axes separately so a wall contact does not cancel the open axis.
+  const length = Math.hypot(dx, dz);
+  if (length < 0.0001) return false;
+  const steps = Math.max(1, Math.ceil(length / .12));
+  const sx = dx / steps, sz = dz / steps;
+  let moved = false;
+  for (let i = 0; i < steps; i++) {
+    const nextX = player.position.x + sx;
+    if (!blocked(nextX, player.position.z)) {
+      player.position.x = nextX;
+      moved = true;
+    }
+    const nextZ = player.position.z + sz;
+    if (!blocked(player.position.x, nextZ)) {
+      player.position.z = nextZ;
+      moved = true;
+    }
   }
   return moved;
 }
@@ -2607,46 +2618,6 @@ async function runRoomMechanicsTest() {
   }
 }
 
-installTestAgent({
-  runRoomMechanicsTest,
-  getSettings: () => ({ ...gameSettings, appliedPixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled }),
-  getRoomConfig: () => ({ code: currentRoomCode, isPublic: roomIsPublic, maxPlayers: roomMaxPlayers, players: roomPlayers.length }),
-  getPublicRooms: () => publicRooms,
-  getAudioState: () => ({ enabled: gameSettings.sound, volume: gameSettings.volume, audioSupported: Boolean(window.AudioContext || window.webkitAudioContext) }),
-  getPlayer: () => player,
-  getColliders: () => colliders,
-  isBlocked: blocked,
-  getRenderer: () => renderer,
-  getScene: () => scene,
-  getCamera: () => camera,
-  isCameraOccluded: cameraOccluded,
-  getServerUrl: () => byId('serverUrl')?.value?.trim()?.replace(/\/+$/, '') || '',
-  isMatchStarted: () => matchStarted,
-  getRoom: () => currentRoomName(),
-  getPosition: () => ({ x: player.position.x, z: player.position.z }),
-  getMapData: () => ({ rooms: ROOM_DEFS, halls: HALL_DEFS }),
-  getCameraState: () => ({
-    yaw: cameraYaw, pitch: cameraPitch, distance: cameraDistance,
-    actualDistance: camera.position.distanceTo(new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z)),
-    autoYawOffset: cameraAutoYawOffset, assistPitch: cameraPitchAssist,
-    x: camera.position.x, y: camera.position.y, z: camera.position.z
-  }),
-  setTestCameraState: (yaw, pitch, distance) => {
-    cameraYaw = yaw;
-    cameraPitch = THREE.MathUtils.clamp(pitch, 0.22, 0.62);
-    cameraAutoYawOffset = 0;
-    cameraPitchAssist = cameraPitch;
-    cameraNeedsOrbitSearch = true;
-    cameraDistance = THREE.MathUtils.clamp(distance, 3.2, 7.5);
-  },
-  isCameraBlocked: cameraBlockedAt,
-  setTestInput: (x, z) => {
-    const movementYaw = cameraYaw + cameraAutoYawOffset;
-    const c = Math.cos(movementYaw), s = Math.sin(movementYaw);
-    joystick.x = x * c - z * s;
-    joystick.y = x * s + z * c;
-  }
-});
 
 animate();
 
