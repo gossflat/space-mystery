@@ -829,6 +829,7 @@ let cameraAutoYawOffset = 0;
 let cameraPitchAssist = 0;
 let cameraLastOrbitSearchAt = 0;
 let cameraNeedsOrbitSearch = true;
+let cameraAvatarHidden = false;
 let cameraDistance = 5.6;
 let cameraPitch = 0.55;
 let activePointers = new Map();
@@ -2160,6 +2161,15 @@ function cameraBlockedAt(x, z) {
   }
   return false;
 }
+function setCameraAvatarVisibility(visible) {
+  const hidden = !visible;
+  if (cameraAvatarHidden === hidden) return;
+  cameraAvatarHidden = hidden;
+  // Keep the player group active for movement while hiding only its rendered parts.
+  player.traverse(object => {
+    if (object.isMesh || object.isSprite) object.visible = visible;
+  });
+}
 function cameraOccluded(target) {
   const origin = target || new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
   cameraRayDirection.copy(camera.position).sub(origin);
@@ -2329,6 +2339,9 @@ function animate() {
 
   const target = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
   const cameraPlan = resolveCameraPlacement(player.position.x, player.position.z);
+  // If every shoulder angle is obstructed, switch to a clean near-first-person
+  // fallback instead of rendering the camera inside the avatar.
+  setCameraAvatarVisibility(cameraPlan.distance > 1.15);
   const maxHoriz = cameraPlan.distance;
   const cx = target.x + cameraPlan.dx * maxHoriz;
   const cz = target.z + cameraPlan.dz * maxHoriz;
