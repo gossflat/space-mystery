@@ -2007,6 +2007,7 @@ renderer.domElement.addEventListener('pointerdown', event => {
   activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (activePointers.size === 1) {
     cameraDrag = { x: event.clientX, y: event.clientY };
+    cameraNeedsOrbitSearch = true;
   } else if (activePointers.size === 2) {
     cameraDrag = null;
     const pts = [...activePointers.values()];
@@ -2035,7 +2036,6 @@ renderer.domElement.addEventListener('pointermove', event => {
     cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.005, 0.22, 0.62);
     cameraAutoYawOffset = 0;
     cameraPitchAssist = cameraPitch;
-    cameraNeedsOrbitSearch = true;
   }
 });
 const releasePointer = event => {
