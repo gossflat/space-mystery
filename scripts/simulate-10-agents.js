@@ -202,7 +202,10 @@ async function setupRound(round) {
       impostorCannotTask: false, duplicateTaskBlocked: false, duplicateVoteBlocked: false,
       deadPlayerCannotVote: false, duplicateBodyReportBlocked: false,
       farVentBlocked: false, validVentWorks: false, validSabotageRepairWorks: false,
-      movementRateLimited: false
+      movementRateLimited: false,
+      spawnPositionsUnique: false,
+      spawnPositionsWalkable: false,
+      spawnPositionsSeparated: false
     },
     securityFindings: { teleportPossible: false },
     lastAcceptedPositions: {}
@@ -252,6 +255,14 @@ async function setupRound(round) {
     throw new Error('Expected 10 joined players and 10 assigned roles; players=' +
       (initialState?.players?.length || 0) + ', roles=' + assignedRoles);
   }
+  const spawnPlayers = initialState.players;
+  shared.regressionChecks.spawnPositionsUnique =
+    new Set(spawnPlayers.map(p => p.x + ',' + p.y)).size === AGENT_COUNT;
+  shared.regressionChecks.spawnPositionsWalkable =
+    spawnPlayers.every(p => isWalkablePath({ x: p.x, y: p.y }, { x: p.x, y: p.y }));
+  shared.regressionChecks.spawnPositionsSeparated =
+    spawnPlayers.every((p, i) => spawnPlayers.slice(i + 1).every(q =>
+      Math.hypot(p.x - q.x, p.y - q.y) >= 1.0));
   return { agents, shared, code, initialState };
 }
 
