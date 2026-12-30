@@ -53,6 +53,17 @@ function fixture(occluders) {
     'camera distance must stop at the first blocked floor/collider sample');
 }
 
+// An obstruction closer than the normal shoulder offset must not force the camera through it.
+{
+  const f = fixture([makeBox(0, 0.85, 0.15, 2, 1, 0.2)]);
+  const distance = limitCameraDistance({ ...f, desired: 5, isBlocked: () => false });
+  assert.equal(distance, 0, 'nearby furniture must trigger a zero-offset first-person fallback');
+  const camera = new THREE.Vector3(0, 0.85, 1);
+  assert.equal(correctCameraPosition({ ...f, cameraPosition: camera }), true);
+  assert.ok(camera.z <= 0.001,
+    'the final camera must stay before an obstruction closer than its safety margin');
+}
+
 // An unobstructed view must preserve the requested distance and avoid needless correction.
 {
   const f = fixture([]);
