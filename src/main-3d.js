@@ -177,7 +177,12 @@ function syncSettingsUI() {
   soundToggle.checked = gameSettings.sound;
   volumeSlider.value = String(gameSettings.volume);
 }
-function openSettings() { syncSettingsUI(); settingsPanel.style.display = 'flex'; }
+function openSettings() {
+  syncSettingsUI();
+  settingsPanel.style.display = 'flex';
+  const panel = settingsPanel.firstElementChild;
+  if (panel) panel.scrollTop = 0;
+}
 function closeSettings() { settingsPanel.style.display = 'none'; saveSettings(); }
 qualitySelect.onchange = () => { gameSettings.quality = qualitySelect.value; applyGraphicsSettings(); saveSettings(); playSound('tap'); };
 resolutionSlider.oninput = () => { gameSettings.resolution = Number(resolutionSlider.value); resolutionValue.textContent = Math.round(gameSettings.resolution * 100) + '%'; applyGraphicsSettings(); saveSettings(); };
