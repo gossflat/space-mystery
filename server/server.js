@@ -11,6 +11,7 @@ const io = new Server(server, { cors: { origin: '*' } });
 const rooms = new Map();
 const roomMeta = new Map();
 const reconnectSessions = new Map();
+const qaUploadAt = new Map();
 const RECONNECT_GRACE_MS = 20000;
 let game;
 const COLORS = [0x21a8e8,0xe84b58,0x50c878,0xe6b83f,0x9b70df,0xf28b42,0x48c9b0,0xe779bd,0xb6c4d2,0x8caa42];
@@ -192,6 +193,11 @@ app.options('/qa-report', (req, res) => {
 
 app.post('/qa-report', async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  const lastUpload = qaUploadAt.get(clientIp) || 0;
+  if (Date.now() - lastUpload < 10000) return res.status(429).json({ error: 'Подожди 10 секунд перед следующей отправкой отчёта' });
+  qaUploadAt.set(clientIp, Date.now());
+  if (qaUploadAt.size > 1000) qaUploadAt.clear();
   const token = process.env.GITHUB_TOKEN;
   if (!token) return res.status(503).json({ error: 'На сервере не настроен GITHUB_TOKEN для QA-отчётов' });
   const report = req.body;
