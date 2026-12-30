@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
-import { installTestAgent } from './test-agent.js';
 import mapData from '../shared/map-data.json';
 const ROOM_DEFS = mapData.rooms;
 const HALL_DEFS = mapData.halls;
@@ -2607,46 +2606,6 @@ async function runRoomMechanicsTest() {
   }
 }
 
-installTestAgent({
-  runRoomMechanicsTest,
-  getSettings: () => ({ ...gameSettings, appliedPixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled }),
-  getRoomConfig: () => ({ code: currentRoomCode, isPublic: roomIsPublic, maxPlayers: roomMaxPlayers, players: roomPlayers.length }),
-  getPublicRooms: () => publicRooms,
-  getAudioState: () => ({ enabled: gameSettings.sound, volume: gameSettings.volume, audioSupported: Boolean(window.AudioContext || window.webkitAudioContext) }),
-  getPlayer: () => player,
-  getColliders: () => colliders,
-  isBlocked: blocked,
-  getRenderer: () => renderer,
-  getScene: () => scene,
-  getCamera: () => camera,
-  isCameraOccluded: cameraOccluded,
-  getServerUrl: () => byId('serverUrl')?.value?.trim()?.replace(/\/+$/, '') || '',
-  isMatchStarted: () => matchStarted,
-  getRoom: () => currentRoomName(),
-  getPosition: () => ({ x: player.position.x, z: player.position.z }),
-  getMapData: () => ({ rooms: ROOM_DEFS, halls: HALL_DEFS }),
-  getCameraState: () => ({
-    yaw: cameraYaw, pitch: cameraPitch, distance: cameraDistance,
-    actualDistance: camera.position.distanceTo(new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z)),
-    autoYawOffset: cameraAutoYawOffset, assistPitch: cameraPitchAssist,
-    x: camera.position.x, y: camera.position.y, z: camera.position.z
-  }),
-  setTestCameraState: (yaw, pitch, distance) => {
-    cameraYaw = yaw;
-    cameraPitch = THREE.MathUtils.clamp(pitch, 0.22, 0.62);
-    cameraAutoYawOffset = 0;
-    cameraPitchAssist = cameraPitch;
-    cameraNeedsOrbitSearch = true;
-    cameraDistance = THREE.MathUtils.clamp(distance, 3.2, 7.5);
-  },
-  isCameraBlocked: cameraBlockedAt,
-  setTestInput: (x, z) => {
-    const movementYaw = cameraYaw + cameraAutoYawOffset;
-    const c = Math.cos(movementYaw), s = Math.sin(movementYaw);
-    joystick.x = x * c - z * s;
-    joystick.y = x * s + z * c;
-  }
-});
 
 animate();
 
