@@ -840,6 +840,7 @@ let scanTimer = null;
 let cardTimer = null;
 let joystick = { x: 0, y: 0 };
 let joyActive = false;
+let movementPath = [];
 let moveVelocityX = 0, moveVelocityZ = 0;
 let lastMovementFrame = performance.now();
 
@@ -1776,6 +1777,9 @@ function connect(mode, code, roomOptions = {}) {
   });
 
   socket.on('disconnect', reason => {
+    movementPath.length = 0;
+    moveVelocityX = 0;
+    moveVelocityZ = 0;
     if (currentRoomCode) {
       byId('connectInfo').textContent = 'Связь потеряна (' + reason + '). Переподключаемся...';
     }
@@ -1859,6 +1863,7 @@ function connect(mode, code, roomOptions = {}) {
     totalTasks = Number(state.totalTasks) || 0;
     ventId = resumedPlayer.ventId || null;
     player.position.set(Number(resumedPlayer.x) || 0, 0, Number(resumedPlayer.y) || 0);
+    movementPath.length = 0;
     player.visible = Boolean(resumedPlayer.alive) && !resumedPlayer.inVent;
     moveVelocityX = 0;
     moveVelocityZ = 0;
@@ -1895,6 +1900,7 @@ function connect(mode, code, roomOptions = {}) {
     matchStarted = true;
     hud.style.display = 'block';
     player.position.set(0, 0, -22);
+    movementPath.length = 0;
     discoveredRooms.add('КАФЕТЕРИЙ');
     if (socket) socket.emit('move', serverPosition());
     lobbyPanel.style.display = 'none';
@@ -1943,6 +1949,7 @@ function connect(mode, code, roomOptions = {}) {
       if (Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.y))) {
         player.position.x = Number(data.x);
         player.position.z = Number(data.y);
+        movementPath.length = 0;
         moveVelocityX = 0;
         moveVelocityZ = 0;
       }
@@ -1955,6 +1962,7 @@ function connect(mode, code, roomOptions = {}) {
     if (!position || !Number.isFinite(Number(position.x)) || !Number.isFinite(Number(position.y))) return;
     player.position.x = Number(position.x);
     player.position.z = Number(position.y);
+    movementPath.length = 0;
     moveVelocityX = 0;
     moveVelocityZ = 0;
   });
@@ -2094,6 +2102,11 @@ function blocked(x, z) {
     .12
   );
 }
+function recordMovementPath() {
+  const point = { x: player.position.x, y: player.position.z };
+  const last = movementPath[movementPath.length - 1];
+  if (!last || Math.hypot(point.x - last.x, point.y - last.y) > 0.001) movementPath.push(point);
+}
 function moveWithCollision(dx, dz) {
   // Keep the collision margin smaller at doorways and use bounded substeps.
   // Resolve axes separately so a wall contact does not cancel the open axis.
@@ -2106,11 +2119,13 @@ function moveWithCollision(dx, dz) {
     const nextX = player.position.x + sx;
     if (!blocked(nextX, player.position.z)) {
       player.position.x = nextX;
+      recordMovementPath();
       moved = true;
     }
     const nextZ = player.position.z + sz;
     if (!blocked(player.position.x, nextZ)) {
       player.position.z = nextZ;
+      recordMovementPath();
       moved = true;
     }
   }
@@ -2288,7 +2303,7 @@ function animate() {
   const nowFrame=performance.now();
   const dt=Math.min(.05,Math.max(.001,(nowFrame-lastMovementFrame)/1000));
   lastMovementFrame=nowFrame;
-  const active=matchStarted&&player.visible&&taskPanel.style.display!=='block'&&meetingPanel.style.display!=='block';
+  const active=matchStarted&&player.visible&&socket?.connected&&taskPanel.style.display!=='block'&&meetingPanel.style.display!=='block';
   const inputLength=Math.hypot(forward,side);
   let desiredX=0,desiredZ=0;
   if(active&&inputLength>.001){
@@ -2331,7 +2346,9 @@ function animate() {
 
   if (socket && socket.connected && matchStarted && Date.now() - lastMove > 100) {
     lastMove = Date.now();
-    socket.emit('move', serverPosition());
+    const position = serverPosition();
+    position.path = movementPath.splice(0, movementPath.length);
+    socket.emit('move', position);
   }
 
   const target = new THREE.Vector3(player.position.x, .85 + jumpY * .6, player.position.z);
