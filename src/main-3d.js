@@ -1214,6 +1214,7 @@ function closeTaskPanel() {
   if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
   if (cardTimer) { clearInterval(cardTimer); cardTimer = null; }
   currentTask = null;
+  pendingTaskCompletionId = null;
   taskPanel.style.display = 'none';
 }
 
