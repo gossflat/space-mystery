@@ -1521,16 +1521,16 @@ function refreshControls() {
   button('Задания', showTaskList);
   button('Настройки', openSettings);
 button('Действие', nearbyAction, 'action');
-  if (!(gameState && gameState.testMode)) {
-    button('Репорт', reportNearbyBody);
-    button('Собрание', () => {
-      if (Math.hypot(player.position.x, player.position.z + 25) > 3.9) {
-        say('Собрание можно созвать только за столом в Кафетерии');
-        return;
-      }
-      socket.emit('callMeeting');
-    }, 'action');
-  }
+  // Keep meeting/report controls available in solo QA mode as well.
+  // The server still validates distance, body state, cooldowns and player status.
+  button('Репорт', reportNearbyBody);
+  button('Собрание', () => {
+    if (Math.hypot(player.position.x, player.position.z + 25) > 3.9) {
+      say('Собрание можно созвать только за столом в Кафетерии');
+      return;
+    }
+    socket.emit('callMeeting');
+  }, 'action');
 
   if (myRole === 'impostor') {
     button('Саботаж', showSabotage, 'danger');
