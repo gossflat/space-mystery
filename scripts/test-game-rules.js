@@ -159,7 +159,7 @@ assert.equal(game.updatePosition(host, { x: 1.6, y: -22 }), true,
 const furnitureAttacker = sockets.get('p4');
 walk(furnitureAttacker, 2.4, -27.5);
 const cornerStart = game.getPosition(furnitureAttacker);
-const cornerTarget = { x: 3.0, y: -28 };
+const cornerTarget = { x: 4.0, y: -28 };
 assert.equal(isWalkablePath(cornerStart, cornerTarget), false,
   'the direct chord around the cafeteria table corner should be blocked');
 let simulated = { ...cornerStart };
@@ -177,8 +177,10 @@ for (let i = 0; i < cornerSteps; i++) {
     cornerPath.push({ ...simulated });
   }
 }
-assert.ok(cornerPath.length > 0 && !isWalkablePath(cornerStart, simulated),
-  'the axis-resolved path should route around the corner while its chord remains blocked');
+assert.ok(cornerPath.length > 0,
+  'the axis-resolved movement must make progress around the table corner');
+assert.equal(isWalkablePath(cornerStart, simulated), false,
+  'the resulting endpoint chord should still cross the table collision box');
 assert.equal(game.updatePosition(furnitureAttacker, { ...simulated, path: cornerPath }), true,
   'the server must accept the client collision-sliding path around furniture');
 walk(furnitureAttacker, 0, -22);
