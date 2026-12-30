@@ -195,4 +195,35 @@ assert.ok(restarted?.players?.every(p => p.x === 0 && p.y === -22),
 assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y }, { x: 0, y: -22 },
   'room positions must be reset before the next match');
 
-console.log('PASS: anti-teleport, movement, vent restrictions/ejection, room sync, rematch spawn reset');
+// Solo QA mode must retain the meeting flow so the host can test it alone.
+const soloCode = 'SOLO01';
+const soloSocket = {
+  id: 'solo', data: { roomCode: soloCode }, handlers: new Map(), outbound: [],
+  on(event, handler) {
+    const list = this.handlers.get(event) || [];
+    list.push(handler);
+    this.handlers.set(event, list);
+  },
+  emit(event, payload) { this.outbound.push({ event, payload }); },
+  trigger(event, ...args) {
+    for (const handler of this.handlers.get(event) || []) handler(...args);
+  }
+};
+const soloRoom = new Map([['solo', { id: 'solo', name: 'SoloQA', color: 1, x: 0, y: -22 }]]);
+soloRoom.maxPlayers = 1;
+const soloIo = { to(target) { return { emit(event, payload) {
+  if (target === soloCode || target === 'solo') soloSocket.emit(event, payload);
+}}; }};
+const soloGame = createGameSystem(soloIo, new Map([[soloCode, soloRoom]]));
+soloGame.attach(soloSocket);
+soloSocket.trigger('startTestGame');
+assert.ok(soloSocket.outbound.some(x => x.event === 'gameStarted' && x.payload?.testMode),
+  'the host must be able to start a one-player QA match');
+soloSocket.trigger('callMeeting');
+assert.ok(soloSocket.outbound.some(x => x.event === 'meetingStarted'),
+  'meeting control must work in the one-player QA match');
+soloSocket.trigger('castVote', 'skip');
+assert.ok(soloSocket.outbound.some(x => x.event === 'meetingEnded'),
+  'a one-player QA meeting must finish after the only player votes');
+
+console.log('PASS: anti-teleport, movement, vent restrictions/ejection, room sync, rematch spawn reset, solo QA meeting');

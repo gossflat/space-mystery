@@ -10,6 +10,8 @@ on:
       - 'scripts/simulate-10-agents.js'
       - 'scripts/test-game-rules.js'
       - 'scripts/test-reconnect.js'
+      - 'src/main-3d.js'
+      - 'src/test-agent.js'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/multiplayer-simulation.yml'
