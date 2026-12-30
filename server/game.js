@@ -21,9 +21,9 @@ const SPAWN_POINTS = [
   { x: 5.6, y: -19.8 },
   { x: -7.2, y: -23.5 },
   { x: 7.2, y: -23.5 },
-  { x: -7.2, y: -28.5 },
-  { x: 7.2, y: -28.5 },
-  { x: 0, y: -19.2 }
+  { x: -7.2, y: -20.2 },
+  { x: 7.2, y: -20.2 },
+  { x: 0, y: -20.5 }
 ];
 
 const { isWalkablePath } = require('../shared/map-geometry.cjs');
