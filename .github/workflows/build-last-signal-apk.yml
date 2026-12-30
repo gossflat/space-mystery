@@ -2,9 +2,6 @@ name: Build Last Signal APK
 on:
   push:
     branches: [main]
-    paths:
-      - 'last_signal_source.*.b64'
-      - '.github/workflows/build-last-signal-apk.yml'
   workflow_dispatch:
 jobs:
   build:
