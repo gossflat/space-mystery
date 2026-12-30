@@ -13,6 +13,19 @@ const TASKS = [
   { id: 'cafeteria', name: 'Пополнить запасы еды', room: 'Кафетерий', x: 0, y: -29 }
 ];
 
+const SPAWN_POINTS = [
+  { x: 0, y: -22 },
+  { x: -2.2, y: -19.8 },
+  { x: 2.2, y: -19.8 },
+  { x: -5.6, y: -19.8 },
+  { x: 5.6, y: -19.8 },
+  { x: -7.2, y: -23.5 },
+  { x: 7.2, y: -23.5 },
+  { x: -7.2, y: -28.5 },
+  { x: 7.2, y: -28.5 },
+  { x: 0, y: -19.2 }
+];
+
 const { isWalkablePath } = require('../shared/map-geometry.cjs');
 
 const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
@@ -163,13 +176,15 @@ function createGameSystem(io, rooms, onRoomStateChange = () => {}) {
       sabotage: null, sabotageTimer: null, meeting: null,
       bodies: new Map(), reportedBodies: new Set(), lastSabotage: 0, lastMeeting: 0, botTimer: null
     };
-    for (const p of players) {
+    for (const [index, p] of players.entries()) {
       const role = impostorIds.has(p.id) ? 'impostor' : 'crew';
       const tasks = role === 'crew' ? shuffled(TASKS).slice(0, 5) : [];
-      // Every new match starts from the same authoritative spawn point.
-      // Do not carry positions from the previous match or vent network.
-      const sx = 0;
-      const sy = -22;
+      // Give each player a clear, walkable Cafeteria spawn instead of stacking
+      // all 4–10 character models at the same coordinates on match start.
+      // The first room member (host) keeps the familiar central spawn.
+      const spawn = SPAWN_POINTS[index % SPAWN_POINTS.length];
+      const sx = spawn.x;
+      const sy = spawn.y;
       p.x = sx;
       p.y = sy;
       const player = {
