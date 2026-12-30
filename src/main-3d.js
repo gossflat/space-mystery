@@ -818,7 +818,8 @@ let gameState = null;
 let currentTask = null;
 let ventId = null;
 let lastMove = 0;
-let cameraYaw = 0;
+// Start behind the character, facing from the cafeteria toward the ship interior.
+let cameraYaw = Math.PI;
 let cameraAutoYawOffset = 0;
 let cameraPitchAssist = 0;
 let cameraDistance = 5.6;
