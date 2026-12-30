@@ -149,6 +149,10 @@ assert.equal(game.updatePosition(host, { x: 9999, y: 9999 }), false,
   'movement through non-walkable map space must be rejected');
 assert.deepEqual(game.getPosition(host), { x: 0, y: -22 });
 assert.equal(game.updatePosition(host, { x: 0.3, y: -22 }), true);
+// A delayed mobile movement packet should be accepted within the bounded jitter window.
+fakeNow += 150;
+assert.equal(game.updatePosition(host, { x: 1.6, y: -22 }), true,
+  'normal movement must tolerate a delayed packet without snapping the player backward');
 
 // A modified client can send legal-speed coordinates straight through furniture.
 // The server must reject the first step entering the serving table's collision box.
