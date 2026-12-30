@@ -395,8 +395,8 @@ function hallWalls(h) {
       const gaps = [];
       for (const r of ROOM_DEFS) {
         const nZ = r.z - r.d / 2, sZ = r.z + r.d / 2;
-        if (Math.abs(wallZ - nZ) < .55 && r.doors.includes('N') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.35, r.x + 1.35]);
-        if (Math.abs(wallZ - sZ) < .55 && r.doors.includes('S') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.35, r.x + 1.35]);
+        if (Math.abs(wallZ - nZ) < .55 && r.doors.includes('N') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.5, r.x + 1.5]);
+        if (Math.abs(wallZ - sZ) < .55 && r.doors.includes('S') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.5, r.x + 1.5]);
       }
       for (const v of HALL_DEFS) {
         if (v === h) continue;
@@ -412,8 +412,8 @@ function hallWalls(h) {
       const gaps = [];
       for (const r of ROOM_DEFS) {
         const wX = r.x - r.w / 2, eX = r.x + r.w / 2;
-        if (Math.abs(wallX - wX) < .55 && r.doors.includes('W') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.35, r.z + 1.35]);
-        if (Math.abs(wallX - eX) < .55 && r.doors.includes('E') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.35, r.z + 1.35]);
+        if (Math.abs(wallX - wX) < .55 && r.doors.includes('W') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.5, r.z + 1.5]);
+        if (Math.abs(wallX - eX) < .55 && r.doors.includes('E') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.5, r.z + 1.5]);
       }
       for (const v of HALL_DEFS) {
         if (v === h) continue;
@@ -428,7 +428,7 @@ function hallWalls(h) {
 }
 
 function doorHasHall(r, side) {
-  const doorHalf = 1.35;
+  const doorHalf = 1.5;
   if (side === 'N' || side === 'S') {
     const wz = r.z + (side === 'N' ? -r.d / 2 : r.d / 2);
     return HALL_DEFS.some(h => {
