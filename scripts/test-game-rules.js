@@ -76,6 +76,10 @@ assert.ok(findGridPath({ x: 0, y: -25 }, { x: 2, y: -29 }),
   'pathfinding must route around solid furniture instead of making the task area unreachable');
 assert.ok(findGridPath({ x: 0, y: -22 }, { x: 19, y: -5.5 }),
   'the vent and task route network must remain reachable with furniture collision enabled');
+assert.ok(findGridPath({ x: -16, y: -20 }, { x: -8.5, y: -22 }),
+  'the impostor must be able to reach a valid far-kill test position from Medbay');
+assert.ok(findGridPath({ x: -8.5, y: -22 }, { x: 0, y: -22 }),
+  'the impostor must be able to return from the far-kill test position to the spawn area');
 const missionTargets = [
   [-36,12],[-32,-4],[-27,25],[-27,-24.5],[-16,-17],[-7.5,-1.5],
   [0,14],[23,-4],[16,-24],[17,23],[22,10],[0,-26.5],

@@ -487,7 +487,9 @@ async function runInvalidChecks(agents, shared, initialState) {
   // A distant kill must fail; then eliminate one crew player at contact distance.
   const target = crew.find(a => a !== taskOwner) || taskOwner;
   const targetState = initialState.players.find(p => p.id === target.socket.id);
-  await moveTo(impostor, 10, -22);
+  // Stay inside the Cafeteria floor while remaining safely outside kill range.
+  // x=10 is a void strip beside the 2-unit corridor, so pathfinding correctly rejects it.
+  await moveTo(impostor, -8.5, -22);
   const farKill = await expectError(impostor, 'eliminatePlayer', target.socket.id, 'Подойди ближе к игроку');
   shared.proximityChecks.kill = farKill === 'Подойди ближе к игроку';
   await moveTo(impostor, targetState?.x ?? 0, targetState?.y ?? -22);
@@ -528,8 +530,9 @@ async function runInvalidChecks(agents, shared, initialState) {
     () => reporter.socket.emit('fixSabotage', 'reactor'));
   shared.regressionChecks.validSabotageRepairWorks = true;
 
-  // Body reporting must be local and one-time only.
-  await moveTo(reporter, 5, -22);
+  // Body reporting must be local and one-time only. Stay at the valid reactor
+  // repair position for the distant-report check; the old (5, -22) point is
+  // inside a cafeteria table's collision footprint.
   const farReport = await expectError(reporter, 'reportBody', target.socket.id, 'Подойди к телу');
   shared.proximityChecks.bodyReport = farReport === 'Подойди к телу';
 
