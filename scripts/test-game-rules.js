@@ -154,9 +154,37 @@ fakeNow += 150;
 assert.equal(game.updatePosition(host, { x: 1.6, y: -22 }), true,
   'normal movement must tolerate a delayed packet without snapping the player backward');
 
+// A client that slides along a table edge may have a legal axis-resolved
+// path even though the straight chord between its endpoints crosses the table.
+const furnitureAttacker = sockets.get('p4');
+walk(furnitureAttacker, 2.4, -27.5);
+const cornerStart = game.getPosition(furnitureAttacker);
+const cornerTarget = { x: 3.0, y: -28 };
+assert.equal(isWalkablePath(cornerStart, cornerTarget), false,
+  'the direct chord around the cafeteria table corner should be blocked');
+let simulated = { ...cornerStart };
+const cornerSteps = Math.max(1, Math.ceil(Math.hypot(cornerTarget.x - simulated.x, cornerTarget.y - simulated.y) / 0.12));
+const cornerPath = [];
+for (let i = 0; i < cornerSteps; i++) {
+  const nextX = simulated.x + (cornerTarget.x - cornerStart.x) / cornerSteps;
+  if (isWalkablePath(simulated, { x: nextX, y: simulated.y }, 0.12)) {
+    simulated.x = nextX;
+    cornerPath.push({ ...simulated });
+  }
+  const nextY = simulated.y + (cornerTarget.y - cornerStart.y) / cornerSteps;
+  if (isWalkablePath(simulated, { x: simulated.x, y: nextY }, 0.12)) {
+    simulated.y = nextY;
+    cornerPath.push({ ...simulated });
+  }
+}
+assert.ok(cornerPath.length > 0 && !isWalkablePath(cornerStart, simulated),
+  'the axis-resolved path should route around the corner while its chord remains blocked');
+assert.equal(game.updatePosition(furnitureAttacker, { ...simulated, path: cornerPath }), true,
+  'the server must accept the client collision-sliding path around furniture');
+walk(furnitureAttacker, 0, -22);
+
 // A modified client can send legal-speed coordinates straight through furniture.
 // The server must reject the first step entering the serving table's collision box.
-const furnitureAttacker = sockets.get('p4');
 let furniturePosition = game.getPosition(furnitureAttacker);
 for (let y = -22.5; y >= -27.5; y -= 0.5) {
   assert.equal(game.updatePosition(furnitureAttacker, { x: 0, y }), true,
