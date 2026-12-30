@@ -113,8 +113,11 @@ scene.fog = new THREE.Fog(0x071018, 62, 130);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 200);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false, depth: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none';
@@ -192,9 +195,53 @@ scene.add(sun);
 const material = (color, roughness = .8, metalness = .1) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-const floorMat = material(0x2c3a45);
-const wallMat = material(0x4f6372);
+function makePanelTexture(base = '#253847', accent = '#4d7185', floor = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
+  if (floor) {
+    const cell = 64;
+    for (let y = 0; y < 512; y += cell) for (let x = 0; x < 512; x += cell) {
+      ctx.fillStyle = ((x / cell + y / cell) % 2) ? '#172936' : '#203543';
+      ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.strokeRect(x + 3, y + 3, cell - 6, cell - 6);
+      ctx.fillStyle = '#9ac1d0'; ctx.globalAlpha = .45;
+      for (const [dx,dy] of [[8,8],[cell-8,8],[8,cell-8],[cell-8,cell-8]]) {
+        ctx.beginPath(); ctx.arc(x+dx,y+dy,2,0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = accent; ctx.globalAlpha = .24; ctx.lineWidth = 5;
+    for (let i=0;i<8;i++){ctx.beginPath();ctx.moveTo(i*72,0);ctx.lineTo(i*72,512);ctx.stroke();}
+  } else {
+    for (let y=0;y<512;y+=96) {
+      ctx.fillStyle = '#344b5a'; ctx.fillRect(0,y,512,3);
+      for (let x=0;x<512;x+=128) {
+        ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(x+5,y+7,118,80);
+        ctx.fillStyle='#9bb7c5';ctx.globalAlpha=.5;
+        ctx.beginPath();ctx.arc(x+13,y+15,2.5,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha=1;
+      }
+    }
+    const grad=ctx.createLinearGradient(0,0,512,512);
+    grad.addColorStop(0,'#ffffff12');grad.addColorStop(1,'#00000030');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,512,512);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(floor ? 2 : 1, floor ? 2 : 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makePanelTexture('#1d303d','#4d91a8',true), roughness: .78, metalness: .18 });
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xd4e1e8, map: makePanelTexture('#354b5a','#63899a',false), roughness: .72, metalness: .22 });
 const trimMat = material(0x3aa6c9, .4, .5);
+function deckMaterial(accent) {
+  return new THREE.MeshStandardMaterial({ color: accent, map: makePanelTexture('#1b2e3b', '#' + new THREE.Color(accent).getHexString(), true), roughness: .72, metalness: .2 });
+}
 const darkMat = material(0x16232e);
 const colliders = [];
 const cameraOccluders = [];
@@ -312,8 +359,8 @@ function crate(x, z) {
 
 const VENTS = [{"id":"medbay","x":-16,"y":-20,"to":"electrical"},{"id":"electrical","x":-34,"y":15,"to":"security"},{"id":"security","x":-22.5,"y":0.5,"to":"medbay"},{"id":"reactor","x":-33.5,"y":-9,"to":"admin"},{"id":"admin","x":-11,"y":3.5,"to":"reactor"},{"id":"nav","x":20,"y":-8,"to":"shields"},{"id":"shields","x":14,"y":26,"to":"nav"}];
 
-const WALL_H = 5;
-const CEIL_Y = 5.04;
+const WALL_H = 3.45;
+const CEIL_Y = 3.55;
 
 function wallSeg(x, z, w, d, h = WALL_H) {
   box(x, h / 2, z, w, h, d, wallMat, true);
@@ -348,8 +395,8 @@ function hallWalls(h) {
       const gaps = [];
       for (const r of ROOM_DEFS) {
         const nZ = r.z - r.d / 2, sZ = r.z + r.d / 2;
-        if (Math.abs(wallZ - nZ) < .55 && r.doors.includes('N') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.35, r.x + 1.35]);
-        if (Math.abs(wallZ - sZ) < .55 && r.doors.includes('S') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.35, r.x + 1.35]);
+        if (Math.abs(wallZ - nZ) < .55 && r.doors.includes('N') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.5, r.x + 1.5]);
+        if (Math.abs(wallZ - sZ) < .55 && r.doors.includes('S') && r.x > x0 - 1 && r.x < x1 + 1) gaps.push([r.x - 1.5, r.x + 1.5]);
       }
       for (const v of HALL_DEFS) {
         if (v === h) continue;
@@ -365,8 +412,8 @@ function hallWalls(h) {
       const gaps = [];
       for (const r of ROOM_DEFS) {
         const wX = r.x - r.w / 2, eX = r.x + r.w / 2;
-        if (Math.abs(wallX - wX) < .55 && r.doors.includes('W') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.35, r.z + 1.35]);
-        if (Math.abs(wallX - eX) < .55 && r.doors.includes('E') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.35, r.z + 1.35]);
+        if (Math.abs(wallX - wX) < .55 && r.doors.includes('W') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.5, r.z + 1.5]);
+        if (Math.abs(wallX - eX) < .55 && r.doors.includes('E') && r.z > z0 - 1 && r.z < z1 + 1) gaps.push([r.z - 1.5, r.z + 1.5]);
       }
       for (const v of HALL_DEFS) {
         if (v === h) continue;
@@ -381,7 +428,7 @@ function hallWalls(h) {
 }
 
 function doorHasHall(r, side) {
-  const doorHalf = 1.35;
+  const doorHalf = 1.5;
   if (side === 'N' || side === 'S') {
     const wz = r.z + (side === 'N' ? -r.d / 2 : r.d / 2);
     return HALL_DEFS.some(h => {
@@ -426,83 +473,61 @@ function capHallEnds() {
 
 function roomBox(r) {
   const { x, z, w, d, name, accent, doors } = r;
-  const floorCol = new THREE.Color(accent).offsetHSL(0, 0.06, 0.10).getHex();
-  box(x, -.28, z, w, .5, d, material(floorCol));
-  box(x, -.25, z, w - 1.6, .04, d - 1.6, material(0x162532, .95, .05));
-  for (let i = -2; i <= 2; i++) {
-    box(x, -.21, z + i * (d / 6), w - 2.4, .025, .12, new THREE.MeshBasicMaterial({ color: 0x3c7f96 }));
+  // Open-top rooms keep the third-person camera clear; walls remain high enough to define rooms.
+  box(x, -.28, z, w, .5, d, deckMaterial(accent));
+  box(x, -.025, z, w - 1.4, .035, d - 1.4, material(0x101f2a, .92, .08));
+  for (let i=-2;i<=2;i++) {
+    box(x, -.002, z + i*(d/6), w-2.2, .018, .10, new THREE.MeshBasicMaterial({color:0x4d9bb5}));
   }
-
-  const t = .38, doorW = 2.4, doorH = 3.0;
+  const t=.38, doorW=3.0, doorH=2.75;
   for (const side of ['N','S','E','W']) {
-    const hasDoor = doors.includes(side) && doorHasHall(r, side);
-    if (side === 'N' || side === 'S') {
-      const wz = z + (side === 'N' ? -d / 2 : d / 2);
-      if (hasDoor) {
-        const seg = (w - doorW) / 2;
-        wallSeg(x - (doorW / 2 + seg / 2), wz, seg, t);
-        wallSeg(x + (doorW / 2 + seg / 2), wz, seg, t);
-        box(x, (doorH + WALL_H) / 2, wz, doorW, WALL_H - doorH, t, wallMat);
-        box(x - doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
-        box(x + doorW / 2, doorH / 2, wz, .28, doorH, t + .16, trimMat);
-        box(x, doorH + .08, wz, doorW, .16, t + .2, trimMat);
-        box(x, doorH - .12, wz, doorW * .8, .06, t * 1.4, new THREE.MeshBasicMaterial({ color: 0x6fd8ff }));
-      } else {
-        wallSeg(x, wz, w, t);
-      }
-      box(x, .14, wz + (side === 'N' ? .18 : -.18), w - .5, .26, .2, trimMat);
+    const hasDoor=doors.includes(side)&&doorHasHall(r,side);
+    if(side==='N'||side==='S'){
+      const wz=z+(side==='N'?-d/2:d/2);
+      if(hasDoor){
+        const seg=(w-doorW)/2;
+        wallSeg(x-(doorW/2+seg/2),wz,seg,t);
+        wallSeg(x+(doorW/2+seg/2),wz,seg,t);
+        box(x,(doorH+WALL_H)/2,wz,doorW,WALL_H-doorH,t,wallMat);
+        box(x-doorW/2,doorH/2,wz,.16,doorH,t+.12,trimMat);
+        box(x+doorW/2,doorH/2,wz,.16,doorH,t+.12,trimMat);
+        box(x,doorH+.05,wz,doorW,.10,t+.14,trimMat);
+        box(x,doorH-.12,wz,doorW*.78,.045,t*1.35,new THREE.MeshBasicMaterial({color:0x72dcff}));
+      } else wallSeg(x,wz,w,t);
     } else {
-      const wx = x + (side === 'W' ? -w / 2 : w / 2);
-      if (hasDoor) {
-        const seg = (d - doorW) / 2;
-        wallSeg(wx, z - (doorW / 2 + seg / 2), t, seg);
-        wallSeg(wx, z + (doorW / 2 + seg / 2), t, seg);
-        box(wx, (doorH + WALL_H) / 2, z, t, WALL_H - doorH, doorW, wallMat);
-        box(wx, doorH / 2, z - doorW / 2, t + .16, doorH, .28, trimMat);
-        box(wx, doorH / 2, z + doorW / 2, t + .16, doorH, .28, trimMat);
-        box(wx, doorH + .08, z, t + .2, .16, doorW, trimMat);
-        box(wx, doorH - .12, z, t * 1.4, .06, doorW * .8, new THREE.MeshBasicMaterial({ color: 0x6fd8ff }));
-      } else {
-        wallSeg(wx, z, t, d);
-      }
-      box(wx + (side === 'W' ? .18 : -.18), .14, z, .2, .26, d - .5, trimMat);
+      const wx=x+(side==='W'?-w/2:w/2);
+      if(hasDoor){
+        const seg=(d-doorW)/2;
+        wallSeg(wx,z-(doorW/2+seg/2),t,seg);
+        wallSeg(wx,z+(doorW/2+seg/2),t,seg);
+        box(wx,(doorH+WALL_H)/2,z,t,WALL_H-doorH,doorW,wallMat);
+        box(wx,doorH/2,z-doorW/2,t+.12,doorH,.16,trimMat);
+        box(wx,doorH/2,z+doorW/2,t+.12,doorH,.16,trimMat);
+        box(wx,doorH+.05,z,t+.14,.10,doorW,trimMat);
+        box(wx,doorH-.12,z,t*1.35,.045,doorW*.78,new THREE.MeshBasicMaterial({color:0x72dcff}));
+      } else wallSeg(wx,z,t,d);
     }
   }
-
-  const glow = new THREE.Color(accent).offsetHSL(0, 0.2, 0.25).getHex();
-  box(x, 2.6, z - d / 2 + .32, w - 1.2, .12, .12, new THREE.MeshBasicMaterial({ color: glow }));
-  box(x, 2.6, z + d / 2 - .32, w - 1.2, .12, .12, new THREE.MeshBasicMaterial({ color: glow }));
-
-  // Removed tall decorative ribs: they read as black beams on mobile and obscured door clearance.
-  box(x, 4.42, z - d / 2 + .3, w - 1, .12, .12, material(0x344956));
-  box(x, 4.42, z + d / 2 - .3, w - 1, .12, .12, material(0x344956));
-
-  box(x, CEIL_Y, z, w, .14, d, material(0x0a141c, .95, .05));
-  const ceil = new THREE.MeshBasicMaterial({ color: 0x9fe0f5 });
-  box(x, CEIL_Y - .11, z, w * .48, .05, .45, ceil);
-  box(x, CEIL_Y - .11, z - d * .27, w * .36, .05, .28, ceil);
-  box(x, CEIL_Y - .11, z + d * .27, w * .36, .05, .28, ceil);
-
+  // Slim wall-edge lighting, not crossbeams over the walking route.
+  const glow=new THREE.MeshBasicMaterial({color:new THREE.Color(accent).offsetHSL(.02,.22,.28)});
+  box(x,2.85,z-d/2+.24,w-1.0,.07,.07,glow);
+  box(x,2.85,z+d/2-.24,w-1.0,.07,.07,glow);
   decorateRoom(r);
 }
 
 function hall(h) {
-  box(h.x, -.26, h.z, h.w, .4, h.d, material(0x1f313d));
-  box(h.x, -.23, h.z, Math.max(.4, h.w - .8), .03, Math.max(.4, h.d - .8), material(0x192a35, .95, .05));
-  box(h.x, 4.92, h.z, h.w + .3, .14, h.d + .3, material(0x0a141c, .95, .05));
-  const lightMat = new THREE.MeshBasicMaterial({ color: 0x9fe0f5 });
-  if (h.w >= h.d) {
-    for (let dx = -h.w / 2 + 1.6; dx <= h.w / 2 - 1.2; dx += 3.4) {
-      box(h.x + dx, 4.84, h.z, 1.2, .04, .3, lightMat);
-    }
+  box(h.x,-.26,h.z,h.w,.4,h.d,floorMat);
+  box(h.x,-.035,h.z,Math.max(.4,h.w-.8),.025,Math.max(.4,h.d-.8),material(0x101f2a,.94,.06));
+  const lightMat=new THREE.MeshBasicMaterial({color:0x8feaff});
+  // Recessed, compact ceiling lights; no transverse beams or low hanging geometry.
+  if(h.w>=h.d){
+    for(let dx=-h.w/2+1.5;dx<=h.w/2-1.0;dx+=5.2)
+      box(h.x+dx,3.22,h.z,1.0,.045,.24,lightMat);
   } else {
-    for (let dz = -h.d / 2 + 1.6; dz <= h.d / 2 - 1.2; dz += 3.4) {
-      box(h.x, 4.84, h.z + dz, .3, .04, 1.2, lightMat);
-    }
+    for(let dz=-h.d/2+1.5;dz<=h.d/2-1.0;dz+=5.2)
+      box(h.x,3.22,h.z+dz,.24,.045,1.0,lightMat);
   }
 }
-
-
 
 function decorateRoom(r) {
   const n = (r.name || '').toLowerCase();
@@ -589,7 +614,7 @@ function buildShip() {
   for (const r of ROOM_DEFS) roomBox(r);
   capHallEnds();
 
-  box(0, 5.34, 0, 82, .2, 72, material(0x05090d, .95, .05));
+  // No solid global ceiling: the camera cannot get trapped above/below a ceiling slab.
 
   for (const v of VENTS) {
     box(v.x, .05, v.y, 1.85, .12, 1.85, material(0x13382c, .6, .4));
