@@ -93,19 +93,8 @@ assert.equal(impostor.outbound.find(x => x.event === 'roleAssigned')?.payload?.r
 
 const hostAssignment = host.outbound.find(x => x.event === 'roleAssigned')?.payload;
 assert.equal(hostAssignment?.role, 'crew');
-assert.ok(hostAssignment?.tasks?.some(task => task.id === 'cafeteria'),
-  'the deterministic crew assignment must include the nearby cafeteria task');
-host.trigger('completeTask', 'cafeteria');
-assert.ok(host.outbound.some(x => x.event === 'taskCompleted' && x.payload?.taskId === 'cafeteria'),
-  'a living crew member must be able to complete an assigned nearby task');
-assert.ok(host.outbound.some(x => x.event === 'taskProgress' && x.payload?.completed === 1),
-  'task completion must update shared task progress');
-host.trigger('completeTask', 'cafeteria');
-assert.ok(host.outbound.some(x => x.event === 'gameError' && x.payload === 'Задание уже выполнено'),
-  'the server must reject duplicate task completion');
-impostor.trigger('completeTask', 'cafeteria');
-assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Задания доступны только живому экипажу'),
-  'an impostor must not complete crew tasks');
+assert.equal(hostAssignment?.tasks?.length, 5,
+  'a living crew member must receive five assigned tasks');
 
 const realDateNow = Date.now;
 let fakeNow = realDateNow();
@@ -124,6 +113,20 @@ function walk(socket, targetX, targetY) {
     }
   }
 }
+
+const assignedTask = hostAssignment.tasks[0];
+walk(host, assignedTask.x, assignedTask.y);
+host.trigger('completeTask', assignedTask.id);
+assert.ok(host.outbound.some(x => x.event === 'taskCompleted' && x.payload?.taskId === assignedTask.id),
+  'a living crew member must be able to complete an assigned task at its terminal');
+assert.ok(host.outbound.some(x => x.event === 'taskProgress' && x.payload?.completed === 1),
+  'task completion must update shared task progress');
+host.trigger('completeTask', assignedTask.id);
+assert.ok(host.outbound.some(x => x.event === 'gameError' && x.payload === 'Задание уже выполнено'),
+  'the server must reject duplicate task completion');
+impostor.trigger('completeTask', assignedTask.id);
+assert.ok(impostor.outbound.some(x => x.event === 'gameError' && x.payload === 'Задания доступны только живому экипажу'),
+  'an impostor must not complete crew tasks');
 walk(impostor, -16, -20);
 walk(bodyOwner, -16, -20);
 
