@@ -88,6 +88,18 @@ for (const [x, y] of missionTargets) {
 
 const host = sockets.get('p0');
 const impostor = sockets.get('p1');
+const firstStart = host.outbound.find(x => x.event === 'gameStarted')?.payload;
+const firstSpawns = firstStart?.players || [];
+assert.equal(firstSpawns.length, 5, 'all room players must receive their spawn state');
+assert.equal(new Set(firstSpawns.map(p => p.x + ',' + p.y)).size, firstSpawns.length,
+  'players must not overlap at the start of a multiplayer match');
+assert.ok(firstSpawns.every(p => isWalkablePath({ x: p.x, y: p.y }, { x: p.x, y: p.y })),
+  'every multiplayer spawn must be on walkable floor');
+assert.ok(firstSpawns.every((p, i) => firstSpawns.slice(i + 1).every(q =>
+  Math.hypot(p.x - q.x, p.y - q.y) >= 1.0)),
+  'spawn points must keep enough space between character models');
+assert.deepEqual({ x: firstSpawns[0].x, y: firstSpawns[0].y }, { x: 0, y: -22 },
+  'the host must keep the central Cafeteria spawn');
 const bodyOwner = sockets.get('p2');
 assert.equal(impostor.outbound.find(x => x.event === 'roleAssigned')?.payload?.role, 'impostor');
 
@@ -256,10 +268,17 @@ assert.ok(afterEndEvents.length > beforeEnd && afterEndEvents.at(-1).payload?.in
 
 host.trigger('startGame');
 const restarted = host.outbound.filter(x => x.event === 'gameStarted').at(-1)?.payload;
-assert.ok(restarted?.players?.every(p => p.x === 0 && p.y === -22),
-  'a rematch must reset every player to the shared spawn point');
-assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y }, { x: 0, y: -22 },
-  'room positions must be reset before the next match');
+const rematchPlayers = restarted?.players || [];
+assert.equal(new Set(rematchPlayers.map(p => p.x + ',' + p.y)).size, rematchPlayers.length,
+  'a rematch must restore distinct player spawn points');
+assert.ok(rematchPlayers.every(p => isWalkablePath({ x: p.x, y: p.y }, { x: p.x, y: p.y })),
+  'all rematch spawn points must remain walkable');
+assert.deepEqual({ x: rematchPlayers[0].x, y: rematchPlayers[0].y }, { x: 0, y: -22 },
+  'the host must retain the central spawn on rematch');
+const rematchP1 = rematchPlayers.find(p => p.id === 'p1');
+assert.deepEqual({ x: room.get('p1').x, y: room.get('p1').y },
+  { x: rematchP1.x, y: rematchP1.y },
+  'room positions must be reset to the correct distinct spawn before the next match');
 
 // Solo QA mode must retain the meeting flow so the host can test it alone.
 const soloCode = 'SOLO01';
