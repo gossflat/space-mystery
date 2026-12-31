@@ -3,7 +3,9 @@ import { io } from 'socket.io-client';
 import mapData from '../shared/map-data.json';
 import mapGeometry from '../shared/map-geometry.cjs';
 import cameraCollision from '../shared/camera-collision.cjs';
+import playerSpawn from '../shared/player-spawn.cjs';
 const { cameraMaxDistance: limitCameraDistance, correctCameraPosition } = cameraCollision;
+const { getPlayerSpawn } = playerSpawn;
 const { isWalkablePath } = mapGeometry;
 const ROOM_DEFS = mapData.rooms;
 const HALL_DEFS = mapData.halls;
@@ -1817,6 +1819,11 @@ function connect(mode, code, roomOptions = {}) {
       roomIsPublic = Boolean(data.isPublic);
       if (byId('roomCode')) byId('roomCode').value = data.code || '';
       if (overlay) overlay.style.display = 'none';
+      const lobbySpawn = getPlayerSpawn(data.players, myId);
+      player.position.set(lobbySpawn.x, 0, lobbySpawn.y);
+      movementPath.length = 0;
+      moveVelocityX = 0;
+      moveVelocityZ = 0;
       try { syncPlayers(data.players || []); } catch (err) {}
       if (matchStarted) {
         if (lobbyPanel) lobbyPanel.style.display = 'none';
@@ -1906,8 +1913,11 @@ function connect(mode, code, roomOptions = {}) {
     playSound('success');
     matchStarted = true;
     hud.style.display = 'block';
-    player.position.set(0, 0, -22);
+    const spawn = getPlayerSpawn(data?.players, myId);
+    player.position.set(spawn.x, 0, spawn.y);
     movementPath.length = 0;
+    moveVelocityX = 0;
+    moveVelocityZ = 0;
     discoveredRooms.add('КАФЕТЕРИЙ');
     if (socket) socket.emit('move', serverPosition());
     lobbyPanel.style.display = 'none';
